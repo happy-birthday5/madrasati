@@ -41,7 +41,10 @@
     phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h3l1.3 3.6-2 1.4a11 11 0 0 0 5.7 5.7l1.4-2 3.6 1.3v3a2 2 0 0 1-2.2 2A15.5 15.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></svg>',
     flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20V4"/><path d="M6 4.5h9.5l-1.6 3.4 1.6 3.4H6"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3"/><path d="M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
-    route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8.2 6h5.3A3.5 3.5 0 0 1 17 9.5v.5a3.5 3.5 0 0 1-3.5 3.5H10A3.5 3.5 0 0 0 6.5 17v.8"/></svg>'
+    route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8.2 6h5.3A3.5 3.5 0 0 1 17 9.5v.5a3.5 3.5 0 0 1-3.5 3.5H10A3.5 3.5 0 0 0 6.5 17v.8"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.2 3.2 2.8 2.6-2.3L20 17"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-.8 5.2 3 2.6v1.4H13v6l-1 .8-1-.8v-6H6.8v-1.4l3-2.6z"/></svg>',
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
   };
 
   /* ---------------- أدوات ---------------- */
@@ -159,8 +162,88 @@
     EMPTY: 'اكتب الرسالة الأول.',
     NOT_FOUND: 'الطالب مش موجود.',
     NO_USER: 'لازم تكون مسجل دخول.',
-    SDK_MISSING: 'مكتبات Firebase مش محمّلة. اتأكد من النت وحمّل الصفحة تاني.'
+    SDK_MISSING: 'مكتبات Firebase مش محمّلة. اتأكد من النت وحمّل الصفحة تاني.',
+    IMG_BIG: 'الصورة كبيرة. اختار صورة أصغر (تحت ١٢٠ كيلوبايت بعد الضغط).',
+    IMG_BAD: 'مش قادر أقرا الصورة دي. جرب صورة تانية.'
   };
+  /* ---------- الصور: ضغط على الجهاز قبل الحفظ ---------- */
+  const IMG_MAX_SIDE = 1000;
+  const IMG_LIMIT = 120 * 1024;
+
+  function b64Size(dataUrl) {
+    const i = String(dataUrl || '').indexOf(',');
+    const s = i >= 0 ? dataUrl.slice(i + 1) : String(dataUrl || '');
+    return Math.round(s.length * 3 / 4);
+  }
+
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { try { URL.revokeObjectURL(url); } catch (e) {} resolve(img); };
+      img.onerror = () => { try { URL.revokeObjectURL(url); } catch (e) {} reject(new Error('IMG_BAD')); };
+      img.src = url;
+    });
+  }
+
+  async function compressImage(file) {
+    const img = await loadImage(file);
+    const nw = img.naturalWidth || img.width;
+    const nh = img.naturalHeight || img.height;
+    const scale = Math.min(1, IMG_MAX_SIDE / Math.max(nw, nh));
+    const w = Math.max(1, Math.round(nw * scale));
+    const h = Math.max(1, Math.round(nh * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    let data = canvas.toDataURL('image/jpeg', 0.6);
+    if (b64Size(data) > IMG_LIMIT) data = canvas.toDataURL('image/jpeg', 0.45);
+    if (b64Size(data) > IMG_LIMIT) throw new Error('IMG_BIG');
+    return { data: data, w: w, h: h, size: b64Size(data) };
+  }
+
+  function imgChip(path) {
+    return '<button type="button" class="img-chip" data-act="img-open" data-path="' + esc(path) + '">' +
+      I.image + '<span>صورة</span></button>';
+  }
+
+  async function openImage(path) {
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>الصورة</h2>' +
+      '<div class="img-wrap" id="imgWrap"><div class="skeleton" style="height:180px"></div></div>' +
+      '<div class="sheet-actions"><button class="btn btn--ghost" type="button" data-act="close-sheet">إغلاق</button></div>'
+    );
+    try {
+      const data = await state.backend.getMedia(path);
+      const wrap = document.getElementById('imgWrap');
+      if (!wrap) return;
+      wrap.innerHTML = data
+        ? '<img src="' + esc(data) + '" alt="صورة">'
+        : '<p class="hint">الصورة مش متاحة.</p>';
+    } catch (e) {
+      const wrap = document.getElementById('imgWrap');
+      if (wrap) wrap.innerHTML = '<p class="hint">مش قادر أحمّل الصورة.</p>';
+    }
+  }
+
+  /* تعليم الرسائل الواردة اتسلمت/اتقرأت */
+  const _markGuard = {};
+  function markIncoming(sid, msgs, from, read) {
+    if (!sid || !msgs) return;
+    const B = state.backend;
+    if (!B || !B.markIncoming) return;
+    const key = sid + ':' + (read ? 'r' : 'd');
+    const now = Date.now();
+    if (_markGuard[key] && now - _markGuard[key] < 900) return;
+    _markGuard[key] = now;
+    try { B.markIncoming(sid, msgs, from, read).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+
   function errText(e) {
     const k = (e && (e.message || e.code)) || '';
     return ERR[k] || 'حصل خطأ غير متوقع. جرب تاني.';
@@ -190,6 +273,12 @@
     tripLog: null,
     alerts: null,
     adminTrip: null,
+    adminSheet: null,
+    qAnn: '',
+    qAnnAdmin: '',
+    pendingAnn: null,
+    pendingChat: null,
+    viewingImg: null,
     lastAnnAt: 0,
     annsReady: false,
     lastMarkedAt: 0,
@@ -282,6 +371,7 @@
       if (P.pview) state.pview = P.pview;
       if (P.trip) state.adminTrip = P.trip;
       if (P.sheet) state.adminSheet = P.sheet;
+      if (P.img) state.viewingImg = P.img;
     }
 
     try { B.init(); } catch (e) { renderSetupNeeded(); return; }
@@ -315,6 +405,11 @@
       resetWatchers();
     }
     render();
+    if (state.viewingImg) {
+      const path = state.viewingImg;
+      state.viewingImg = null;
+      setTimeout(() => { try { openImage(path); } catch (e) {} }, 600);
+    }
   }
 
   function resetWatchers() {
@@ -367,7 +462,11 @@
       render();
     });
     B.watchAnnSeen(sid, v => { state.annSeen = v || 0; render(); });
-    B.watchChat(sid, v => { state.parentMsgs = v || {}; render(); });
+    B.watchChat(sid, v => {
+      state.parentMsgs = v || {};
+      markIncoming(sid, v, 'admin', state.parentTab === 'chat' && !state.pview);
+      render();
+    });
     B.watchSettings(v => { state.settings = v || {}; render(); });
     B.watchNotifications(sid, v => { state.notifs = v || {}; render(); });
     B.watchTripLog(sid, v => { state.tripLog = v || {}; render(); });
@@ -559,7 +658,11 @@
         '<main id="adminMain">' + adminBody() + '</main>' +
       '</div>';
 
-    if (state.tab === 'chats' && state.openChat) scrollBottom();
+    if (state.tab === 'chats' && state.openChat) {
+      const sid = state.openChat;
+      markIncoming(sid, ((state.chats || {})[sid] || {}).messages, 'parent', true);
+      scrollBottom();
+    }
   }
 
   function alertCount() { return coll(state.alerts).length; }
@@ -644,40 +747,40 @@
   }
 
   function viewAnnAdmin() {
-    const list = sortByAtDesc(coll(state.anns));
+    const q = state.qAnnAdmin || '';
+    const nq = MH.normName(q);
+    let list = sortByAtDesc(coll(state.anns));
+    if (nq) list = list.filter(a => MH.normName(a.text).indexOf(nq) >= 0);
+
     const items = list.map(a =>
-      '<li class="card ann"><p>' + esc(a.text) + '</p>' +
-        '<div class="meta"><span class="who">الإدارة</span><span>·</span><span>' + esc(fmtWhen(a.at)) + '</span>' +
-          '<span class="grow"></span>' +
-          '<button class="icon-btn" style="width:30px;height:30px;border:0;background:none;color:#9aa8a2" data-act="ann-del" data-id="' + a.id + '" title="حذف">' + I.trash + '</button>' +
-        '</div></li>').join('');
+      '<li class="card ann' + (a.important ? ' ann--imp' : '') + '">' +
+        '<div class="ann-tools">' +
+          '<button class="icon-btn icon-btn--xs' + (a.pinned ? ' on' : '') + '" data-act="ann-pin" data-id="' + a.id + '" title="' + (a.pinned ? 'إلغاء التثبيت' : 'تثبيت في الأعلى') + '">' + I.pin + '</button>' +
+          '<button class="icon-btn icon-btn--xs' + (a.important ? ' on' : '') + '" data-act="ann-imp" data-id="' + a.id + '" title="إعلان مهم">' + I.alert + '</button>' +
+          '<button class="icon-btn icon-btn--xs" data-act="ann-del" data-id="' + a.id + '" title="حذف">' + I.trash + '</button>' +
+        '</div>' +
+        (a.pinned ? '<span class="pin-badge">' + I.pin + ' مثبّت</span>' : '') +
+        annInner(a) +
+      '</li>').join('');
 
     return '<div class="stack">' +
       '<form class="card composer" id="annForm">' +
         '<textarea class="textarea" name="text" placeholder="اكتب إعلان لكل أولياء الأمور…" maxlength="2000"></textarea>' +
-        '<div class="composer-actions">' +
-          '<span class="hint">هيوصل لكل أولياء الأمور، ومحدش يقدر يرد عليه.</span>' +
+        '<div class="composer-row">' +
+          '<label class="btn btn--ghost btn--sm attach-btn">' + I.image + ' صورة' +
+            '<input type="file" accept="image/*" id="annImg" hidden></label>' +
+          '<label class="chk"><input type="checkbox" name="important"><span>إعلان مهم</span></label>' +
           '<button class="btn btn--primary btn--sm" type="submit">نشر</button>' +
         '</div>' +
+        attachPill('ann') +
       '</form>' +
+      '<div class="card searchbar">' + I.search +
+        '<input id="qAnnAdmin" placeholder="ابحث في الإعلانات" value="' + esc(q) + '" autocomplete="off">' +
+        '<span class="chip chip--mute">' + list.length + '</span>' +
+      '</div>' +
       (list.length ? '<ul class="feed">' + items + '</ul>'
-        : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>مفيش إعلانات</b><p>أول إعلان تكتبه هيظهر لكل أولياء الأمور.</p></div>') +
+        : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>' + (nq ? 'مفيش نتايج' : 'مفيش إعلانات لسه') + '</b><p>' + (nq ? 'جرب كلمة تانية.' : 'اكتب أول إعلان فوق.') + '</p></div>') +
       '</div>';
-  }
-
-  function chatMeta(sid) {
-    const st = (state.students || {})[sid] || {};
-    const msgs = ((state.chats || {})[sid] || {}).messages || {};
-    const list = sortByAtDesc(coll(msgs));
-    const seen = state.chatSeen[sid] || 0;
-    const unread = list.filter(m => m.from === 'parent' && (m.at || 0) > seen).length;
-    return {
-      student: st,
-      last: list[0] || null,
-      unread: unread,
-      title: st.parentName || st.name || 'ولي أمر',
-      subtitle: st.name ? 'ولي أمر ' + st.name : ''
-    };
   }
 
   function viewChatList() {
@@ -728,16 +831,48 @@
       '</div>';
   }
 
+  function msgState(m) {
+    if (m.read) return 'تمت القراءة';
+    if (m.delivered) return 'تم الاستلام';
+    return 'تم الإرسال';
+  }
+
   function bubbleHtml(m, meFrom) {
     const mine = m.from === meFrom;
     return '<div class="bubble ' + (mine ? 'bubble--me' : 'bubble--them') + '">' +
-      esc(m.text) + '<span class="t">' + esc(fmtTime(m.at)) + '</span></div>';
+      (m.urgent ? '<span class="urgent-tag">بلاغ عاجل</span>' : '') +
+      (m.text ? '<span class="bubble-text">' + esc(m.text) + '</span>' : '') +
+      (m.img && m.img.path ? imgChip(m.img.path) : '') +
+      '<span class="t">' + esc(fmtTime(m.at)) + (mine ? ' · ' + esc(msgState(m)) : '') + '</span>' +
+    '</div>';
+  }
+
+  function chatMeta(sid) {
+    const st = (state.students || {})[sid] || {};
+    const box = ((state.chats || {})[sid] || {}).messages || {};
+    const list = sortByAtDesc(coll(box));
+    const last = list[0] || null;
+    const seen = (state.chatSeen || {})[sid] || 0;
+    let unread = 0;
+    Object.keys(box).forEach(mid => {
+      const m = box[mid];
+      if (m && m.from === 'parent' && (m.at || 0) > seen) unread++;
+    });
+    return {
+      student: st,
+      title: st.parentName || st.name || 'ولي أمر',
+      subtitle: st.name ? 'ولي أمر ' + st.name : 'محادثة خاصة',
+      unread: unread,
+      last: last
+    };
   }
 
   function viewAdminThread(sid) {
     const meta = chatMeta(sid);
     const msgs = sortByAtDesc(coll(((state.chats || {})[sid] || {}).messages)).reverse();
     const phone = meta.student.parentPhone;
+    const chips = CANNED_REPLIES.map(q =>
+      '<button type="button" class="chip-btn" data-act="fill-chat" data-text="' + esc(q) + '">' + esc(q) + '</button>').join('');
 
     return '<div class="thread">' +
       '<div class="thread-head">' +
@@ -752,10 +887,14 @@
           (msgs.length ? msgs.map(m => bubbleHtml(m, 'admin')).join('')
             : '<div class="bubble bubble--system">ابدأ المحادثة مع ' + esc(meta.title) + '</div>') +
         '</div>' +
+        '<div class="quick-chips">' + chips + '</div>' +
         '<form class="chat-form" id="chatForm" data-sid="' + esc(sid) + '">' +
+          '<label class="attach-btn" title="إرفاق صورة">' + I.image +
+            '<input type="file" accept="image/*" id="chatImg" hidden></label>' +
           '<input class="input" name="text" placeholder="اكتب رسالة…" autocomplete="off" maxlength="2000">' +
           '<button class="send-btn" type="submit" title="إرسال">' + I.send + '</button>' +
         '</form>' +
+        attachPill('chat') +
       '</div>' +
     '</div>';
   }
@@ -849,7 +988,10 @@
       '<div class="shell shell--tabbar"><main>' + body + '</main></div>' +
       bottomNav(unread);
 
-    if (state.parentTab === 'chat' && !state.pview) scrollBottom();
+    if (state.parentTab === 'chat' && !state.pview) {
+      markIncoming(sid, state.parentMsgs, 'admin', true);
+      scrollBottom();
+    }
     if (state.parentTab === 'group' && !state.pview) maybeMarkAnnSeen();
   }
 
@@ -937,25 +1079,81 @@
     '</div>';
   }
 
+  function annInner(a) {
+    return (a.important ? '<span class="imp-badge">' + I.alert + ' إعلان مهم</span>' : '') +
+      '<p class="ann-text">' + esc(a.text) + '</p>' +
+      (a.img && a.img.path ? imgChip(a.img.path) : '') +
+      '<div class="meta"><span class="who">الإدارة</span><span>·</span><span>' + esc(fmtWhen(a.at)) + '</span></div>';
+  }
+
   function viewParentGroup(st) {
-    const anns = sortByAtDesc(coll(state.anns));
-    const items = anns.map(a =>
-      '<li class="card ann ann--readonly"><p>' + esc(a.text) + '</p>' +
-        '<div class="meta"><span class="who">الإدارة</span><span>·</span><span>' + esc(fmtWhen(a.at)) + '</span></div>' +
-      '</li>').join('');
+    const q = state.qAnn || '';
+    const nq = MH.normName(q);
+    const all = sortByAtDesc(coll(state.anns));
+    const pinned = all.filter(a => a.pinned)[0] || null;
+    const list = (nq ? all.filter(a => MH.normName(a.text).indexOf(nq) >= 0) : all)
+      .filter(a => !(pinned && !nq && a.id === pinned.id));
+
+    const groups = [];
+    list.forEach(a => {
+      const k = new Date(a.at || 0).toDateString();
+      const last = groups[groups.length - 1];
+      if (last && last.k === k) last.items.push(a);
+      else groups.push({ k: k, at: a.at, items: [a] });
+    });
+
+    const feed = groups.map(g =>
+      '<div class="day-head">' + esc(fmtDay(g.at)) + '</div>' +
+      '<ul class="feed">' + g.items.map(a =>
+        '<li class="card ann' + (a.important ? ' ann--imp' : '') + '">' + annInner(a) + '</li>').join('') + '</ul>'
+    ).join('');
+
+    const hasAny = list.length || (pinned && !nq);
 
     return '<div class="stack">' +
+      '<div class="card searchbar">' + I.search +
+        '<input id="qAnn" placeholder="ابحث في الإعلانات القديمة" value="' + esc(q) + '" autocomplete="off">' +
+      '</div>' +
+      (pinned && !nq
+        ? '<div class="card ann pin-card"><div class="pin-lbl">' + I.pin + ' إعلان مثبّت</div>' + annInner(pinned) + '</div>'
+        : '') +
       '<div class="notice">' + I.bell + '<span>الجروب للقراءة فقط. أي استفسار ابعته للإدارة في تاب المحادثات.</span></div>' +
-      (anns.length ? '<ul class="feed">' + items + '</ul>'
-        : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>مفيش إعلانات لسه</b><p>أول ما الإدارة تنشر حاجة هتلاقيها هنا.</p></div>') +
+      (hasAny ? feed
+        : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>' +
+            (nq ? 'مفيش نتايج للبحث' : 'مفيش إعلانات لسه') + '</b><p>' +
+            (nq ? 'جرب كلمة تانية.' : 'أول ما الإدارة تنشر حاجة هتلاقيها هنا.') + '</p></div>') +
       (('Notification' in window) && Notification.permission === 'default'
         ? '<button class="btn btn--ghost btn--block" data-act="enable-notif">' + I.bell + ' فعّل إشعارات الإعلانات</button>'
         : '') +
       '</div>';
   }
 
+  const READY_QUESTIONS = [
+    'عايز أعرف ميعاد العودة',
+    'الطالب مش هيجي النهاردة',
+    'عايز أعرف حالة الدفع'
+  ];
+
+  const CANNED_REPLIES = [
+    'تمام، شكراً على الإبلاغ.',
+    'هنتابع الموضوع وهنرد عليك في أقرب وقت.',
+    'الباص في الطريق، استنى ٥ دقايق.',
+    'تم تسجيل الملاحظة، شكراً.'
+  ];
+
+  function attachPill(kind) {
+    const p = kind === 'ann' ? state.pendingAnn : state.pendingChat;
+    if (!p) return '';
+    return '<div class="attach-pill">' + I.image + ' صورة مرفقة · ' +
+      Math.max(1, Math.round(p.size / 1024)) + ' ك.ب' +
+      '<button type="button" class="attach-x" data-act="clear-img" data-kind="' + kind + '" title="شيل الصورة">' + I.close + '</button></div>';
+  }
+
   function viewParentChat(sid) {
     const msgs = sortByAtDesc(coll(state.parentMsgs)).reverse();
+    const chips = READY_QUESTIONS.map(q =>
+      '<button type="button" class="chip-btn" data-act="fill-chat" data-text="' + esc(q) + '">' + esc(q) + '</button>').join('');
+
     return '<div class="chat-wrap">' +
       '<div class="thread-head">' +
         '<div class="avatar avatar--sm">' + esc(initial('إدارة')) + '</div>' +
@@ -967,10 +1165,14 @@
         (msgs.length ? msgs.map(m => bubbleHtml(m, 'parent')).join('')
           : '<div class="bubble bubble--system">اكتب رسالتك للإدارة من هنا</div>') +
       '</div>' +
+      '<div class="quick-chips">' + chips + '</div>' +
       '<form class="chat-form" id="chatForm" data-sid="' + esc(sid) + '">' +
+        '<label class="attach-btn" title="إرفاق صورة">' + I.image +
+          '<input type="file" accept="image/*" id="chatImg" hidden></label>' +
         '<input class="input" name="text" placeholder="اكتب رسالتك للإدارة…" autocomplete="off" maxlength="2000">' +
         '<button class="send-btn" type="submit" title="إرسال">' + I.send + '</button>' +
       '</form>' +
+      attachPill('chat') +
     '</div>';
   }
 
@@ -1389,6 +1591,34 @@
       return;
     }
     if (act === 'report-open') { openReportSheet(); return; }
+    if (act === 'img-open') { openImage(el.dataset.path); return; }
+    if (act === 'fill-chat') {
+      const inp = document.querySelector('#chatForm input[name="text"]');
+      if (inp) { inp.value = el.dataset.text || ''; inp.focus(); }
+      return;
+    }
+    if (act === 'clear-img') {
+      if (el.dataset.kind === 'ann') state.pendingAnn = null;
+      else state.pendingChat = null;
+      render();
+      return;
+    }
+    if (act === 'ann-pin') {
+      const a = (state.anns || {})[id];
+      try {
+        if (a && a.pinned) { await B.unpinAnnouncement(id); toast('اتشال التثبيت'); }
+        else { await B.pinAnnouncement(id, Object.keys(state.anns || {})); toast('اتثبت في أعلى الجروب'); }
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (act === 'ann-imp') {
+      const a = (state.anns || {})[id];
+      try {
+        await B.toggleImportant(id, !(a && a.important));
+        toast(a && a.important ? 'اتشال وسم «إعلان مهم»' : 'اتحط وسم «إعلان مهم»');
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
     if (act === 'copy-code') {
       const st = (state.students || {})[id] || (state.auth && state.auth.student) || {};
       const ok = await copyText(String(st.code || ''));
@@ -1447,12 +1677,18 @@
       const ta = form.querySelector('textarea');
       const btn = form.querySelector('button[type="submit"]');
       const text = ta.value.trim();
-      if (!text) { toast('اكتب الإعلان الأول', true); return; }
+      const impEl = form.querySelector('input[name="important"]');
+      const important = !!(impEl && impEl.checked);
+      const img = state.pendingAnn;
+      if (!text && !img) { toast('اكتب الإعلان أو ارفق صورة', true); return; }
       btn.disabled = true;
       try {
-        await B.addAnnouncement(text);
+        await B.addAnnouncement(text, { important: important, img: img });
         ta.value = '';
+        if (impEl) impEl.checked = false;
+        state.pendingAnn = null;
         toast('تم نشر الإعلان');
+        render();
       } catch (err) { toast(errText(err), true); }
       btn.disabled = false;
       return;
@@ -1507,25 +1743,52 @@
       const sid = form.dataset.sid;
       const input = form.querySelector('input[name="text"]');
       const text = input.value.trim();
-      if (!text) return;
+      const img = state.pendingChat;
+      if (!text && !img) return;
       const role = state.auth && state.auth.role;
       input.value = '';
+      state.pendingChat = null;
       try {
         if (role === 'admin') {
-          await B.sendChatMessage(sid, text, 'admin', 'الإدارة');
+          await B.sendChatMessage(sid, text, 'admin', adminName(), { img: img });
           B.markChatSeen(sid, Date.now()).catch(() => {});
         } else {
-          await B.sendChatMessage(sid, text, 'parent', (state.auth.student && state.auth.student.parentName) || 'ولي أمر');
+          await B.sendChatMessage(sid, text, 'parent', (state.auth.student && state.auth.student.parentName) || 'ولي أمر', { img: img });
         }
+        render();
       } catch (err) {
         input.value = text;
+        if (img) state.pendingChat = img;
         toast(errText(err), true);
+        render();
       }
       return;
     }
   });
 
   appEl.addEventListener('input', e => {
+    if (e.target.id === 'qAnn') {
+      state.qAnn = e.target.value;
+      const main = document.querySelector('.shell--tabbar main');
+      if (main) {
+        const pos = e.target.selectionStart;
+        main.innerHTML = viewParentGroup((state.auth && state.auth.student) || {});
+        const q2 = document.getElementById('qAnn');
+        if (q2) { q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (err) {} }
+      }
+      return;
+    }
+    if (e.target.id === 'qAnnAdmin') {
+      state.qAnnAdmin = e.target.value;
+      const main = document.getElementById('adminMain');
+      if (main) {
+        const pos = e.target.selectionStart;
+        main.innerHTML = adminBody();
+        const q2 = document.getElementById('qAnnAdmin');
+        if (q2) { q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (err) {} }
+      }
+      return;
+    }
     if (e.target.id === 'q') {
       state.q = e.target.value;
       const main = document.getElementById('adminMain');
@@ -1540,6 +1803,22 @@
 
   appEl.addEventListener('change', async e => {
     const el = e.target;
+    if (el.id === 'annImg' || el.id === 'chatImg') {
+      const file = el.files && el.files[0];
+      if (!file) return;
+      try {
+        const res = await compressImage(file);
+        if (el.id === 'annImg') state.pendingAnn = res;
+        else state.pendingChat = res;
+        render();
+        toast('الصورة اتجهزت · ' + Math.max(1, Math.round(res.size / 1024)) + ' ك.ب');
+      } catch (err) {
+        toast(errText(err), true);
+        render();
+      }
+      el.value = '';
+      return;
+    }
     if (el.dataset && el.dataset.act === 'pay-toggle') {
       const sid = el.dataset.id;
       const paid = el.checked;

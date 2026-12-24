@@ -27,8 +27,41 @@
       s9: { name: 'حبيبة أشرف', parentName: 'أشرف عبد الرحيم', parentPhone: '01099887766', grade: 'الأول الابتدائي', code: '523680', paid: false, paidAt: null, active: true, createdAt: NOW - 6 * 24 * HOUR }
     };
 
+    function demoImg(w, h, label) {
+      try {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const x = c.getContext('2d');
+        const g = x.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#0e7c6b');
+        g.addColorStop(1, '#0a4f45');
+        x.fillStyle = g;
+        x.fillRect(0, 0, w, h);
+        x.fillStyle = 'rgba(255,255,255,.20)';
+        x.beginPath();
+        x.arc(w * 0.8, h * 0.25, h * 0.32, 0, Math.PI * 2);
+        x.fill();
+        x.fillStyle = 'rgba(255,255,255,.94)';
+        x.font = 'bold ' + Math.round(h * 0.13) + 'px Cairo, Tahoma, sans-serif';
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.fillText(label, w / 2, h / 2);
+        return c.toDataURL('image/jpeg', 0.6);
+      } catch (e) { return null; }
+    }
+
+    const imgGroup = demoImg(900, 560, 'الباص الجديد');
+    const imgChat = demoImg(900, 560, 'صورة الباص');
+
+    const media = {
+      group: { g1: imgGroup },
+      s1: { cm1: imgChat }
+    };
+
     const announcements = {
-      a3: { text: 'تنبيه: آخر موعد لدفع اشتراك شهر ديسمبر يوم ٣٠ ديسمبر.\nاللي عنده ظرف، يكلمني على المحادثة الخاصة وأنا أرتبها معاه.', at: NOW - 2 * HOUR, by: 'admin' },
+      a4: { text: 'دي صورة الباص الجديد اللي هيشتغل من أول الشهر.\nلو عندكم أي ملاحظة عليه اكتبوها في المحادثة.', at: NOW - 30 * MIN, by: 'admin',
+            pinned: true, important: true, img: { path: 'media/group/g1', w: 900, h: 560, size: 24000 } },
+      a3: { text: 'تنبيه: آخر موعد لدفع اشتراك شهر ديسمبر يوم ٣٠ ديسمبر.\nاللي عنده ظرف، يكلمني على المحادثة الخاصة وأنا أرتبها معاه.', at: NOW - 2 * HOUR, by: 'admin', important: true },
       a2: { text: 'بكرة الخميس الباص هيوصل الساعة ٦:٤٥ صباحاً بدل ٧:٠٠، عشان زحمة الطريق.\nياريت الطلبة تكون جاهزة قبل الموعد بربع ساعة.', at: NOW - 22 * HOUR, by: 'admin' },
       a1: { text: 'أهلاً بيكم في خدمة توصيل «مدرستي».\nمن هنا هيوصلكم كل الإعلانات والتعليمات المهمة، ولو عندكم أي استفسار اكتبولي في المحادثة الخاصة.', at: NOW - 4 * 24 * HOUR, by: 'admin' }
     };
@@ -38,7 +71,9 @@
         messages: {
           m1: { text: 'مساء الخير، أحمد هيكون جاهز من بكرة الصبح.', from: 'parent', at: NOW - 26 * HOUR, byName: 'محمد سعيد' },
           m2: { text: 'تمام يا أستاذ محمد، الباص هيقف عندك ٦:٥٠.', from: 'admin', at: NOW - 25 * HOUR, byName: 'الإدارة' },
-          m3: { text: 'شكراً جزيلاً، ربنا يكرمكم.', from: 'parent', at: NOW - 24 * HOUR, byName: 'محمد سعيد' }
+          m3: { text: 'شكراً جزيلاً، ربنا يكرمكم.', from: 'parent', at: NOW - 24 * HOUR, byName: 'محمد سعيد' },
+          m4: { text: 'دي صورة مكان الوقوف بالظبط.', from: 'parent', at: NOW - 23 * HOUR, byName: 'محمد سعيد',
+                delivered: true, read: true, img: { path: 'media/s1/cm1', w: 900, h: 560, size: 24000 } }
         }
       },
       s2: {
@@ -107,6 +142,7 @@
     return {
       config: { adminUid: 'demo-admin' },
       settings: settings,
+      media: media,
       notifications: notifications,
       alerts: { al1: { sid: 's2', name: 'خالد عبد الله', text: 'الباص اتأخر النهاردة ٢٠ دقيقة عن الميعاد.', at: NOW - 35 * MIN, kind: 'report' } },
       students: students,
@@ -241,11 +277,47 @@
       this._emit();
     }
 
-    async addAnnouncement(text) {
+    async addAnnouncement(text, opts) {
+      opts = opts || {};
+      const t = String(text || '').trim();
+      const hasImg = !!(opts.img && opts.img.data);
+      if (!t && !hasImg) throw new Error('EMPTY');
       const id = 'a' + Date.now();
-      this.store.announcements[id] = { text: String(text).trim().slice(0, 2000), at: Date.now(), by: 'admin' };
+      let img = null;
+      if (hasImg) {
+        this.store.media = this.store.media || {};
+        this.store.media.group = this.store.media.group || {};
+        const gid = 'g' + Date.now();
+        this.store.media.group[gid] = opts.img.data;
+        img = { path: 'media/group/' + gid, w: opts.img.w || 0, h: opts.img.h || 0, size: opts.img.size || 0 };
+      }
+      this.store.announcements[id] = {
+        text: t.slice(0, 2000), at: Date.now(), by: 'admin',
+        important: !!opts.important, img: img
+      };
       this._emit();
       return id;
+    }
+
+    async pinAnnouncement(aid) {
+      Object.keys(this.store.announcements).forEach(id => {
+        if (this.store.announcements[id]) this.store.announcements[id].pinned = (id === aid);
+      });
+      this._emit();
+    }
+
+    async unpinAnnouncement(aid) {
+      if (this.store.announcements[aid]) this.store.announcements[aid].pinned = false;
+      this._emit();
+    }
+
+    async toggleImportant(aid, v) {
+      if (this.store.announcements[aid]) this.store.announcements[aid].important = !!v;
+      this._emit();
+    }
+
+    async getMedia(path) {
+      return this._get(path) || null;
     }
 
     async deleteAnnouncement(aid) {
@@ -253,14 +325,29 @@
       this._emit();
     }
 
-    async sendChatMessage(sid, text, from, byName) {
+    async sendChatMessage(sid, text, from, byName, opts) {
+      opts = opts || {};
+      const t = String(text || '').trim();
+      const hasImg = !!(opts.img && opts.img.data);
+      if (!t && !hasImg) throw new Error('EMPTY');
       if (!this.store.chats[sid]) this.store.chats[sid] = { messages: {} };
       const id = 'm' + Date.now() + Math.random().toString(36).slice(2, 5);
+      let img = null;
+      if (hasImg) {
+        this.store.media = this.store.media || {};
+        this.store.media[sid] = this.store.media[sid] || {};
+        const mid = 'c' + Date.now();
+        this.store.media[sid][mid] = opts.img.data;
+        img = { path: 'media/' + sid + '/' + mid, w: opts.img.w || 0, h: opts.img.h || 0, size: opts.img.size || 0 };
+      }
       this.store.chats[sid].messages[id] = {
-        text: String(text).trim().slice(0, 2000),
+        text: t.slice(0, 2000),
         from: from === 'admin' ? 'admin' : 'parent',
         at: Date.now(),
-        byName: byName || ''
+        byName: byName || '',
+        delivered: false,
+        read: false,
+        img: img
       };
       if (from === 'admin') this.notifyStudent(sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
       this._emit();
@@ -372,6 +459,20 @@
       this._emit();
     }
 
+    async markIncoming(sid, msgs, incomingFrom, read) {
+      let n = 0;
+      const box = this.store.chats[sid] && this.store.chats[sid].messages;
+      if (!box) return 0;
+      Object.keys(msgs || {}).forEach(mid => {
+        const m = box[mid];
+        if (!m || m.from !== incomingFrom) return;
+        if (!m.delivered) { m.delivered = true; n++; }
+        if (read && !m.read) { m.read = true; n++; }
+      });
+      if (n) this._emit();
+      return n;
+    }
+
     async markAnnSeen(sid, at) {
       this.store.seen.announcements[sid] = at || Date.now();
       this._emit();
@@ -384,6 +485,6 @@
   }
 
   global.DemoBackend = DemoBackend;
-  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '' };
+  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '' };
 
 })(window);

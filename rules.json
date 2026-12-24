@@ -68,6 +68,7 @@
     "notifications": {
       "$sid": {
         ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('uids').child(auth.uid).val() === $sid)",
+        ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
         "$nid": {
           ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
           ".validate": "newData.hasChildren(['type','text','at','read']) && newData.child('type').isString() && newData.child('text').isString() && newData.child('text').val().length <= 300 && newData.child('at').isNumber() && newData.child('read').isBoolean()",
@@ -87,11 +88,33 @@
       }
     },
 
+    "media": {
+      "group": {
+        "$aid": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length < 220000"
+        }
+      },
+      "$sid": {
+        "$mid": {
+          ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('uids').child(auth.uid).val() === $sid)",
+          ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || (root.child('uids').child(auth.uid).val() === $sid && !data.exists()))",
+          ".validate": "newData.isString() && newData.val().length < 220000"
+        }
+      }
+    },
+
     "announcements": {
       ".read": "auth != null",
       ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
       "$aid": {
-        ".validate": "newData.hasChildren(['text','at','by']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 2000 && newData.child('at').isNumber() && newData.child('by').val() === 'admin'"
+        ".validate": "newData.hasChildren(['text','at','by']) && newData.child('at').isNumber() && newData.child('by').val() === 'admin' && newData.child('text').isString() && newData.child('text').val().length <= 2000 && (newData.child('text').val().length > 0 || newData.child('img').exists())",
+        "pinned": { ".validate": "newData.isBoolean()" },
+        "important": { ".validate": "newData.isBoolean()" },
+        "img": {
+          ".validate": "newData.hasChildren(['path','size']) && newData.child('path').isString() && newData.child('path').val().length < 120 && newData.child('size').isNumber()"
+        }
       }
     },
 
@@ -103,7 +126,21 @@
         "messages": {
           "$mid": {
             ".write": "auth != null && root.child('uids').child(auth.uid).val() === $sid && !data.exists() && newData.child('from').val() === 'parent'",
-            ".validate": "newData.hasChildren(['text','from','at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 2000 && newData.child('at').isNumber() && (newData.child('from').val() === 'parent' || newData.child('from').val() === 'admin')"
+            ".validate": "newData.hasChildren(['text','from','at']) && newData.child('at').isNumber() && newData.child('text').isString() && newData.child('text').val().length <= 2000 && (newData.child('text').val().length > 0 || newData.child('img').exists()) && (newData.child('from').val() === 'parent' || newData.child('from').val() === 'admin')",
+
+            "img": {
+              ".validate": "newData.hasChildren(['path','size']) && newData.child('path').isString() && newData.child('path').val().length < 120 && newData.child('size').isNumber()"
+            },
+
+            "delivered": {
+              ".write": "auth != null && root.child('uids').child(auth.uid).val() === $sid && newData.val() === true && data.parent().child('from').val() === 'admin'",
+              ".validate": "newData.isBoolean()"
+            },
+
+            "read": {
+              ".write": "auth != null && root.child('uids').child(auth.uid).val() === $sid && newData.val() === true && data.parent().child('from').val() === 'admin'",
+              ".validate": "newData.isBoolean()"
+            }
           }
         }
       }

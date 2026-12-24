@@ -735,3 +735,110 @@ main{ padding-bottom:8px; }
 
 .trip-opt:focus, .tabbar-btn:focus, .link-card:focus{ outline:none; }
 .trip-opt:focus-visible, .tabbar-btn:focus-visible, .link-card:focus-visible{ outline:2px solid var(--brand); outline-offset:2px; }
+
+/* ============================================================
+   v3 — صور، تثبيت، وسوم، حالات الرسائل، بحث
+   ============================================================ */
+
+/* الإعلانات */
+.ann-text{ white-space:pre-wrap; word-break:break-word; }
+.imp-badge{
+  display:inline-flex; align-items:center; gap:5px;
+  margin-bottom:7px; padding:2px 9px; border-radius:99px;
+  background:var(--warn-soft); color:var(--warn);
+  font-size:11px; font-weight:800;
+}
+.imp-badge svg{ width:13px; height:13px; }
+.ann--imp{ border-inline-start:3px solid var(--warn); }
+.pin-card{ border:1.5px solid #cfe8e2; background:#f7fcfb; }
+.pin-lbl{
+  display:flex; align-items:center; gap:6px;
+  font-size:11.5px; font-weight:800; color:var(--brand-deep);
+  margin-bottom:8px;
+}
+.pin-lbl svg{ width:14px; height:14px; }
+.pin-badge{
+  display:inline-flex; align-items:center; gap:5px;
+  margin-bottom:7px; padding:2px 9px; border-radius:99px;
+  background:var(--brand-soft); color:var(--brand-deep);
+  font-size:11px; font-weight:800;
+}
+.pin-badge svg{ width:13px; height:13px; }
+.day-head{
+  margin:6px 2px 0; font-size:12px; font-weight:800;
+  color:var(--muted); letter-spacing:.2px;
+}
+.ann-tools{ display:flex; gap:6px; justify-content:flex-end; margin-bottom:4px; }
+.icon-btn--xs{ width:30px; height:30px; border-radius:9px; }
+.icon-btn--xs svg{ width:15px; height:15px; }
+.icon-btn--xs.on{ border-color:var(--brand); color:var(--brand-deep); background:var(--brand-soft); }
+
+/* شيب الصورة */
+.img-chip{
+  display:inline-flex; align-items:center; gap:6px;
+  margin-top:8px; padding:5px 11px; border-radius:10px;
+  background:#eef3f1; color:var(--ink-2);
+  font-size:12.5px; font-weight:700;
+  border:1px solid var(--line);
+}
+.img-chip svg{ width:15px; height:15px; }
+.img-chip:active{ background:#e3ebe8; }
+.bubble--me .img-chip{ background:rgba(255,255,255,.22); color:#fff; border-color:rgba(255,255,255,.35); }
+
+/* عارض الصورة */
+.img-wrap{
+  margin:6px 0 14px; border-radius:14px; overflow:hidden;
+  background:var(--surface-2); border:1px solid var(--line);
+  display:grid; place-items:center; min-height:120px;
+}
+.img-wrap img{ width:100%; height:auto; display:block; }
+
+/* الملحقات والشرائح السريعة */
+.composer-row{ display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
+.composer-row .btn{ flex:none; }
+.composer-row .btn[type="submit"]{ margin-inline-start:auto; }
+.attach-btn{
+  display:inline-flex; align-items:center; gap:7px;
+  cursor:pointer;
+}
+.attach-btn svg{ width:17px; height:17px; }
+.chk{ display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600; color:var(--ink-2); cursor:pointer; }
+.chk input{ width:16px; height:16px; accent-color:var(--brand); }
+.attach-pill{
+  display:flex; align-items:center; gap:8px;
+  margin-top:9px; padding:7px 11px; border-radius:11px;
+  background:var(--brand-soft); color:var(--brand-deep);
+  font-size:12.5px; font-weight:700;
+}
+.attach-pill svg{ width:15px; height:15px; }
+.attach-x{
+  margin-inline-start:auto; width:24px; height:24px;
+  display:grid; place-items:center; border-radius:8px;
+  color:var(--brand-deep);
+}
+.attach-x svg{ width:14px; height:14px; }
+
+.quick-chips{
+  display:flex; gap:7px; overflow-x:auto; padding:8px 2px 6px;
+  scrollbar-width:none;
+}
+.quick-chips::-webkit-scrollbar{ display:none; }
+.chip-btn{
+  flex:none; padding:7px 12px; border-radius:99px;
+  border:1px solid var(--line); background:var(--surface);
+  font-size:12.5px; font-weight:600; color:var(--ink-2);
+  white-space:nowrap;
+}
+.chip-btn:active{ background:var(--brand-soft); border-color:#cfe8e2; color:var(--brand-deep); }
+
+/* فقاعات */
+.bubble-text{ white-space:pre-wrap; word-break:break-word; }
+.urgent-tag{
+  display:inline-block; margin-bottom:6px; padding:1px 8px;
+  border-radius:99px; background:rgba(255,255,255,.22);
+  font-size:10.5px; font-weight:800;
+}
+.bubble--them .urgent-tag{ background:var(--danger-soft); color:var(--danger); }
+
+.chat-form{ align-items:center; }
+.chat-form .attach-btn{ flex:none; width:38px; height:38px; justify-content:center; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); }

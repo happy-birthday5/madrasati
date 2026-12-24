@@ -426,33 +426,104 @@
       });
     }
 
-    async addAnnouncement(text) {
+    async addAnnouncement(text, opts) {
+      opts = opts || {};
       const t = String(text || '').trim();
-      if (!t) throw new Error('EMPTY');
-      const ref = this.db.ref('announcements').push();
-      await ref.set({ text: t.slice(0, 2000), at: Date.now(), by: 'admin' });
-      return ref.key;
+      const hasImg = !!(opts.img && opts.img.data);
+      if (!t && !hasImg) throw new Error('EMPTY');
+
+      const aid = this.db.ref('announcements').push().key;
+      let img = null;
+      if (hasImg) {
+        const mediaId = this.db.ref('media/group').push().key;
+        await this.db.ref('media/group/' + mediaId).set(opts.img.data);
+        img = {
+          path: 'media/group/' + mediaId,
+          w: Number(opts.img.w) || 0,
+          h: Number(opts.img.h) || 0,
+          size: Number(opts.img.size) || 0
+        };
+      }
+      await this.db.ref('announcements/' + aid).set({
+        text: t.slice(0, 2000),
+        at: Date.now(),
+        by: 'admin',
+        important: !!opts.important,
+        img: img
+      });
+      return aid;
+    }
+
+    async pinAnnouncement(aid, allIds) {
+      const updates = {};
+      (allIds || []).forEach(id => { if (id !== aid) updates['announcements/' + id + '/pinned'] = false; });
+      updates['announcements/' + aid + '/pinned'] = true;
+      await this.db.ref().update(updates);
+    }
+
+    async unpinAnnouncement(aid) {
+      await this.db.ref('announcements/' + aid + '/pinned').set(false);
+    }
+
+    async toggleImportant(aid, v) {
+      await this.db.ref('announcements/' + aid + '/important').set(!!v);
+    }
+
+    async getMedia(path) {
+      const snap = await this.db.ref(path).get();
+      return snap.exists() ? snap.val() : null;
     }
 
     async deleteAnnouncement(aid) {
       await this.db.ref('announcements/' + aid).remove();
     }
 
-    async sendChatMessage(sid, text, from, byName) {
+    async sendChatMessage(sid, text, from, byName, opts) {
+      opts = opts || {};
       const t = String(text || '').trim();
-      if (!t) throw new Error('EMPTY');
-      const ref = this.db.ref('chats/' + sid + '/messages').push();
-      const now = Date.now();
-      await ref.set({
+      const hasImg = !!(opts.img && opts.img.data);
+      if (!t && !hasImg) throw new Error('EMPTY');
+
+      const mid = this.db.ref('chats/' + sid + '/messages').push().key;
+      let img = null;
+      if (hasImg) {
+        const mediaId = this.db.ref('media/' + sid).push().key;
+        await this.db.ref('media/' + sid + '/' + mediaId).set(opts.img.data);
+        img = {
+          path: 'media/' + sid + '/' + mediaId,
+          w: Number(opts.img.w) || 0,
+          h: Number(opts.img.h) || 0,
+          size: Number(opts.img.size) || 0
+        };
+      }
+      await this.db.ref('chats/' + sid + '/messages/' + mid).set({
         text: t.slice(0, 2000),
         from: from === 'admin' ? 'admin' : 'parent',
-        at: now,
-        byName: String(byName || '').slice(0, 80)
+        at: Date.now(),
+        byName: String(byName || '').slice(0, 80),
+        delivered: false,
+        read: false,
+        img: img
       });
       if (from === 'admin') {
         await this.notifyStudent(sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
       }
-      return ref.key;
+      return mid;
+    }
+
+    /* تعليم الرسائل الواردة «اتسلمت» و/أو «اتقرأت» */
+    async markIncoming(sid, msgs, incomingFrom, read) {
+      const updates = {};
+      Object.keys(msgs || {}).forEach(mid => {
+        const m = msgs[mid] || {};
+        if (m.from !== incomingFrom) return;
+        if (!m.delivered) updates['chats/' + sid + '/messages/' + mid + '/delivered'] = true;
+        if (read && !m.read) updates['chats/' + sid + '/messages/' + mid + '/read'] = true;
+      });
+      const keys = Object.keys(updates);
+      if (!keys.length) return 0;
+      await this.db.ref().update(updates);
+      return keys.length;
     }
 
     async markAnnSeen(sid, at) {

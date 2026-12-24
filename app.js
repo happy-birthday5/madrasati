@@ -141,11 +141,12 @@
   }
 
   const ERR = {
-    BAD_LOGIN: 'اسم الطالب أو الكود غلط. راجع البيانات، أو كلم الإدارة لو متأكد إنها صح.',
+    BAD_LOGIN: 'رقم الهاتف أو الكود غلط. راجع البيانات، أو كلم الإدارة لو متأكد إنها صح.',
+    PHONE_REQUIRED: 'اكتب رقم هاتف ولي الأمر.',
     INACTIVE: 'الحساب ده مش مفعّل. كلم الإدارة.',
     TOO_MANY: 'محاولات دخول كتير غلط. استنى شوية وحاول تاني.',
     NETWORK: 'مش قادر أوصل للسيرفر. اتأكد من النت وحاول تاني.',
-    MISSING: 'اكتب اسم الطالب وكود الدخول.',
+    MISSING: 'اكتب رقم الهاتف وكود الدخول.',
     'auth/invalid-email': 'صيغة البريد الإلكتروني غلط.',
     'auth/user-not-found': 'البريد أو كلمة المرور غلط.',
     'auth/wrong-password': 'البريد أو كلمة المرور غلط.',
@@ -336,7 +337,9 @@
       'بيانات الدخول — ' + APP,
       '',
       'الطالب: ' + st.name,
+      'رقم الهاتف: ' + (st.parentPhone || st.phone || ''),
       'كود الدخول: ' + st.code,
+      'الحساب ده بيغطي كل أولادكم في الخدمة.',
       '',
       'افتح الرابط:',
       appLink(),
@@ -372,6 +375,7 @@
       if (P.trip) state.adminTrip = P.trip;
       if (P.sheet) state.adminSheet = P.sheet;
       if (P.img) state.viewingImg = P.img;
+      if (P.addphone) state.adminAddPhone = P.addphone;
     }
 
     try { B.init(); } catch (e) { renderSetupNeeded(); return; }
@@ -399,6 +403,19 @@
         state.adminSheet = null;
         setTimeout(() => { try { openStudentSheet(sid); } catch (e) {} }, 500);
       }
+      if (state.adminAddPhone) {
+        const phone = state.adminAddPhone;
+        state.adminAddPhone = null;
+        setTimeout(() => {
+          try {
+            openStudentSheet(null);
+            setTimeout(() => {
+              const inp = document.getElementById('famPhone');
+              if (inp) { inp.value = phone; checkFamily(phone); }
+            }, 120);
+          } catch (e) {}
+        }, 500);
+      }
     } else if (res && res.role === 'parent') {
       attachParent(res);
     } else {
@@ -420,6 +437,9 @@
     state.annsReady = false; state.lastAnnAt = 0; state.lastMarkedAt = 0;
     state.settings = null; state.notifs = null; state.tripLog = null; state.alerts = null;
     state.pview = ''; state.parentTab = 'home';
+    (state.studentUnsubs || []).forEach(fn => { try { fn(); } catch (e) {} });
+    state.studentUnsubs = [];
+    state.studentsMap = null;
   }
 
   function attachAdmin() {
@@ -439,15 +459,19 @@
     const B = state.backend;
     if (state._parentAttached) return;
     state._parentAttached = true;
-    const sid = res.sid;
 
-    B.watchStudent(sid, v => {
-      if (v) {
-        state.auth.student = Object.assign({ sid: sid }, v);
-        state.auth.sid = sid;
-        render();
-      }
-    });
+    state.auth = res;
+    state.studentsMap = res.students || {};
+    const ids = Object.keys(state.studentsMap);
+    let sid = res.sid || ids[0];
+    try {
+      const saved = localStorage.getItem('madrasati.sid.' + (res.uid || 'x'));
+      if (saved && state.studentsMap[saved]) sid = saved;
+    } catch (e) { /* ignore */ }
+
+    state.auth.sid = sid;
+    state.auth.student = state.studentsMap[sid] || {};
+
     B.watchAnnouncements(v => {
       const prev = state.anns;
       state.anns = v || {};
@@ -461,15 +485,81 @@
       state.annsReady = true;
       render();
     });
-    B.watchAnnSeen(sid, v => { state.annSeen = v || 0; render(); });
-    B.watchChat(sid, v => {
+    B.watchSettings(v => { state.settings = v || {}; render(); });
+
+    if (res.uid && B.watchMyUids) {
+      B.watchMyUids(res.uid, () => { refreshStudents(); });
+    }
+
+    attachStudent(sid);
+  }
+
+  /* مراقبات الطالب المختار بس — بتتقفل وتتفتح عند التبديل */
+  function attachStudent(sid) {
+    const B = state.backend;
+    if (!B || !sid) return;
+    (state.studentUnsubs || []).forEach(fn => { try { fn(); } catch (e) {} });
+    state.studentUnsubs = [];
+
+    state.auth.sid = sid;
+    state.auth.student = (state.studentsMap || {})[sid] || {};
+    state.parentMsgs = {};
+    state.notifs = {};
+    state.tripLog = {};
+    state.annSeen = 0;
+
+    state.studentUnsubs.push(B.watchStudent(sid, v => {
+      if (v) {
+        state.auth.student = Object.assign({ sid: sid }, v);
+        if (state.studentsMap) state.studentsMap[sid] = state.auth.student;
+        render();
+      }
+    }));
+    state.studentUnsubs.push(B.watchAnnSeen(sid, v => { state.annSeen = v || 0; render(); }));
+    state.studentUnsubs.push(B.watchChat(sid, v => {
       state.parentMsgs = v || {};
       markIncoming(sid, v, 'admin', state.parentTab === 'chat' && !state.pview);
       render();
-    });
-    B.watchSettings(v => { state.settings = v || {}; render(); });
-    B.watchNotifications(sid, v => { state.notifs = v || {}; render(); });
-    B.watchTripLog(sid, v => { state.tripLog = v || {}; render(); });
+    }));
+    state.studentUnsubs.push(B.watchNotifications(sid, v => { state.notifs = v || {}; render(); }));
+    state.studentUnsubs.push(B.watchTripLog(sid, v => { state.tripLog = v || {}; render(); }));
+  }
+
+  async function refreshStudents() {
+    const B = state.backend;
+    if (!B || !B.loadStudents || !state.auth || state.auth.role !== 'parent') return;
+    try {
+      const map = await B.loadStudents();
+      const ids = Object.keys(map);
+      if (!ids.length) return;
+      state.studentsMap = map;
+      state.auth.students = map;
+      if (!map[state.auth.sid]) attachStudent(ids[0]);
+      else render();
+    } catch (e) { /* ignore */ }
+  }
+
+  function selectStudent(sid) {
+    if (!sid || !state.auth || sid === state.auth.sid) return;
+    state.auth.sid = sid;
+    state.auth.student = (state.studentsMap || {})[sid] || {};
+    try { localStorage.setItem('madrasati.sid.' + (state.auth.uid || 'x'), sid); } catch (e) {}
+    state.pview = '';
+    attachStudent(sid);
+    render();
+  }
+
+  function studentSwitcher() {
+    const ids = Object.keys(state.studentsMap || {});
+    if (ids.length < 2) return '';
+    return '<div class="switcher">' + ids.map(id => {
+      const st = state.studentsMap[id] || {};
+      const on = id === (state.auth && state.auth.sid);
+      return '<button class="sw-btn' + (on ? ' on' : '') + '" data-act="pick-student" data-id="' + esc(id) + '">' +
+        '<span class="sw-av">' + esc(initial(st.name)) + '</span>' +
+        '<span class="sw-tx">' + esc(String(st.name || '').split(' ')[0]) + '</span>' +
+      '</button>';
+    }).join('') + '</div>';
   }
 
   function notify(text) {
@@ -517,8 +607,8 @@
                 '<input class="input" id="admEmail" name="email" type="email" inputmode="email" dir="ltr" autocomplete="username" placeholder="admin@example.com"></div>' +
               '<div class="field"><label for="admPass">كلمة المرور</label>' +
                 '<input class="input" id="admPass" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••"></div>'
-            : '<div class="field"><label for="pName">اسم الطالب</label>' +
-                '<input class="input" id="pName" name="name" autocomplete="username" placeholder="زي ما هو مسجل عند الإدارة" enterkeyhint="next"></div>' +
+            : '<div class="field"><label for="pPhone">رقم هاتف ولي الأمر</label>' +
+                '<input class="input" id="pPhone" name="phone" inputmode="tel" dir="ltr" autocomplete="username" placeholder="01xxxxxxxxx" enterkeyhint="next"></div>' +
               '<div class="field"><label for="pCode">كود الدخول</label>' +
                 '<input class="input input--code" id="pCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"></div>') +
           '<button class="btn btn--primary btn--block" type="submit" id="loginBtn">' +
@@ -526,7 +616,7 @@
           '</button>' +
           '<p class="hint hint--center">' +
             (isAdmin ? 'حساب الإدارة بيتعمل من Firebase Console مرة واحدة.'
-                     : 'الكود واسم الطالب بتاخدهم من إدارة الخدمة.') +
+                     : 'رقم الهاتف وكود الدخول بتاخدهم من إدارة الخدمة.') +
           '</p>' +
         '</form>' +
         '<div class="foot">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.0') + '</div>' +
@@ -557,12 +647,12 @@
       if (state.loginMode === 'admin') {
         await B.signInAdmin(form.email.value, form.password.value);
       } else {
-        const name = form.name.value;
+        const phone = form.phone.value;
         const code = form.code.value;
-        if (!String(name).trim() || !String(code).trim()) throw new Error('MISSING');
-        const st = await B.signInParent(name, code);
-        state.auth = { role: 'parent', sid: st.sid, student: st };
-        attachParent(state.auth);
+        if (!String(phone).trim() || !String(code).trim()) throw new Error('MISSING');
+        const res = await B.signInParent(phone, code);
+        state.auth = res;
+        attachParent(res);
       }
     } catch (err) {
       state.loginError = errText(err);
@@ -1039,6 +1129,7 @@
       : '<p class="hint">مفيش تحديثات مسجلة النهاردة لسه.</p>';
 
     return '<div class="stack">' +
+      studentSwitcher() +
       '<div class="hello">' +
         '<div class="hello-hi">أهلاً ' + esc(st.parentName || 'بيك') + '</div>' +
         '<div class="hello-sub">متابعة رحلة ' + esc(st.name || 'الطالب') + ' النهاردة</div>' +
@@ -1307,6 +1398,37 @@
     });
   }
 
+  let famTimer = null;
+  function checkFamily(phone) {
+    const note = document.getElementById('famNote');
+    if (!note) return;
+    const key = MH.normPhone(phone);
+    const codeInput = modalRoot.querySelector('input[name="code"]');
+    if (!key || key.length < 8) {
+      note.className = 'fam-note';
+      note.textContent = '';
+      if (codeInput) codeInput.readOnly = false;
+      return;
+    }
+    state.backend.getFamily(key).then(fam => {
+      const n2 = document.getElementById('famNote');
+      if (!n2) return;
+      const ci = modalRoot.querySelector('input[name="code"]');
+      if (fam && fam.exists) {
+        n2.className = 'fam-note fam-note--ok';
+        const n = fam.sids.length;
+        const countTxt = n === 1 ? 'طالب واحد' : (n === 2 ? 'طالبين' : n + ' طلاب');
+        n2.innerHTML = 'ولي أمر موجود بالفعل، الطالب هيتضاف تحت نفس الحساب. الكود: <b>' +
+          esc(fam.code) + '</b> · ' + countTxt + ' مسجلين';
+        if (ci) { ci.value = fam.code; ci.readOnly = true; }
+      } else {
+        n2.className = 'fam-note';
+        n2.textContent = 'رقم جديد — هيتعمل له حساب دخول بكود جديد.';
+        if (ci) ci.readOnly = false;
+      }
+    }).catch(() => { /* ignore */ });
+  }
+
   /* ---------------- الإعدادات ---------------- */
   function viewSettings() {
     const s = state.settings || {};
@@ -1416,6 +1538,8 @@
     modalRoot.innerHTML = '<div class="overlay" data-act="backdrop"><div class="sheet" role="dialog" aria-modal="true">' + html + '</div></div>';
     const first = modalRoot.querySelector('input:not([type="checkbox"]), textarea');
     if (first) setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) {} }, 60);
+    const ph = modalRoot.querySelector('#famPhone');
+    if (ph && ph.value) setTimeout(() => { checkFamily(ph.value); }, 80);
   }
   function closeSheet() { modalRoot.innerHTML = ''; }
 
@@ -1427,14 +1551,15 @@
     openSheet(
       '<div class="sheet-grip"></div>' +
       '<h2>' + (editing ? 'بيانات الطالب' : 'إضافة طالب') + '</h2>' +
-      '<p class="sheet-sub">' + (editing ? 'أي تعديل هنا بيوصل لولي الأمر على طول.' : 'الطالب بيدخل باسمه والكود اللي هيتولد هنا.') + '</p>' +
+      '<p class="sheet-sub">' + (editing ? 'أي تعديل هنا بيوصل لولي الأمر على طول.' : 'ولي الأمر بيدخل برقم هاتفه والكود — الحساب بيغطي كل أولاده.') + '</p>' +
       '<form id="studentForm" data-sid="' + (editing ? esc(sid) : '') + '" novalidate>' +
         '<div class="field"><label>اسم الطالب</label>' +
           '<input class="input" name="name" value="' + esc(editing ? st.name : '') + '" placeholder="الاسم الثلاثي" required></div>' +
         '<div class="field"><label>اسم ولي الأمر</label>' +
           '<input class="input" name="parentName" value="' + esc(editing ? st.parentName || '' : '') + '" placeholder="اسم الأب أو الأم"></div>' +
-        '<div class="field"><label>رقم الهاتف</label>' +
-          '<input class="input" name="parentPhone" dir="ltr" inputmode="tel" value="' + esc(editing ? st.parentPhone || '' : '') + '" placeholder="01xxxxxxxxx"></div>' +
+        '<div class="field"><label>رقم هاتف ولي الأمر</label>' +
+          '<input class="input" id="famPhone" name="parentPhone" dir="ltr" inputmode="tel" value="' + esc(editing ? (st.parentPhone || st.family || '') : '') + '" placeholder="01xxxxxxxxx">' +
+          '<div class="fam-note" id="famNote"></div></div>' +
         '<div class="field"><label>الصف / المدرسة <span class="muted">(اختياري)</span></label>' +
           '<input class="input" name="grade" value="' + esc(editing ? st.grade || '' : '') + '" placeholder="مثال: الثالث الابتدائي"></div>' +
         '<div class="field"><label>كود الدخول</label>' +
@@ -1443,8 +1568,8 @@
             '<button type="button" class="btn btn--ghost" data-act="regen-code" style="flex:none">كود جديد</button>' +
           '</div>' +
           '<p class="hint">' + (editing
-            ? 'لو غيّرت الكود، الكود القديم يبقى ملغي فوراً — وابعت الجديد لولي الأمر.'
-            : '٦ أرقام. ابعت الكود لولي الأمر مع اسم الطالب.') + '</p>' +
+            ? 'الكود ده للعائلة كلها: تغييره بيغيّر دخول كل الطلاب اللي تحت نفس رقم الهاتف.'
+            : '٦ أرقام. لو الرقم مسجل قبل كده، الطالب هيتضاف تحت نفس الحساب بنفس الكود.') + '</p>' +
         '</div>' +
         (editing
           ? '<div class="field"><label>حالة الرحلة النهاردة</label>' +
@@ -1495,6 +1620,7 @@
 
     try {
       if (!data.name) throw new Error('NAME_REQUIRED');
+      if (!MH.normPhone(data.parentPhone)) throw new Error('PHONE_REQUIRED');
       if (data.code.length < 6) throw new Error('CODE_SHORT');
       if (sid) {
         await B.updateStudent(sid, data);
@@ -1572,6 +1698,7 @@
       render();
       return;
     }
+    if (act === 'pick-student') { selectStudent(id); return; }
     if (act === 'pview') {
       state.pview = id || '';
       render();
@@ -1766,6 +1893,14 @@
     }
   });
 
+  modalRoot.addEventListener('input', e => {
+    if (e.target.id === 'famPhone') {
+      clearTimeout(famTimer);
+      const v = e.target.value;
+      famTimer = setTimeout(() => checkFamily(v), 420);
+    }
+  });
+
   appEl.addEventListener('input', e => {
     if (e.target.id === 'qAnn') {
       state.qAnn = e.target.value;
@@ -1855,6 +1990,32 @@
       return;
     }
     if (act === 'regen-code') {
+      const sid = modalRoot.querySelector('#studentForm').dataset.sid;
+      const phone = (modalRoot.querySelector('#famPhone') || {}).value || '';
+      const key = MH.normPhone(phone);
+      const done = (r) => {
+        const input = modalRoot.querySelector('input[name="code"]');
+        if (input) input.value = r.code;
+        toast('الكود الجديد: ' + r.code);
+        checkFamily(phone);
+      };
+      if (key && state.backend.getFamily) {
+        const fam = await state.backend.getFamily(key).catch(() => null);
+        if (fam && fam.exists) {
+          confirmSheet({
+            title: 'كود جديد للعائلة',
+            body: 'الكود بيتغير لكل الطلاب المسجلين على الرقم ' + key + ' (عددهم ' + fam.sids.length + ')، والكود القديم يبقى ملغي فوراً لكلهم.',
+            confirm: 'غيّر الكود',
+            onConfirm: async () => {
+              const r = await state.backend.regenFamilyCode(key);
+              toast('الكود الجديد: ' + r.code);
+              if (sid) openStudentSheet(sid);
+              else openStudentSheet(null);
+            }
+          });
+          return;
+        }
+      }
       const input = modalRoot.querySelector('input[name="code"]');
       if (input) input.value = MH.randCode(6);
       return;

@@ -16,15 +16,15 @@
 
   function seed() {
     const students = {
-      s1: { name: 'أحمد محمد سعيد', parentName: 'محمد سعيد', parentPhone: '01012345678', grade: 'الثالث الابتدائي', code: '482913', paid: true, paidAt: NOW - 3 * 24 * HOUR, active: true, createdAt: NOW - 40 * 24 * HOUR },
-      s2: { name: 'مريم خالد عبد الله', parentName: 'خالد عبد الله', parentPhone: '01123456789', grade: 'الثاني الابتدائي', code: '517204', paid: true, paidAt: NOW - 5 * 24 * HOUR, active: true, createdAt: NOW - 38 * 24 * HOUR },
-      s3: { name: 'يوسف إبراهيم حسن', parentName: 'إبراهيم حسن', parentPhone: '01234567890', grade: 'الرابع الابتدائي', code: '730518', paid: false, paidAt: null, active: true, createdAt: NOW - 30 * 24 * HOUR },
-      s4: { name: 'فاطمة عمر محمود', parentName: 'عمر محمود', parentPhone: '01098765432', grade: 'الأول الابتدائي', code: '264807', paid: true, paidAt: NOW - 2 * 24 * HOUR, active: true, createdAt: NOW - 28 * 24 * HOUR },
-      s5: { name: 'علي مصطفى كامل', parentName: 'مصطفى كامل', parentPhone: '01555667788', grade: 'الخامس الابتدائي', code: '908341', paid: false, paidAt: null, active: true, createdAt: NOW - 21 * 24 * HOUR },
-      s6: { name: 'نور الدين أحمد', parentName: 'أحمد فتحي', parentPhone: '01011223344', grade: 'الثاني الابتدائي', code: '145729', paid: true, paidAt: NOW - 9 * 24 * HOUR, active: true, createdAt: NOW - 20 * 24 * HOUR },
-      s7: { name: 'سلمى هشام فؤاد', parentName: 'هشام فؤاد', parentPhone: '01277889900', grade: 'الثالث الابتدائي', code: '672095', paid: false, paidAt: null, active: true, createdAt: NOW - 16 * 24 * HOUR },
-      s8: { name: 'كريم طارق منصور', parentName: 'طارق منصور', parentPhone: '01166778899', grade: 'السادس الابتدائي', code: '389416', paid: true, paidAt: NOW - 12 * 24 * HOUR, active: true, createdAt: NOW - 14 * 24 * HOUR },
-      s9: { name: 'حبيبة أشرف', parentName: 'أشرف عبد الرحيم', parentPhone: '01099887766', grade: 'الأول الابتدائي', code: '523680', paid: false, paidAt: null, active: true, createdAt: NOW - 6 * 24 * HOUR }
+      s1: { name: 'أحمد محمد سعيد', parentName: 'محمد سعيد', parentPhone: '01012345678', phone: '01012345678', family: '01012345678', grade: 'الثالث الابتدائي', code: '482913', paid: true, paidAt: NOW - 3 * 24 * HOUR, active: true, createdAt: NOW - 40 * 24 * HOUR },
+      s2: { name: 'مريم محمد سعيد', parentName: 'محمد سعيد', parentPhone: '01012345678', phone: '01012345678', family: '01012345678', grade: 'الأول الابتدائي', code: '482913', paid: true, paidAt: NOW - 5 * 24 * HOUR, active: true, createdAt: NOW - 38 * 24 * HOUR },
+      s3: { name: 'يوسف محمد سعيد', parentName: 'محمد سعيد', parentPhone: '01012345678', phone: '01012345678', family: '01012345678', grade: 'الخامس الابتدائي', code: '482913', paid: false, paidAt: null, active: true, createdAt: NOW - 30 * 24 * HOUR },
+      s4: { name: 'فاطمة عمر محمود', parentName: 'عمر محمود', parentPhone: '01098765432', phone: '01098765432', family: '01098765432', grade: 'الأول الابتدائي', code: '264807', paid: true, paidAt: NOW - 2 * 24 * HOUR, active: true, createdAt: NOW - 28 * 24 * HOUR },
+      s5: { name: 'علي مصطفى كامل', parentName: 'مصطفى كامل', parentPhone: '01555667788', phone: '01555667788', family: '01555667788', grade: 'الخامس الابتدائي', code: '908341', paid: false, paidAt: null, active: true, createdAt: NOW - 21 * 24 * HOUR },
+      s6: { name: 'نور الدين أحمد', parentName: 'أحمد فتحي', parentPhone: '01011223344', phone: '01011223344', family: '01011223344', grade: 'الثاني الابتدائي', code: '145729', paid: true, paidAt: NOW - 9 * 24 * HOUR, active: true, createdAt: NOW - 20 * 24 * HOUR },
+      s7: { name: 'سلمى هشام فؤاد', parentName: 'هشام فؤاد', parentPhone: '01277889900', phone: '01277889900', family: '01277889900', grade: 'الثالث الابتدائي', code: '672095', paid: false, paidAt: null, active: true, createdAt: NOW - 16 * 24 * HOUR },
+      s8: { name: 'كريم طارق منصور', parentName: 'طارق منصور', parentPhone: '01166778899', phone: '01166778899', family: '01166778899', grade: 'السادس الابتدائي', code: '389416', paid: true, paidAt: NOW - 12 * 24 * HOUR, active: true, createdAt: NOW - 14 * 24 * HOUR },
+      s9: { name: 'حبيبة أشرف', parentName: 'أشرف عبد الرحيم', parentPhone: '01099887766', phone: '01099887766', family: '01099887766', grade: 'الأول الابتدائي', code: '523680', paid: false, paidAt: null, active: true, createdAt: NOW - 6 * 24 * HOUR }
     };
 
     function demoImg(w, h, label) {
@@ -139,14 +139,38 @@
       s5: { n1: { type: 'reply', text: 'رد جديد من الإدارة على رسالتك.', at: NOW - 2.4 * HOUR, read: false, target: 'chat' } }
     };
 
+    const families = {};
+    Object.keys(students).forEach(sid => {
+      const st = students[sid];
+      if (!families[st.family]) {
+        families[st.family] = {
+          phone: st.family,
+          code: st.code,
+          email: 'p' + st.family + '@parents.madrasati.app',
+          uid: 'demo-uid-' + st.family,
+          createdAt: st.createdAt,
+          updatedAt: st.createdAt
+        };
+      }
+    });
+
+    const uids = {};
+    Object.keys(students).forEach(sid => {
+      const st = students[sid];
+      const uid = 'demo-uid-' + st.family;
+      uids[uid] = uids[uid] || {};
+      uids[uid][sid] = true;
+    });
+
     return {
       config: { adminUid: 'demo-admin' },
+      families: families,
+      uids: uids,
       settings: settings,
       media: media,
       notifications: notifications,
       alerts: { al1: { sid: 's2', name: 'خالد عبد الله', text: 'الباص اتأخر النهاردة ٢٠ دقيقة عن الميعاد.', at: NOW - 35 * MIN, kind: 'report' } },
       students: students,
-      uids: {},
       announcements: announcements,
       chats: chats,
       seen: { announcements: {}, chats: { s1: NOW - 24 * HOUR, s5: NOW - 2.5 * HOUR } }
@@ -178,8 +202,13 @@
           cb({ role: 'admin', uid: 'demo-admin', email: 'admin@madrasati.app' });
         } else if (mode === 'parent') {
           const sid = params.get('sid') || 's1';
+          const st = this.store.students[sid] || this.store.students.s1;
+          const fam = (st && st.family) || '01012345678';
+          const ids = Object.keys(this.store.students).filter(k => this.store.students[k].family === fam);
+          const map = {};
+          ids.forEach(k => { map[k] = Object.assign({ sid: k }, this.store.students[k]); });
           this.role = 'parent'; this.sid = sid;
-          cb({ role: 'parent', sid: sid, student: Object.assign({ sid: sid }, this.store.students[sid]) });
+          cb({ role: 'parent', sid: sid, student: map[sid] || map[ids[0]], students: map, uid: 'demo-uid-' + fam });
         } else {
           cb({ role: null });
         }
@@ -189,10 +218,38 @@
     async recheck() {
       if (this.role === 'admin') return { role: 'admin', uid: 'demo-admin', email: 'admin@madrasati.app' };
       if (this.role === 'parent') {
-        const st = this.store.students[this.sid] || {};
-        return { role: 'parent', sid: this.sid, student: Object.assign({ sid: this.sid }, st) };
+        const map = this.loadStudentsSync();
+        const sid = this.sid || Object.keys(map)[0];
+        return { role: 'parent', sid: sid, student: map[sid], students: map, uid: 'demo-uid' };
       }
       return { role: null };
+    }
+
+    loadStudentsSync() {
+      const st = this.store.students[this.sid] || {};
+      const fam = st.family;
+      const map = {};
+      Object.keys(this.store.students).forEach(k => {
+        if (!fam || this.store.students[k].family === fam) map[k] = Object.assign({ sid: k }, this.store.students[k]);
+      });
+      return map;
+    }
+
+    async loadStudents() { return this.loadStudentsSync(); }
+
+    watchMyUids(uid, cb) {
+      const self = this;
+      const w = { path: 'uids/' + uid, cb: function (v) { cb(v); } };
+      this.watchers.push(w);
+      return () => { self.watchers = self.watchers.filter(x => x !== w); };
+    }
+
+    async getFamily(phone) {
+      const key = global.MH.normPhone(phone);
+      const fam = (this.store.families || {})[key];
+      if (!fam) return { exists: false };
+      const sids = Object.keys(this.store.students).filter(k => this.store.students[k].family === key);
+      return { exists: true, phone: key, code: fam.code, uid: fam.uid, sids: sids };
     }
     async signInAdmin() {
       this.role = 'admin'; this.uid = 'demo-admin';
@@ -203,18 +260,19 @@
       if (this._authCb) this._authCb({ role: null });
     }
 
-    async signInParent(name, code) {
-      const key = global.MH.normName(name);
+    async signInParent(phone, code) {
+      const key = global.MH.normPhone(phone);
       const c = String(code || '').trim();
-      const found = Object.keys(this.store.students).find(sid => {
-        const st = this.store.students[sid];
-        return global.MH.normName(st.name) === key && String(st.code) === c;
-      });
-      if (!found) throw new Error('BAD_LOGIN');
-      this.sid = found;
-      const st = Object.assign({ sid: found }, this.store.students[found]);
-      if (this._authCb) this._authCb({ role: 'parent', sid: found, student: st });
-      return st;
+      const fam = (this.store.families || {})[key];
+      if (!fam || String(fam.code) !== c) throw new Error('BAD_LOGIN');
+      const ids = Object.keys(this.store.students).filter(k => this.store.students[k].family === key);
+      if (!ids.length) throw new Error('BAD_LOGIN');
+      const map = {};
+      ids.forEach(k => { map[k] = Object.assign({ sid: k }, this.store.students[k]); });
+      this.sid = ids[0];
+      this.family = key;
+      if (this._authCb) this._authCb({ role: 'parent', sid: ids[0], student: map[ids[0]], students: map, uid: fam.uid });
+      return { sid: ids[0], student: map[ids[0]], students: map, uid: fam.uid };
     }
 
     _get(path) {
@@ -241,31 +299,83 @@
     watchChatSeen(cb) { return this._watch('seen/chats', cb); }
 
     async createStudent(input) {
+      const key = global.MH.normPhone(input.parentPhone);
+      if (!key) throw new Error('PHONE_REQUIRED');
+      this.store.families = this.store.families || {};
+      const fam = this.store.families[key];
       const sid = 's' + (Object.keys(this.store.students).length + 1) + Math.random().toString(36).slice(2, 5);
+      let code;
+      if (fam) {
+        code = fam.code;
+      } else {
+        code = String(input.code || global.MH.randCode(6));
+        this.store.families[key] = {
+          phone: key, code: code, email: 'p' + key + '@parents.madrasati.app',
+          uid: 'demo-uid-' + key, createdAt: Date.now(), updatedAt: Date.now()
+        };
+      }
       this.store.students[sid] = {
         name: String(input.name || '').trim(),
         parentName: String(input.parentName || '').trim(),
-        parentPhone: String(input.parentPhone || '').trim(),
+        parentPhone: key,
+        phone: key,
+        family: key,
         grade: String(input.grade || '').trim(),
-        code: String(input.code || global.MH.randCode(6)),
+        code: code,
         paid: !!input.paid,
         paidAt: input.paid ? Date.now() : null,
         active: true,
         createdAt: Date.now()
       };
       this._emit();
-      return Object.assign({ sid: sid }, this.store.students[sid]);
+      return Object.assign({ sid: sid, reused: !!fam }, this.store.students[sid]);
     }
 
     async updateStudent(sid, patch) {
-      this.store.students[sid] = Object.assign({}, this.store.students[sid], patch, { updatedAt: Date.now() });
+      const cur = this.store.students[sid] || {};
+      const next = Object.assign({}, cur, patch, { updatedAt: Date.now() });
+      const key = global.MH.normPhone(next.parentPhone || cur.family);
+      if (key && key !== cur.family) {
+        this.store.families = this.store.families || {};
+        if (!this.store.families[key]) {
+          this.store.families[key] = {
+            phone: key, code: String(patch.code || global.MH.randCode(6)),
+            email: 'p' + key + '@parents.madrasati.app', uid: 'demo-uid-' + key,
+            createdAt: Date.now(), updatedAt: Date.now()
+          };
+        }
+        next.family = key;
+        next.phone = key;
+        next.parentPhone = key;
+        next.code = this.store.families[key].code;
+      }
+      this.store.students[sid] = next;
       this._emit();
-      return Object.assign({ sid: sid }, this.store.students[sid]);
+      return Object.assign({ sid: sid }, next);
+    }
+
+    async regenFamilyCode(phone) {
+      const key = global.MH.normPhone(phone);
+      const fam = (this.store.families || {})[key];
+      if (!fam) throw new Error('NOT_FOUND');
+      const code = global.MH.randCode(6);
+      fam.code = code;
+      fam.uid = 'demo-uid-' + key + '-' + code;
+      Object.keys(this.store.students).forEach(k => {
+        if (this.store.students[k].family === key) this.store.students[k].code = code;
+      });
+      this._emit();
+      return { code: code, uid: fam.uid };
     }
 
     async deleteStudent(sid) {
+      const st = this.store.students[sid];
       delete this.store.students[sid];
       delete this.store.chats[sid];
+      if (st && st.family) {
+        const left = Object.keys(this.store.students).filter(k => this.store.students[k].family === st.family);
+        if (!left.length && this.store.families) delete this.store.families[st.family];
+      }
       this._emit();
     }
 
@@ -485,6 +595,6 @@
   }
 
   global.DemoBackend = DemoBackend;
-  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '' };
+  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '', addphone: params.get('addphone') || '' };
 
 })(window);

@@ -91,6 +91,16 @@
       .toLowerCase();
   }
 
+  /* توحيد رقم الهاتف: 01089653586 = +201089653586 = 00201089653586 */
+  function normPhone(p) {
+    let d = String(p == null ? '' : p).replace(/[^0-9]/g, '');
+    if (!d) return '';
+    if (d.indexOf('00') === 0) d = d.slice(2);
+    if (d.indexOf('20') === 0 && d.length > 10) d = d.slice(2);
+    if (d.charAt(0) !== '0' && d.length === 10) d = '0' + d;
+    return d;
+  }
+
   function loginKey(name, code) {
     return sha256Hex(normName(name) + '|' + String(code == null ? '' : code).trim());
   }
@@ -145,7 +155,7 @@
     return out;
   }
 
-  const MH = { sha256Hex, normName, loginKey, accountEmail, randToken, randCode, monthKey, monthLabel, tripText, TRIP_STATES };
+  const MH = { sha256Hex, normName, normPhone, loginKey, accountEmail, randToken, randCode, monthKey, monthLabel, tripText, TRIP_STATES };
   global.MH = MH;
 
   /* ---------------- Firebase backend ---------------- */
@@ -203,17 +213,61 @@
         return { role: 'unclaimed', uid: user.uid, email: user.email || '' };
       }
       try {
-        const map = await this.db.ref('uids/' + user.uid).get();
-        if (!map.exists()) return { role: 'orphan', uid: user.uid, email: user.email || '' };
-        const sid = map.val();
-        const st = await this.db.ref('students/' + sid).get();
-        if (!st.exists()) return { role: 'orphan', uid: user.uid, email: user.email || '' };
-        this.role = 'parent'; this.sid = sid;
-        return { role: 'parent', sid: sid, student: Object.assign({ sid: sid }, st.val()) };
+        const students = await this._loadStudents(user.uid);
+        const ids = Object.keys(students);
+        if (!ids.length) return { role: 'orphan', uid: user.uid, email: user.email || '' };
+        this.role = 'parent';
+        this.sid = ids[0];
+        return { role: 'parent', sid: ids[0], student: students[ids[0]], students: students, uid: user.uid };
       } catch (e) {
         return { role: 'orphan', uid: user.uid, email: user.email || '' };
       }
     }
+
+    /* كل طلاب الحساب — uids/<uid> خريطة sid→true */
+    async _loadStudents(uid) {
+      const out = {};
+      const map = await this.db.ref('uids/' + uid).get();
+      if (!map.exists()) return out;
+      const val = map.val() || {};
+      const sids = Object.keys(val).filter(k => val[k] === true);
+      for (let i = 0; i < sids.length; i++) {
+        const snap = await this.db.ref('students/' + sids[i]).get();
+        if (snap.exists()) out[sids[i]] = Object.assign({ sid: sids[i] }, snap.val());
+      }
+      return out;
+    }
+
+    async loadStudents() {
+      if (!this.uid) return {};
+      return await this._loadStudents(this.uid);
+    }
+
+    async _family(key) {
+      try {
+        const snap = await this.db.ref('families/' + key).get();
+        return snap.exists() ? snap.val() : null;
+      } catch (e) { return null; }
+    }
+
+    async _familySids(uid) {
+      try {
+        const snap = await this.db.ref('uids/' + uid).get();
+        const val = snap.exists() ? (snap.val() || {}) : {};
+        return Object.keys(val).filter(k => val[k] === true);
+      } catch (e) { return []; }
+    }
+
+    async getFamily(phone) {
+      const key = normPhone(phone);
+      if (!key) return { exists: false };
+      const fam = await this._family(key);
+      if (!fam) return { exists: false };
+      const sids = await this._familySids(fam.uid);
+      return { exists: true, phone: key, code: fam.code, uid: fam.uid, sids: sids };
+    }
+
+    watchMyUids(uid, cb) { return this._watch('uids/' + uid, cb); }
 
     /* إعادة قراءة الدور بعد ما تتغير إعدادات الكونسول */
     async recheck() {
@@ -232,15 +286,15 @@
 
     /* ---------- parent login ---------- */
 
-    async signInParent(name, code) {
+    async signInParent(phone, code) {
       const cleanCode = String(code == null ? '' : code).trim();
-      if (!normName(name) || !cleanCode) throw new Error('MISSING');
+      const key = normPhone(phone);
+      if (!key || !cleanCode) throw new Error('MISSING');
 
       /* مفيش أي قراءة من قاعدة البيانات قبل الدخول:
-         الاسم والكود بيتحولوا هنا على الجهاز لبريد الحساب الداخلي،
-         وبعدها محاولة دخول واحدة لـ Firebase Auth — ودي اللي عليها
-         حد المحاولات والقفل، فالتخمين بيتقفل عند الباب. */
-      const email = accountEmail(name, cleanCode, this.s.parentDomain);
+         رقم الهاتف والكود بيتحولوا هنا على الجهاز لبريد الحساب الداخلي،
+         وبعدها محاولة دخول واحدة لـ Firebase Auth. */
+      const email = accountEmail(key, cleanCode, this.s.parentDomain);
 
       try {
         await this.auth.signInWithEmailAndPassword(email, cleanCode);
@@ -250,30 +304,23 @@
         throw new Error('BAD_LOGIN');
       }
 
-      /* التحقق بعد الدخول: الحساب مربوط فعلاً بطالب،
-         والاسم اللي اتكتب هو نفسه الاسم المسجل. */
       const uid = this.auth.currentUser.uid;
-      let sid = null;
-      let st = null;
-      try {
-        const map = await this.db.ref('uids/' + uid).get();
-        sid = map.exists() ? map.val() : null;
-        if (sid) {
-          const s = await this.db.ref('students/' + sid).get();
-          st = s.exists() ? s.val() : null;
-        }
-      } catch (e) { st = null; }
+      let students = {};
+      try { students = await this._loadStudents(uid); } catch (e) { students = {}; }
+      const ids = Object.keys(students);
 
-      const ok = !!(st && st.uid === uid && normName(st.name) === normName(name));
-      if (!ok) {
+      if (!ids.length) {
         await this.auth.signOut();
         throw new Error('BAD_LOGIN');
       }
-      if (st.active === false) {
+
+      const inactive = ids.every(id => students[id].active === false);
+      if (inactive) {
         await this.auth.signOut();
         throw new Error('INACTIVE');
       }
-      return Object.assign({ sid: sid }, st);
+
+      return { role: 'parent', sid: ids[0], student: students[ids[0]], students: students, uid: uid };
     }
 
     /* ---------- listeners ---------- */
@@ -321,30 +368,48 @@
     async createStudent(input) {
       const name = String(input.name || '').trim();
       if (!name) throw new Error('NAME_REQUIRED');
-      const code = String(input.code || randCode(6)).trim();
-      if (code.length < 6) throw new Error('CODE_SHORT');
+      const key = normPhone(input.parentPhone);
+      if (!key || key.length < 8) throw new Error('PHONE_REQUIRED');
 
       const sid = this.db.ref('students').push().key;
-      const email = this._emailFor(name, code);
-      let uid;
-      try { uid = await this._createAuthUser(email, code); }
-      catch (e) {
-        const c = (e && e.code) || '';
-        if (c === 'auth/email-already-in-use') throw new Error('EMAIL_TAKEN');
-        if (c === 'auth/operation-not-allowed') throw new Error('PROVIDER_OFF');
-        if (c === 'auth/weak-password') throw new Error('CODE_SHORT');
-        throw new Error('AUTH_CREATE');
+      const now = Date.now();
+      const updates = {};
+
+      const fam = await this._family(key);
+      let code, uid, reused = false;
+
+      if (fam && fam.uid) {
+        /* ولي أمر موجود بالفعل: نفس الحساب ونفس الكود */
+        reused = true;
+        code = fam.code;
+        uid = fam.uid;
+        updates['uids/' + uid + '/' + sid] = true;
+      } else {
+        code = String(input.code || randCode(6)).trim();
+        if (code.length < 6) throw new Error('CODE_SHORT');
+        const email = accountEmail(key, code, this.s.parentDomain);
+        try { uid = await this._createAuthUser(email, code); }
+        catch (e) {
+          const c = (e && e.code) || '';
+          if (c === 'auth/email-already-in-use') throw new Error('EMAIL_TAKEN');
+          if (c === 'auth/operation-not-allowed') throw new Error('PROVIDER_OFF');
+          if (c === 'auth/weak-password') throw new Error('CODE_SHORT');
+          throw new Error('AUTH_CREATE');
+        }
+        updates['families/' + key] = {
+          phone: key, code: code, email: email, uid: uid, createdAt: now, updatedAt: now
+        };
+        updates['uids/' + uid + '/' + sid] = true;
       }
 
-      const now = Date.now();
       const rec = {
         name: name,
         parentName: String(input.parentName || '').trim(),
-        parentPhone: String(input.parentPhone || '').trim(),
+        parentPhone: key,
+        phone: key,
+        family: key,
         grade: String(input.grade || '').trim(),
         code: code,
-        email: email,
-        uid: uid,
         paid: !!input.paid,
         paidAt: input.paid ? now : null,
         active: true,
@@ -352,11 +417,9 @@
         updatedAt: now
       };
 
-      const updates = {};
       updates['students/' + sid] = rec;
-      updates['uids/' + uid] = sid;
       await this.db.ref().update(updates);
-      return Object.assign({ sid: sid }, rec);
+      return Object.assign({ sid: sid, reused: reused }, rec);
     }
 
     async updateStudent(sid, patch) {
@@ -365,34 +428,46 @@
       const cur = snap.val();
       const now = Date.now();
       const next = Object.assign({}, cur, patch, { updatedAt: now });
-      const updates = {};
-
-      const nextCode = String(next.code == null ? '' : next.code).trim();
       if (!normName(next.name)) throw new Error('NAME_REQUIRED');
-      if (nextCode.length < 6) throw new Error('CODE_SHORT');
 
-      const identityChanged = normName(next.name) !== normName(cur.name) ||
-                              nextCode !== String(cur.code || '').trim();
+      const updates = {};
+      const newKey = normPhone(next.parentPhone || cur.parentPhone || cur.family);
+      if (!newKey || newKey.length < 8) throw new Error('PHONE_REQUIRED');
 
-      if (identityChanged) {
-        /* الاسم أو الكود اتغيروا = الحساب القديم مبقاش يطابق.
-           بنعمل حساب جديد على البريد الجديد ونشيل ربط القديم. */
-        const email = this._emailFor(next.name, nextCode);
-        let uid;
-        try { uid = await this._createAuthUser(email, nextCode); }
-        catch (e) {
-          const c = (e && e.code) || '';
-          if (c === 'auth/email-already-in-use') throw new Error('EMAIL_TAKEN');
-          if (c === 'auth/weak-password') throw new Error('CODE_SHORT');
-          throw new Error('AUTH_CREATE');
+      if (newKey !== cur.family) {
+        /* نقل الطالب لعائلة تانية */
+        const fam = await this._family(newKey);
+        let uid, code;
+        if (fam && fam.uid) {
+          uid = fam.uid;
+          code = fam.code;
+        } else {
+          code = String(patch.code || randCode(6)).trim();
+          if (code.length < 6) throw new Error('CODE_SHORT');
+          const email = accountEmail(newKey, code, this.s.parentDomain);
+          try { uid = await this._createAuthUser(email, code); }
+          catch (e) { throw new Error('AUTH_CREATE'); }
+          updates['families/' + newKey] = {
+            phone: newKey, code: code, email: email, uid: uid, createdAt: now, updatedAt: now
+          };
         }
-        next.code = nextCode;
-        next.email = email;
-        next.uid = uid;
-        updates['uids/' + uid] = sid;
-        if (cur.uid) updates['uids/' + cur.uid] = null;
-      } else {
-        next.code = nextCode;
+        updates['uids/' + uid + '/' + sid] = true;
+
+        if (cur.family) {
+          const oldFam = await this._family(cur.family);
+          if (oldFam && oldFam.uid) {
+            const left = await this._familySids(oldFam.uid);
+            updates['uids/' + oldFam.uid + '/' + sid] = null;
+            if (left.filter(x => x !== sid).length === 0) {
+              updates['families/' + cur.family] = null;
+              updates['uids/' + oldFam.uid] = null;
+            }
+          }
+        }
+        next.family = newKey;
+        next.phone = newKey;
+        next.parentPhone = newKey;
+        next.code = code;
       }
 
       updates['students/' + sid] = next;
@@ -412,10 +487,55 @@
       updates['chats/' + sid] = null;
       updates['seen/announcements/' + sid] = null;
       updates['seen/chats/' + sid] = null;
-      if (st) {
-        if (st.uid) updates['uids/' + st.uid] = null;
+      updates['notifications/' + sid] = null;
+      updates['media/' + sid] = null;
+
+      if (st && st.family) {
+        const fam = await this._family(st.family);
+        if (fam && fam.uid) {
+          const left = await this._familySids(fam.uid);
+          updates['uids/' + fam.uid + '/' + sid] = null;
+          if (left.filter(x => x !== sid).length === 0) {
+            updates['families/' + st.family] = null;
+            updates['uids/' + fam.uid] = null;
+          }
+        }
       }
       await this.db.ref().update(updates);
+    }
+
+    /* كود جديد للعائلة كلها: الكود القديم يبقى ملغي لكل الطلاب */
+    async regenFamilyCode(phone) {
+      const key = normPhone(phone);
+      const fam = await this._family(key);
+      if (!fam || !fam.uid) throw new Error('NOT_FOUND');
+      const sids = await this._familySids(fam.uid);
+      if (!sids.length) throw new Error('NOT_FOUND');
+
+      const code = randCode(6);
+      const email = accountEmail(key, code, this.s.parentDomain);
+      let uid;
+      try { uid = await this._createAuthUser(email, code); }
+      catch (e) {
+        const c = (e && e.code) || '';
+        if (c === 'auth/weak-password') throw new Error('CODE_SHORT');
+        throw new Error('AUTH_CREATE');
+      }
+
+      const updates = {};
+      updates['families/' + key + '/code'] = code;
+      updates['families/' + key + '/email'] = email;
+      updates['families/' + key + '/uid'] = uid;
+      updates['families/' + key + '/updatedAt'] = Date.now();
+      const map = {};
+      sids.forEach(sid => {
+        map[sid] = true;
+        updates['students/' + sid + '/code'] = code;
+      });
+      updates['uids/' + uid] = map;
+      updates['uids/' + fam.uid] = null;
+      await this.db.ref().update(updates);
+      return { code: code, uid: uid, count: sids.length };
     }
 
     async setPaid(sid, paid) {

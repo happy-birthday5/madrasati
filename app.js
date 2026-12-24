@@ -34,7 +34,14 @@
     alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5S6.5 14 6.5 10z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
     empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z"/><path d="M4 8.5 12 13l8-4.5"/><path d="M12 13v7"/></svg>',
-    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>'
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>',
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M9.5 20.5v-6h5v6"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c0-3.4 3.2-5.8 7.2-5.8s7.2 2.4 7.2 5.8"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h3l1.3 3.6-2 1.4a11 11 0 0 0 5.7 5.7l1.4-2 3.6 1.3v3a2 2 0 0 1-2.2 2A15.5 15.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20V4"/><path d="M6 4.5h9.5l-1.6 3.4 1.6 3.4H6"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3"/><path d="M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
+    route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8.2 6h5.3A3.5 3.5 0 0 1 17 9.5v.5a3.5 3.5 0 0 1-3.5 3.5H10A3.5 3.5 0 0 0 6.5 17v.8"/></svg>'
   };
 
   /* ---------------- أدوات ---------------- */
@@ -76,6 +83,58 @@
   }
   function sortByAtDesc(list) {
     return list.sort((a, b) => (b.at || 0) - (a.at || 0));
+  }
+
+  /* حالات الرحلة — بالترتيب المعتمد */
+  const TRIP = [
+    { id: 'waiting', label: 'في انتظار التوصيل', short: 'انتظار', cls: 'mute' },
+    { id: 'picked', label: 'تم استلام الطالب', short: 'تم الاستلام', cls: 'info' },
+    { id: 'enroute', label: 'في الطريق إلى المدرسة', short: 'في الطريق', cls: 'info' },
+    { id: 'arrived', label: 'وصل المدرسة', short: 'وصل المدرسة', cls: 'ok' },
+    { id: 'picked_after', label: 'تم استلام الطالب بعد المدرسة', short: 'استلام بعد المدرسة', cls: 'ok' }
+  ];
+  const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  function tripMeta(id) {
+    for (let i = 0; i < TRIP.length; i++) if (TRIP[i].id === id) return TRIP[i];
+    return TRIP[0];
+  }
+  function monthKey(ts) { return MH.monthKey(ts || Date.now()); }
+  function monthLabel(key) {
+    const parts = String(key || '').split('-');
+    const y = Number(parts[0]) || new Date().getFullYear();
+    const m = (Number(parts[1]) || 1) - 1;
+    try {
+      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' }).format(new Date(y, m, 1));
+    } catch (e) { return String(key || ''); }
+  }
+  function currentMonthPaid(st) {
+    if (!st) return false;
+    const cur = monthKey();
+    const pay = st.payments && st.payments[cur];
+    if (pay) return !!pay.paid;
+    return !!(st.paid && st.paidAt && monthKey(st.paidAt) === cur);
+  }
+  function sameDay(ts) {
+    if (!ts) return false;
+    const a = new Date(ts), b = new Date();
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+  function timeHM(v) {
+    const t = String(v || '');
+    if (!/^\d{1,2}:\d{2}$/.test(t)) return t || '—';
+    const parts = t.split(':');
+    const h = Number(parts[0]);
+    const suffix = h < 12 ? 'ص' : 'م';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return h12 + ':' + parts[1] + ' ' + suffix;
+  }
+  function nextRenewal(day) {
+    const d = Number(day) || 1;
+    const now = new Date();
+    let y = now.getFullYear(), m = now.getMonth();
+    if (now.getDate() > d) { m += 1; if (m > 11) { m = 0; y += 1; } }
+    return new Date(y, m, d);
   }
 
   const ERR = {
@@ -124,7 +183,13 @@
     chatSeen: {},
     annSeen: null,
     openChat: null,
-    parentTab: 'group',
+    parentTab: 'home',
+    pview: '',
+    settings: null,
+    notifs: null,
+    tripLog: null,
+    alerts: null,
+    adminTrip: null,
     lastAnnAt: 0,
     annsReady: false,
     lastMarkedAt: 0,
@@ -199,6 +264,7 @@
   }
 
   function boot() {
+    if (/[?&]still=1/.test(location.search)) document.documentElement.classList.add('no-anim');
     const demo = window.DemoBackend && /[?&]demo=1/.test(location.search);
     state.demo = demo;
 
@@ -209,9 +275,13 @@
     state.backend = B;
 
     if (demo && window.__DEMO_PARAMS) {
-      if (window.__DEMO_PARAMS.tab) state.tab = window.__DEMO_PARAMS.tab;
-      if (window.__DEMO_PARAMS.chat) state.openChat = 's1';
-      if (window.__DEMO_PARAMS.tab === 'chat') state.parentTab = 'chat';
+      const P = window.__DEMO_PARAMS;
+      if (P.tab) state.tab = P.tab;
+      if (P.chat) state.openChat = 's1';
+      if (P.tab === 'home' || P.tab === 'group' || P.tab === 'chat' || P.tab === 'me') state.parentTab = P.tab;
+      if (P.pview) state.pview = P.pview;
+      if (P.trip) state.adminTrip = P.trip;
+      if (P.sheet) state.adminSheet = P.sheet;
     }
 
     try { B.init(); } catch (e) { renderSetupNeeded(); return; }
@@ -229,6 +299,16 @@
 
     if (res && res.role === 'admin') {
       attachAdmin();
+      if (state.adminTrip) {
+        const sid = state.adminTrip;
+        state.adminTrip = null;
+        setTimeout(() => { try { openTripSheet(sid); } catch (e) {} }, 500);
+      }
+      if (state.adminSheet) {
+        const sid = state.adminSheet;
+        state.adminSheet = null;
+        setTimeout(() => { try { openStudentSheet(sid); } catch (e) {} }, 500);
+      }
     } else if (res && res.role === 'parent') {
       attachParent(res);
     } else {
@@ -243,6 +323,8 @@
     state.students = null; state.anns = null; state.chats = null;
     state.chatSeen = {}; state.annSeen = null; state.openChat = null;
     state.annsReady = false; state.lastAnnAt = 0; state.lastMarkedAt = 0;
+    state.settings = null; state.notifs = null; state.tripLog = null; state.alerts = null;
+    state.pview = ''; state.parentTab = 'home';
   }
 
   function attachAdmin() {
@@ -254,6 +336,8 @@
     B.watchAnnouncements(v => { state.anns = v || {}; render(); });
     B.watchChats(v => { state.chats = v || {}; render(); });
     B.watchChatSeen(v => { state.chatSeen = v || {}; render(); });
+    B.watchSettings(v => { state.settings = v || {}; render(); });
+    B.watchAlerts(v => { state.alerts = v || {}; render(); });
   }
 
   function attachParent(res) {
@@ -284,6 +368,9 @@
     });
     B.watchAnnSeen(sid, v => { state.annSeen = v || 0; render(); });
     B.watchChat(sid, v => { state.parentMsgs = v || {}; render(); });
+    B.watchSettings(v => { state.settings = v || {}; render(); });
+    B.watchNotifications(sid, v => { state.notifs = v || {}; render(); });
+    B.watchTripLog(sid, v => { state.tripLog = v || {}; render(); });
   }
 
   function notify(text) {
@@ -460,12 +547,13 @@
       '<header class="topbar"><div class="topbar-inner">' +
         '<div class="avatar">إ</div>' +
         '<div class="grow"><h1>لوحة الإدارة</h1><div class="sub">' + esc(APP) + ' · ' + count + ' طالب</div></div>' +
+        '<button class="icon-btn" data-act="admin-settings" title="الإعدادات">' + I.gear + '</button>' +
         '<button class="icon-btn" data-act="signout" title="تسجيل الخروج">' + I.logout + '</button>' +
       '</div></header>' +
       '<div class="shell">' +
         '<nav class="seg tabs">' + tabs.map(t =>
           '<button data-act="tab" data-id="' + t.id + '" class="' + (state.tab === t.id ? 'on' : '') + '">' +
-            esc(t.label) + (t.id === 'chats' && unread ? '<span class="tab-dot"></span>' : '') +
+            esc(t.label) + (t.id === 'chats' && (unread || alertCount()) ? '<span class="tab-dot"></span>' : '') +
           '</button>').join('') +
         '</nav>' +
         '<main id="adminMain">' + adminBody() + '</main>' +
@@ -474,7 +562,14 @@
     if (state.tab === 'chats' && state.openChat) scrollBottom();
   }
 
+  function alertCount() { return coll(state.alerts).length; }
+
+  function adminName() {
+    return (state.settings && state.settings.adminName) || 'الإدارة';
+  }
+
   function adminBody() {
+    if (state.tab === 'settings') return viewSettings();
     if (state.tab === 'students') return viewStudents();
     if (state.tab === 'payments') return viewPayments();
     if (state.tab === 'ann') return viewAnnAdmin();
@@ -499,7 +594,9 @@
       '<li class="card row row--tap" data-act="student-open" data-id="' + s.id + '">' +
         '<div class="avatar">' + esc(initial(s.name)) + '</div>' +
         '<div class="grow"><div class="name nowrap">' + esc(s.name) + '</div>' +
-          '<div class="sub nowrap">' + (s.parentName ? 'ولي الأمر: ' + esc(s.parentName) : 'من غير اسم ولي أمر') + '</div></div>' +
+          '<div class="sub nowrap">' + (s.parentName ? 'ولي الأمر: ' + esc(s.parentName) : 'من غير اسم ولي أمر') + '</div>' +
+          '<button class="trip-pill trip-pill--' + tripMeta(s.trip && s.trip.state).cls + '" data-act="trip-open" data-id="' + s.id + '">' +
+            '<span class="tp-dot"></span>' + esc(tripMeta(s.trip && s.trip.state).short) + '</button></div>' +
         '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">' +
           '<span class="chip ' + (s.paid ? 'chip--ok' : 'chip--warn') + '">' + (s.paid ? 'مدفوع' : 'لم يُدفع') + '</span>' +
           '<span class="chip chip--mute" style="font-variant-numeric:tabular-nums">' + esc(s.code || '') + '</span>' +
@@ -540,7 +637,7 @@
         '<div class="stat card stat--warn"><b>' + unpaid.length + '</b><span>لم يُدفع</span></div>' +
         '<div class="stat card"><b>' + all.length + '</b><span>الإجمالي</span></div>' +
       '</div>' +
-      '<p class="hint">دوس على المفتاح لتغيير الحالة. التغيير بيوصل لولي الأمر على طول.</p>' +
+      '<p class="hint">شهر <b>' + esc(monthLabel(monthKey())) + '</b> — دوس على المفتاح لتسجيل الدفع. كل تغيير بيتسجل في سجل المدفوعات عند ولي الأمر، وبيوصل له إشعار.</p>' +
       (all.length ? '<ul class="list">' + rows + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.cash + '</div><b>مفيش طلاب لسه</b><p>ضيف طلاب من تاب الطلاب الأول.</p></div>') +
       '</div>';
@@ -610,7 +707,21 @@
         (r.meta.unread ? '<span class="badge">' + r.meta.unread + '</span>' : '') +
       '</li>').join('');
 
+    const alerts = sortByAtDesc(coll(state.alerts));
+    const alertsHtml = alerts.length
+      ? '<div class="card alerts-card">' +
+          '<div class="card-title">' + I.flag + ' بلاغات عاجلة</div>' +
+          alerts.map(a =>
+            '<div class="alert-row"><div class="grow"><div class="name">' + esc(a.name || 'ولي أمر') + '</div>' +
+              '<div class="sub">' + esc(a.text || '') + '</div>' +
+              '<div class="sub">' + esc(fmtWhen(a.at)) + '</div></div>' +
+              '<button class="btn btn--ghost btn--sm" data-act="chat-open" data-id="' + esc(a.sid) + '">افتح</button>' +
+              '<button class="btn btn--ghost btn--sm" data-act="alert-done" data-id="' + a.id + '">تم</button></div>').join('') +
+        '</div>'
+      : '';
+
     return '<div class="stack">' +
+      alertsHtml +
       '<div class="notice">' + I.chat + '<span>محادثة خاصة لكل ولي أمر. محدش بيشوف محادثة حد تاني — لا أولياء الأمور ولا غيرهم.</span></div>' +
       (rows.length ? '<ul class="list">' + items + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.chat + '</div><b>مفيش أولياء أمور لسه</b><p>ضيف طالب الأول.</p></div>') +
@@ -650,52 +761,191 @@
   }
 
   /* ---------------- واجهة ولي الأمر ---------------- */
+
+  function parentNotifs(st) {
+    const sid = state.auth && state.auth.sid;
+    const seen = state.annSeen || 0;
+    const out = [];
+
+    sortByAtDesc(coll(state.anns)).forEach(a => {
+      const first = String(a.text || '').split('\n')[0];
+      out.push({
+        id: 'ann:' + a.id,
+        type: 'announcement',
+        at: a.at || 0,
+        read: (a.at || 0) <= seen,
+        text: first.slice(0, 140),
+        target: 'group',
+        stored: false
+      });
+    });
+
+    coll(state.notifs).forEach(n => {
+      out.push({
+        id: n.id,
+        type: n.type || 'info',
+        at: n.at || 0,
+        read: !!n.read,
+        text: String(n.text || '').slice(0, 200),
+        target: n.target || 'home',
+        stored: true
+      });
+    });
+
+    /* تذكير التجديد — محسوب على الجهاز، مفيش سيرفر بيبعته */
+    const sub = (state.settings && state.settings.subscription) || {};
+    if (sub.renewalDay && st && !currentMonthPaid(st)) {
+      const due = nextRenewal(sub.renewalDay);
+      const from = due.getTime() - 5 * 86400000;
+      if (Date.now() >= from) {
+        out.push({
+          id: 'renewal:' + monthKey(due.getTime()),
+          type: 'renewal',
+          at: from,
+          read: false,
+          text: 'اشتراك شهر ' + monthLabel(monthKey(due.getTime())) + ' مستحق. آخر ميعاد ' + fmtDay(due.getTime()) + '.',
+          target: 'sub',
+          stored: false
+        });
+      }
+    }
+
+    return out.sort((a, b) => (b.at || 0) - (a.at || 0));
+  }
+
+  function parentUnread() {
+    const st = (state.auth && state.auth.student) || {};
+    return parentNotifs(st).filter(n => !n.read).length;
+  }
+
+  const NOTIF_ICON = {
+    announcement: 'megaphone', trip: 'bus', payment: 'cash', renewal: 'cash',
+    schedule: 'clock', holiday: 'clock', reply: 'chat', report: 'flag', info: 'bell'
+  };
+
   function renderParent() {
     const st = (state.auth && state.auth.student) || {};
     const sid = state.auth && state.auth.sid;
-    const anns = sortByAtDesc(coll(state.anns));
-    const seen = state.annSeen || 0;
-    const unread = anns.filter(a => (a.at || 0) > seen).length;
+    const unread = parentUnread();
+
+    let body;
+    if (state.pview === 'notif') body = viewParentNotif(st);
+    else if (state.pview === 'schedule') body = viewParentSchedule();
+    else if (state.pview === 'sub') body = viewParentSub(st);
+    else if (state.parentTab === 'chat') body = viewParentChat(sid);
+    else if (state.parentTab === 'group') body = viewParentGroup(st);
+    else if (state.parentTab === 'me') body = viewParentMe(st, sid);
+    else body = viewParentHome(st);
 
     appEl.innerHTML =
       '<header class="topbar"><div class="topbar-inner">' +
         '<div class="avatar">' + esc(initial(st.name)) + '</div>' +
         '<div class="grow"><h1>' + esc(APP) + '</h1>' +
           '<div class="sub nowrap">' + esc(st.name || '') + (st.parentName ? ' · ' + esc(st.parentName) : '') + '</div></div>' +
+        '<button class="icon-btn bell-btn" data-act="pview" data-id="notif" title="الإشعارات">' + I.bell +
+          (unread ? '<span class="bell-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' +
         '<button class="icon-btn" data-act="signout" title="تسجيل الخروج">' + I.logout + '</button>' +
       '</div></header>' +
-      '<div class="shell">' +
-        '<nav class="seg tabs">' +
-          '<button data-act="ptab" data-id="group" class="' + (state.parentTab === 'group' ? 'on' : '') + '">' +
-            'الجروب' + (unread ? '<span class="tab-dot"></span>' : '') + '</button>' +
-          '<button data-act="ptab" data-id="chat" class="' + (state.parentTab === 'chat' ? 'on' : '') + '">المحادثة</button>' +
-        '</nav>' +
-        '<main>' + (state.parentTab === 'chat' ? viewParentChat(sid) : viewParentGroup(st, anns)) + '</main>' +
-      '</div>';
+      '<div class="shell shell--tabbar"><main>' + body + '</main></div>' +
+      bottomNav(unread);
 
-    if (state.parentTab === 'chat') scrollBottom();
-    if (state.parentTab === 'group') maybeMarkAnnSeen();
+    if (state.parentTab === 'chat' && !state.pview) scrollBottom();
+    if (state.parentTab === 'group' && !state.pview) maybeMarkAnnSeen();
   }
 
-  function viewParentGroup(st, anns) {
-    const payCard = st.paid
-      ? '<div class="card pay-card pay-card--ok"><div class="ico">' + I.check + '</div>' +
-          '<div class="grow"><div class="name">الاشتراك الشهري</div>' +
-          '<div class="sub">تم الدفع' + (st.paidAt ? ' · ' + esc(fmtDay(st.paidAt)) : '') + '</div></div>' +
-          '</div>'
-      : '<div class="card pay-card pay-card--warn"><div class="ico">' + I.alert + '</div>' +
-          '<div class="grow"><div class="name">الاشتراك الشهري</div>' +
-          '<div class="sub">لو دفعت وحالتك لسه كده، كلم الإدارة في المحادثة.</div></div>' +
-          '</div>';
+  function bottomNav(unread) {
+    const items = [
+      { id: 'home', label: 'الرئيسية', icon: I.home },
+      { id: 'group', label: 'الجروب', icon: I.megaphone, dot: unread > 0 },
+      { id: 'chat', label: 'المحادثات', icon: I.chat },
+      { id: 'me', label: 'حسابي', icon: I.user }
+    ];
+    return '<nav class="tabbar">' + items.map(t =>
+      '<button class="tabbar-btn' + (state.parentTab === t.id && !state.pview ? ' on' : '') +
+        '" data-act="ptab" data-id="' + t.id + '">' +
+        '<span class="tb-ico">' + t.icon + (t.dot ? '<span class="tb-dot"></span>' : '') + '</span>' +
+        '<span class="tb-lbl">' + t.label + '</span>' +
+      '</button>').join('') + '</nav>';
+  }
 
+  function backRow(title) {
+    return '<div class="subhead">' +
+      '<button class="icon-btn" data-act="pview" data-id="" title="رجوع">' + I.back + '</button>' +
+      '<h2>' + esc(title) + '</h2></div>';
+  }
+
+  function viewParentHome(st) {
+    const trip = st.trip || null;
+    const meta = tripMeta(trip && trip.state);
+    const log = sortByAtDesc(coll(state.tripLog)).filter(e => sameDay(e.at));
+    const anns = sortByAtDesc(coll(state.anns));
+    const seen = state.annSeen || 0;
+    const unread = anns.filter(a => (a.at || 0) > seen).length;
+    const latest = anns[0] || null;
+    const paidNow = currentMonthPaid(st);
+    const sub = (state.settings && state.settings.subscription) || {};
+    const phone = ((state.settings && state.settings.contact) || {}).phone || '';
+
+    const logHtml = log.length
+      ? '<ul class="tlog">' + log.map(e => {
+          const m = tripMeta(e.state);
+          return '<li><span class="tlog-dot tlog-dot--' + m.cls + '"></span>' +
+            '<span class="grow"><span class="tlog-state">' + esc(m.label) + '</span>' +
+            '<span class="tlog-by">سجّلها ' + esc(e.byName || 'الإدارة') + '</span></span>' +
+            '<span class="tlog-time">' + esc(fmtTime(e.at)) + '</span></li>';
+        }).join('') + '</ul>'
+      : '<p class="hint">مفيش تحديثات مسجلة النهاردة لسه.</p>';
+
+    return '<div class="stack">' +
+      '<div class="hello">' +
+        '<div class="hello-hi">أهلاً ' + esc(st.parentName || 'بيك') + '</div>' +
+        '<div class="hello-sub">متابعة رحلة ' + esc(st.name || 'الطالب') + ' النهاردة</div>' +
+      '</div>' +
+
+      '<div class="card trip-card">' +
+        '<div class="trip-top">' +
+          '<div class="trip-ico">' + I.bus + '</div>' +
+          '<div class="grow"><div class="name">حالة رحلة اليوم</div>' +
+            '<div class="sub">' + (trip && trip.at ? 'آخر تحديث ' + esc(fmtWhen(trip.at)) : 'لسه مفيش تحديث النهاردة') + '</div></div>' +
+          '<span class="chip chip--' + meta.cls + '">' + esc(meta.short) + '</span>' +
+        '</div>' +
+        '<div class="trip-now">' + esc(meta.label) + '</div>' +
+        '<p class="hint">الحالة دي بتتسجل لما الإدارة تأكدها، وهي تسجيل إداري مش تأكيد استلام من السواق.</p>' +
+        '<div class="trip-log-title">سجل الحالات</div>' + logHtml +
+      '</div>' +
+
+      '<button class="card link-card" data-act="ptab" data-id="group">' +
+        '<span class="lc-ico">' + I.megaphone + '</span>' +
+        '<span class="grow"><span class="lc-name">الإعلانات</span>' +
+          '<span class="lc-sub">' + esc(latest ? String(latest.text || '').split('\n')[0].slice(0, 70) : 'مفيش إعلانات لسه') + '</span></span>' +
+        (unread ? '<span class="badge">' + unread + '</span>' : '<span class="lc-arrow">' + I.back + '</span>') +
+      '</button>' +
+
+      '<button class="card link-card" data-act="pview" data-id="sub">' +
+        '<span class="lc-ico">' + I.cash + '</span>' +
+        '<span class="grow"><span class="lc-name">الاشتراك الشهري</span>' +
+          '<span class="lc-sub">' + (paidNow ? 'مدفوع' + (sub.amount ? ' · ' + esc(sub.amount) + ' ج.م' : '') : 'غير مدفوع — راجع اشتراكي') + '</span></span>' +
+        '<span class="chip ' + (paidNow ? 'chip--ok' : 'chip--warn') + '">' + (paidNow ? 'مدفوع' : 'غير مدفوع') + '</span>' +
+      '</button>' +
+
+      '<div class="quick-row">' +
+        (phone
+          ? '<a class="btn btn--ghost grow" href="tel:' + esc(phone) + '">' + I.phone + ' اتصل بالإدارة</a>'
+          : '<button class="btn btn--ghost grow" data-act="ptab" data-id="chat">' + I.phone + ' اتصل بالإدارة</button>') +
+        '<button class="btn btn--ghost grow" data-act="report-open">' + I.flag + ' بلّغ عن مشكلة</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function viewParentGroup(st) {
+    const anns = sortByAtDesc(coll(state.anns));
     const items = anns.map(a =>
       '<li class="card ann ann--readonly"><p>' + esc(a.text) + '</p>' +
         '<div class="meta"><span class="who">الإدارة</span><span>·</span><span>' + esc(fmtWhen(a.at)) + '</span></div>' +
       '</li>').join('');
 
     return '<div class="stack">' +
-      payCard +
-      '<div class="notice">' + I.bell + '<span>الجروب للقراءة فقط. أي استفسار ابعته للإدارة في تاب المحادثة.</span></div>' +
+      '<div class="notice">' + I.bell + '<span>الجروب للقراءة فقط. أي استفسار ابعته للإدارة في تاب المحادثات.</span></div>' +
       (anns.length ? '<ul class="feed">' + items + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>مفيش إعلانات لسه</b><p>أول ما الإدارة تنشر حاجة هتلاقيها هنا.</p></div>') +
       (('Notification' in window) && Notification.permission === 'default'
@@ -711,6 +961,7 @@
         '<div class="avatar avatar--sm">' + esc(initial('إدارة')) + '</div>' +
         '<div class="grow"><div class="name">الإدارة</div>' +
           '<div class="sub">محادثة خاصة بينك وبين إدارة الخدمة</div></div>' +
+        '<button class="icon-btn" data-act="report-open" title="بلّغ عن مشكلة">' + I.flag + '</button>' +
       '</div>' +
       '<div class="bubbles">' +
         (msgs.length ? msgs.map(m => bubbleHtml(m, 'parent')).join('')
@@ -720,6 +971,119 @@
         '<input class="input" name="text" placeholder="اكتب رسالتك للإدارة…" autocomplete="off" maxlength="2000">' +
         '<button class="send-btn" type="submit" title="إرسال">' + I.send + '</button>' +
       '</form>' +
+    '</div>';
+  }
+
+  function viewParentNotif(st) {
+    const list = parentNotifs(st);
+    const rows = list.map(n =>
+      '<li class="card notif' + (n.read ? '' : ' notif--unread') + '" data-act="notif-open" data-id="' + esc(n.id) + '" data-target="' + esc(n.target) + '">' +
+        '<span class="notif-ico">' + (I[NOTIF_ICON[n.type] || 'bell'] || I.bell) + '</span>' +
+        '<span class="grow"><span class="notif-text">' + esc(n.text) + '</span>' +
+          '<span class="notif-meta">' + esc(fmtWhen(n.at)) + (n.read ? '' : ' · جديد') + '</span></span>' +
+        (n.read ? '' : '<span class="notif-dot"></span>') +
+      '</li>').join('');
+
+    return '<div class="stack">' + backRow('الإشعارات') +
+      (list.length ? '<ul class="list">' + rows + '</ul>'
+        : '<div class="card empty"><div class="ico">' + I.bell + '</div><b>مفيش إشعارات</b><p>أي تحديث على الرحلة أو الاشتراك هيظهر هنا.</p></div>') +
+      '</div>';
+  }
+
+  function viewParentSchedule() {
+    const s = state.settings || {};
+    const sc = s.schedule || {};
+    const days = (sc.days || [0, 1, 2, 3, 4]).slice().sort();
+    const holidays = s.holidays || {};
+    const hol = Object.keys(holidays).sort();
+
+    return '<div class="stack">' + backRow('مواعيدي') +
+      '<div class="time-grid">' +
+        '<div class="card time-card"><span class="tc-lbl">الذهاب للمدرسة</span>' +
+          '<span class="tc-val">' + esc(timeHM(sc.depart || '06:45')) + '</span></div>' +
+        '<div class="card time-card"><span class="tc-lbl">العودة من المدرسة</span>' +
+          '<span class="tc-val">' + esc(timeHM(sc.back || '14:30')) + '</span></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-title">أيام الرحلة</div>' +
+        '<div class="day-chips">' + DAYS.map((d, i) =>
+          '<span class="chip ' + (days.indexOf(i) >= 0 ? 'chip--ok' : 'chip--mute') + '">' + d + '</span>').join('') + '</div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-title">أيام الإجازة</div>' +
+        (hol.length
+          ? '<ul class="plain-list">' + hol.map(k =>
+              '<li><span class="grow">' + esc(holidays[k]) + '</span><span class="sub">' + esc(k) + '</span></li>').join('') + '</ul>'
+          : '<p class="hint">مفيش أيام إجازة مسجلة.</p>') +
+      '</div>' +
+      (sc.note ? '<div class="card note-card">' + I.alert + '<p>' + esc(sc.note) + '</p></div>' : '') +
+      '<p class="hint">' + (s.updatedAt ? 'آخر تحديث للمواعيد: ' + esc(fmtWhen(s.updatedAt)) + ' — ' + esc(s.updatedBy || 'الإدارة') : '') + '</p>' +
+      '<p class="hint">لو حصل تغيير في المواعيد هيوصلك إشعار، وهتلاقي التغيير هنا.</p>' +
+    '</div>';
+  }
+
+  function viewParentSub(st) {
+    const s = state.settings || {};
+    const sub = s.subscription || {};
+    const cur = monthKey();
+    const pay = (st.payments && st.payments[cur]) || null;
+    const paidNow = currentMonthPaid(st);
+    const active = st.active !== false;
+    const renew = nextRenewal(sub.renewalDay || 1);
+    const history = Object.keys(st.payments || {}).map(k => Object.assign({ key: k }, st.payments[k]))
+      .sort((a, b) => String(b.key).localeCompare(String(a.key)));
+
+    return '<div class="stack">' + backRow('اشتراكي') +
+      '<div class="card sub-card">' +
+        '<div class="row"><div class="grow"><div class="name">حالة الاشتراك</div>' +
+          '<div class="sub">' + (active ? 'الخدمة شغالة' : 'الخدمة موقوفة — كلم الإدارة') + '</div></div>' +
+          '<span class="chip ' + (active ? 'chip--ok' : 'chip--warn') + '">' + (active ? 'نشط' : 'موقوف') + '</span></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="row"><div class="grow"><div class="name">شهر ' + esc(monthLabel(cur)) + '</div>' +
+          '<div class="sub">' + (pay && pay.paid
+            ? 'اتسجل الدفع ' + esc(fmtWhen(pay.at)) + (pay.by ? ' · ' + esc(pay.by) : '')
+            : (paidNow ? 'مدفوع' + (st.paidAt ? ' · ' + esc(fmtWhen(st.paidAt)) : '') : 'لسه متسجلش')) + '</div></div>' +
+          '<span class="chip ' + (paidNow ? 'chip--ok' : 'chip--warn') + '">' + (paidNow ? 'مدفوع' : 'غير مدفوع') + '</span></div>' +
+        (sub.amount ? '<div class="sub-line">قيمة الاشتراك: <b>' + esc(sub.amount) + ' ج.م</b></div>' : '') +
+        '<div class="sub-line">التجديد: <b>' + esc(fmtDay(renew.getTime())) + '</b></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-title">سجل المدفوعات</div>' +
+        (history.length
+          ? '<ul class="plain-list">' + history.map(h =>
+              '<li><span class="grow">' + esc(monthLabel(h.key)) + '</span>' +
+                '<span class="sub">' + (h.amount ? esc(h.amount) + ' ج.م · ' : '') + esc(h.at ? fmtDay(h.at) : '') + '</span>' +
+                '<span class="chip ' + (h.paid ? 'chip--ok' : 'chip--warn') + '">' + (h.paid ? 'مدفوع' : 'غير مدفوع') + '</span></li>').join('') + '</ul>'
+          : '<p class="hint">مفيش سجل مدفوعات لسه.</p>') +
+      '</div>' +
+      '<p class="hint">لو دفعت وحالتك لسه «غير مدفوع»، ابعت للإدارة في المحادثات.</p>' +
+    '</div>';
+  }
+
+  function viewParentMe(st, sid) {
+    const phone = ((state.settings && state.settings.contact) || {}).phone || '';
+    return '<div class="stack">' +
+      '<div class="card prof">' +
+        '<div class="avatar avatar--lg">' + esc(initial(st.name)) + '</div>' +
+        '<div class="grow"><div class="name">' + esc(st.name || '') + '</div>' +
+          '<div class="sub">' + esc(st.parentName || '') + (st.grade ? ' · ' + esc(st.grade) : '') + '</div></div>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-title">كود الدخول</div>' +
+        '<div class="row"><div class="grow"><div class="code-big">' + esc(st.code || '—') + '</div>' +
+          '<div class="sub">الكود ده بيستخدم للدخول. متبعتهوش لحد.</div></div>' +
+          '<button class="btn btn--ghost" data-act="copy-code" data-id="' + esc(sid) + '">' + I.copy + ' نسخ</button></div>' +
+      '</div>' +
+      '<div class="card menu">' +
+        '<button class="menu-row" data-act="pview" data-id="schedule"><span>' + I.clock + '</span><span class="grow">مواعيدي</span><span class="lc-arrow">' + I.back + '</span></button>' +
+        '<button class="menu-row" data-act="pview" data-id="sub"><span>' + I.cash + '</span><span class="grow">اشتراكي</span><span class="lc-arrow">' + I.back + '</span></button>' +
+        '<button class="menu-row" data-act="pview" data-id="notif"><span>' + I.bell + '</span><span class="grow">الإشعارات</span><span class="lc-arrow">' + I.back + '</span></button>' +
+        (phone ? '<a class="menu-row" href="tel:' + esc(phone) + '"><span>' + I.phone + '</span><span class="grow">اتصل بالإدارة</span><span class="lc-arrow">' + I.back + '</span></a>' : '') +
+        '<button class="menu-row" data-act="report-open"><span>' + I.flag + '</span><span class="grow">بلّغ عن مشكلة</span><span class="lc-arrow">' + I.back + '</span></button>' +
+      '</div>' +
+      '<button class="btn btn--ghost btn--block" data-act="signout">' + I.logout + ' تسجيل الخروج</button>' +
+      '<p class="hint" style="text-align:center">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.1') + '</p>' +
     '</div>';
   }
 
@@ -741,10 +1105,114 @@
     });
   }
 
+  /* ---------------- الإعدادات ---------------- */
+  function viewSettings() {
+    const s = state.settings || {};
+    const sc = s.schedule || {};
+    const sub = s.subscription || {};
+    const ct = s.contact || {};
+    const days = sc.days || [0, 1, 2, 3, 4];
+    const holidays = s.holidays || {};
+    const hol = Object.keys(holidays).sort();
+
+    return '<div class="stack">' +
+      '<div class="subhead"><button class="icon-btn" data-act="tab" data-id="students" title="رجوع">' + I.back + '</button>' +
+        '<h2>الإعدادات</h2></div>' +
+      '<form class="card" id="settingsForm">' +
+        '<div class="card-title">' + I.clock + ' مواعيد الرحلة</div>' +
+        '<div class="field"><label>وقت الذهاب للمدرسة</label>' +
+          '<input class="input" type="time" dir="ltr" name="depart" value="' + esc(sc.depart || '06:45') + '"></div>' +
+        '<div class="field"><label>وقت العودة من المدرسة</label>' +
+          '<input class="input" type="time" dir="ltr" name="back" value="' + esc(sc.back || '14:30') + '"></div>' +
+        '<div class="field"><label>أيام الرحلة</label>' +
+          '<div class="day-grid">' + DAYS.map((d, i) =>
+            '<label class="day-opt"><input type="checkbox" name="day" value="' + i + '"' + (days.indexOf(i) >= 0 ? ' checked' : '') + '><span>' + d + '</span></label>').join('') +
+          '</div></div>' +
+        '<div class="field"><label>ملاحظة تظهر لأولياء الأمور <span class="muted">(اختياري)</span></label>' +
+          '<input class="input" name="note" value="' + esc(sc.note || '') + '" maxlength="300" placeholder="مثال: الباص بيقف ٥ دقايق بس"></div>' +
+
+        '<div class="card-title" style="margin-top:18px">' + I.cash + ' الاشتراك</div>' +
+        '<div class="field"><label>قيمة الاشتراك الشهري (ج.م)</label>' +
+          '<input class="input" name="amount" inputmode="numeric" value="' + esc(sub.amount == null ? '' : sub.amount) + '" placeholder="300"></div>' +
+        '<div class="field"><label>يوم التجديد في الشهر</label>' +
+          '<input class="input" name="renewalDay" inputmode="numeric" type="number" min="1" max="28" value="' + esc(sub.renewalDay || 1) + '"></div>' +
+
+        '<div class="card-title" style="margin-top:18px">' + I.phone + ' التواصل</div>' +
+        '<div class="field"><label>رقم الإدارة (زرار «اتصل بالإدارة»)</label>' +
+          '<input class="input" name="phone" dir="ltr" inputmode="tel" value="' + esc(ct.phone || '') + '" placeholder="01xxxxxxxxx"></div>' +
+        '<div class="field"><label>اسم الإدارة اللي يظهر لأولياء الأمور</label>' +
+          '<input class="input" name="adminName" value="' + esc(s.adminName || 'الإدارة') + '" maxlength="60"></div>' +
+
+        '<button class="btn btn--primary btn--block" type="submit">حفظ الإعدادات</button>' +
+        '<p class="hint">لو غيّرت المواعيد، أولياء الأمور هيوصلهم إشعار بالتغيير.</p>' +
+      '</form>' +
+
+      '<form class="card" id="holidayForm">' +
+        '<div class="card-title">أيام الإجازة</div>' +
+        '<div class="field"><label>التاريخ</label><input class="input" type="date" name="date" dir="ltr"></div>' +
+        '<div class="field"><label>المناسبة</label><input class="input" name="label" placeholder="مثال: إجازة عيد الميلاد" maxlength="80"></div>' +
+        '<button class="btn btn--ghost btn--block" type="submit">إضافة يوم إجازة</button>' +
+      '</form>' +
+
+      '<div class="card">' +
+        '<div class="card-title">الإجازات المسجلة</div>' +
+        (hol.length
+          ? '<ul class="plain-list">' + hol.map(k =>
+              '<li><span class="grow">' + esc(holidays[k]) + '</span><span class="sub">' + esc(k) + '</span>' +
+              '<button class="icon-btn" style="width:30px;height:30px;border:0;background:none;color:#9aa8a2" data-act="holiday-del" data-id="' + esc(k) + '" title="حذف">' + I.trash + '</button></li>').join('') + '</ul>'
+          : '<p class="hint">مفيش أيام إجازة مسجلة.</p>') +
+      '</div>' +
+      '<p class="hint">' + (s.updatedAt ? 'آخر تحديث: ' + esc(fmtWhen(s.updatedAt)) + ' — ' + esc(s.updatedBy || '') : '') + '</p>' +
+    '</div>';
+  }
+
+  function openTripSheet(sid) {
+    const st = (state.students || {})[sid];
+    if (!st) return;
+    const cur = (st.trip && st.trip.state) || 'waiting';
+    const log = sortByAtDesc(coll(st.tripLog));
+
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>حالة رحلة ' + esc(st.name) + '</h2>' +
+      '<p class="sheet-sub">اختار الحالة الحالية. كل تغيير بيتسجل في سجل الحالات بالوقت واسم اللي سجّله، وبيوصل إشعار لولي الأمر.</p>' +
+      '<div class="trip-pick">' + TRIP.map(t =>
+        '<button type="button" class="trip-opt' + (t.id === cur ? ' on' : '') + '" data-act="trip-set" data-id="' + esc(sid) + '" data-state="' + t.id + '">' +
+        '<span class="to-dot to-dot--' + t.cls + '"></span>' + esc(t.label) + '</button>').join('') + '</div>' +
+      '<div class="card-title" style="margin-top:16px">سجل الحالات</div>' +
+      (log.length
+        ? '<ul class="tlog">' + log.slice(0, 10).map(e => {
+            const m = tripMeta(e.state);
+            return '<li><span class="tlog-dot tlog-dot--' + m.cls + '"></span>' +
+              '<span class="grow"><span class="tlog-state">' + esc(m.label) + '</span>' +
+              '<span class="tlog-by">' + esc(e.byName || 'الإدارة') + '</span></span>' +
+              '<span class="tlog-time">' + esc(fmtWhen(e.at)) + '</span></li>';
+          }).join('') + '</ul>'
+        : '<p class="hint">مفيش سجل لسه.</p>') +
+      '<div class="sheet-actions"><button class="btn btn--ghost" type="button" data-act="close-sheet">إغلاق</button></div>'
+    );
+  }
+
+  function openReportSheet() {
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>بلّغ عن مشكلة</h2>' +
+      '<p class="sheet-sub">البلاغ بيروح للإدارة في المحادثة الخاصة، ومعلّم كبلاغ عاجل.</p>' +
+      '<form id="reportForm">' +
+        '<div class="field"><label>اكتب المشكلة</label>' +
+          '<textarea class="textarea" name="text" maxlength="2000" placeholder="مثال: الباص اتأخر النهاردة ٢٠ دقيقة"></textarea></div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">إرسال البلاغ</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
   /* ---------------- مودال الطالب ---------------- */
   function openSheet(html) {
     modalRoot.innerHTML = '<div class="overlay" data-act="backdrop"><div class="sheet" role="dialog" aria-modal="true">' + html + '</div></div>';
-    const first = modalRoot.querySelector('input, textarea, button');
+    const first = modalRoot.querySelector('input:not([type="checkbox"]), textarea');
     if (first) setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) {} }, 60);
   }
   function closeSheet() { modalRoot.innerHTML = ''; }
@@ -776,6 +1244,15 @@
             ? 'لو غيّرت الكود، الكود القديم يبقى ملغي فوراً — وابعت الجديد لولي الأمر.'
             : '٦ أرقام. ابعت الكود لولي الأمر مع اسم الطالب.') + '</p>' +
         '</div>' +
+        (editing
+          ? '<div class="field"><label>حالة الرحلة النهاردة</label>' +
+              '<div class="trip-pick">' + TRIP.map(t =>
+                '<button type="button" class="trip-opt' + (t.id === ((st.trip && st.trip.state) || 'waiting') ? ' on' : '') +
+                '" data-act="trip-set" data-id="' + esc(sid) + '" data-state="' + t.id + '">' +
+                '<span class="to-dot to-dot--' + t.cls + '"></span>' + esc(t.label) + '</button>').join('') + '</div>' +
+              '<p class="hint">كل تغيير بيتسجل في سجل الحالات بالوقت واسم من سجّله، وبيوصل إشعار لولي الأمر.</p>' +
+            '</div>'
+          : '') +
         '<div class="field"><label>حالة الدفع</label>' +
           '<div class="card card--flat row" style="border:1.5px solid var(--line);padding:10px 14px">' +
             '<div class="grow"><div class="name">تم دفع الاشتراك</div><div class="sub">بتقدر تغيّرها في أي وقت من تاب المدفوعات</div></div>' +
@@ -889,7 +1366,45 @@
     }
     if (act === 'ptab') {
       state.parentTab = id;
+      state.pview = '';
       render();
+      return;
+    }
+    if (act === 'pview') {
+      state.pview = id || '';
+      render();
+      return;
+    }
+    if (act === 'notif-open') {
+      const target = el.dataset.target || 'home';
+      if (id.indexOf('ann:') !== 0 && id.indexOf('renewal:') !== 0 && state.auth && state.auth.sid) {
+        B.markNotifRead(state.auth.sid, id).catch(() => {});
+      }
+      state.pview = '';
+      if (target === 'group' || target === 'chat') state.parentTab = target;
+      else if (target === 'schedule') state.pview = 'schedule';
+      else if (target === 'sub') state.pview = 'sub';
+      else state.parentTab = 'home';
+      render();
+      return;
+    }
+    if (act === 'report-open') { openReportSheet(); return; }
+    if (act === 'copy-code') {
+      const st = (state.students || {})[id] || (state.auth && state.auth.student) || {};
+      const ok = await copyText(String(st.code || ''));
+      toast(ok ? 'تم نسخ الكود' : 'مش قادر أنسخ', !ok);
+      return;
+    }
+    if (act === 'trip-open') { openTripSheet(id); return; }
+    if (act === 'admin-settings') { state.tab = 'settings'; render(); return; }
+    if (act === 'alert-done') {
+      try { await B.resolveAlert(id); toast('اتشال البلاغ'); }
+      catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (act === 'holiday-del') {
+      try { await B.setHoliday(id, null); toast('اتشال يوم الإجازة'); }
+      catch (err) { toast(errText(err), true); }
       return;
     }
     if (act === 'student-add') { openStudentSheet(null); return; }
@@ -942,6 +1457,50 @@
       btn.disabled = false;
       return;
     }
+    if (e.target.id === 'settingsForm') {
+      e.preventDefault();
+      const f = e.target;
+      const btn = f.querySelector('button[type="submit"]');
+      const days = Array.from(f.querySelectorAll('input[name="day"]:checked')).map(i => Number(i.value));
+      if (!days.length) { toast('اختار يوم واحد على الأقل', true); return; }
+      const prev = (state.settings && state.settings.schedule) || {};
+      const next = { depart: f.depart.value, back: f.back.value, days: days, note: f.note.value.trim() };
+      const changed = String(prev.depart || '') !== next.depart ||
+                      String(prev.back || '') !== next.back ||
+                      JSON.stringify((prev.days || []).slice().sort()) !== JSON.stringify(days.slice().sort());
+      btn.disabled = true;
+      try {
+        await B.saveSettings({
+          schedule: next,
+          subscription: { amount: f.amount.value, renewalDay: f.renewalDay.value },
+          contact: { phone: f.phone.value.trim() },
+          adminName: f.adminName.value.trim() || 'الإدارة'
+        }, adminName());
+        if (changed) {
+          await B.notifyAll(Object.keys(state.students || {}), 'schedule',
+            'تم تحديث مواعيد الرحلة. راجع مواعيدي.', 'schedule');
+          toast('تم الحفظ، واتبعت إشعار بالتغيير');
+        } else {
+          toast('تم حفظ الإعدادات');
+        }
+      } catch (err) { toast(errText(err), true); }
+      btn.disabled = false;
+      return;
+    }
+    if (e.target.id === 'holidayForm') {
+      e.preventDefault();
+      const f = e.target;
+      const d = String(f.date.value || '').trim();
+      const label = String(f.label.value || '').trim();
+      if (!d || !label) { toast('اكتب التاريخ والمناسبة', true); return; }
+      try {
+        await B.setHoliday(d, label);
+        await B.notifyAll(Object.keys(state.students || {}), 'holiday', 'إجازة: ' + label + ' — ' + d, 'schedule');
+        f.reset();
+        toast('اتضاف يوم الإجازة');
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
     if (e.target.id === 'chatForm') {
       e.preventDefault();
       const form = e.target;
@@ -985,7 +1544,7 @@
       const sid = el.dataset.id;
       const paid = el.checked;
       try {
-        await state.backend.setPaid(sid, paid);
+        await state.backend.markPaid(sid, paid, adminName());
         toast(paid ? 'اتسجل: تم الدفع' : 'اتسجل: لم يتم الدفع');
       } catch (err) {
         el.checked = !paid;
@@ -1003,6 +1562,19 @@
 
     if (act === 'backdrop' && e.target === el) { closeSheet(); return; }
     if (act === 'close-sheet') { closeSheet(); return; }
+    if (act === 'trip-set') {
+      const sid = id;
+      const nextState = el.dataset.state;
+      try {
+        await state.backend.setTripState(sid, nextState, adminName());
+        modalRoot.querySelectorAll('.trip-opt').forEach(b => {
+          b.classList.toggle('on', b.dataset.state === nextState);
+        });
+        toast('اتسجلت الحالة: ' + tripMeta(nextState).label);
+        if (!modalRoot.querySelector('#studentForm')) openTripSheet(sid);
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
     if (act === 'regen-code') {
       const input = modalRoot.querySelector('input[name="code"]');
       if (input) input.value = MH.randCode(6);
@@ -1040,8 +1612,25 @@
     }
   });
 
-  modalRoot.addEventListener('submit', e => {
-    if (e.target.id === 'studentForm') submitStudent(e);
+  modalRoot.addEventListener('submit', async e => {
+    if (e.target.id === 'studentForm') { submitStudent(e); return; }
+    if (e.target.id === 'reportForm') {
+      e.preventDefault();
+      const f = e.target;
+      const text = String(f.text.value || '').trim();
+      if (!text) { toast('اكتب المشكلة الأول', true); return; }
+      const st = (state.auth && state.auth.student) || {};
+      const btn = f.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        await state.backend.reportIssue(state.auth.sid, st.parentName || st.name || 'ولي أمر', text);
+        closeSheet();
+        toast('تم إرسال البلاغ للإدارة');
+      } catch (err) {
+        toast(errText(err), true);
+        btn.disabled = false;
+      }
+    }
   });
 
   modalRoot.addEventListener('keydown', e => {

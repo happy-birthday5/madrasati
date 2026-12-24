@@ -54,8 +54,61 @@
       }
     };
 
+    const MK = window.MH.monthKey;
+    const CUR = MK(NOW);
+    const PREV = MK(NOW - 31 * 24 * HOUR);
+
+    const tripSeeds = {
+      s1: [{ state: 'waiting', at: NOW - 5 * HOUR }, { state: 'picked', at: NOW - 4.6 * HOUR },
+           { state: 'enroute', at: NOW - 4.5 * HOUR }, { state: 'arrived', at: NOW - 4 * HOUR }],
+      s2: [{ state: 'waiting', at: NOW - 5 * HOUR }, { state: 'picked', at: NOW - 4.6 * HOUR }],
+      s3: [{ state: 'waiting', at: NOW - 5 * HOUR }],
+      s4: [{ state: 'arrived', at: NOW - 4 * HOUR }],
+      s5: [{ state: 'picked_after', at: NOW - 1 * HOUR }]
+    };
+
+    Object.keys(students).forEach(sid => {
+      const list = tripSeeds[sid] || [{ state: 'waiting', at: NOW - 5 * HOUR }];
+      students[sid].tripLog = {};
+      list.forEach((e, i) => {
+        students[sid].tripLog['t' + (i + 1)] = { state: e.state, at: e.at, byUid: 'demo-admin', byName: 'الإدارة' };
+      });
+      const last = list[list.length - 1];
+      students[sid].trip = { state: last.state, at: last.at, byName: 'الإدارة' };
+      students[sid].payments = {};
+    });
+
+    students.s1.payments[PREV] = { month: PREV, paid: true, amount: 300, at: NOW - 33 * 24 * HOUR, by: 'الإدارة' };
+    students.s1.payments[CUR] = { month: CUR, paid: true, amount: 300, at: NOW - 3 * 24 * HOUR, by: 'الإدارة' };
+    students.s3.payments[PREV] = { month: PREV, paid: true, amount: 300, at: NOW - 34 * 24 * HOUR, by: 'الإدارة' };
+
+    const settings = {
+      schedule: { depart: '06:45', back: '14:30', days: [0, 1, 2, 3, 4],
+        note: 'الباص بيقف ٥ دقايق بس، ياريت الطالب يكون جاهز قبل الموعد.' },
+      subscription: { amount: 300, renewalDay: 1 },
+      contact: { phone: '01012345678' },
+      adminName: 'الإدارة',
+      holidays: { '2026-12-25': 'إجازة عيد الميلاد', '2027-01-07': 'عيد الميلاد القبطي' },
+      updatedAt: NOW - 6 * 24 * HOUR,
+      updatedBy: 'الإدارة'
+    };
+
+    const notifications = {
+      s1: {
+        n1: { type: 'trip', text: 'تم وصول أحمد إلى المدرسة بنجاح.', at: NOW - 4 * HOUR, read: false, target: 'home' },
+        n2: { type: 'payment', text: 'تم تسجيل دفع اشتراك شهر ' + window.MH.monthLabel(CUR) + '.', at: NOW - 3 * 24 * HOUR, read: true, target: 'sub' },
+        n3: { type: 'schedule', text: 'تم تحديث مواعيد الرحلة. راجع مواعيدي.', at: NOW - 6 * 24 * HOUR, read: true, target: 'schedule' }
+      },
+      s2: {},
+      s3: { n1: { type: 'reply', text: 'رد جديد من الإدارة على رسالتك.', at: NOW - 2.5 * HOUR, read: false, target: 'chat' } },
+      s5: { n1: { type: 'reply', text: 'رد جديد من الإدارة على رسالتك.', at: NOW - 2.4 * HOUR, read: false, target: 'chat' } }
+    };
+
     return {
       config: { adminUid: 'demo-admin' },
+      settings: settings,
+      notifications: notifications,
+      alerts: { al1: { sid: 's2', name: 'خالد عبد الله', text: 'الباص اتأخر النهاردة ٢٠ دقيقة عن الميعاد.', at: NOW - 35 * MIN, kind: 'report' } },
       students: students,
       uids: {},
       announcements: announcements,
@@ -209,8 +262,114 @@
         at: Date.now(),
         byName: byName || ''
       };
+      if (from === 'admin') this.notifyStudent(sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
       this._emit();
       return id;
+    }
+
+    watchSettings(cb) { return this._watch('settings', cb); }
+    watchAlerts(cb) { return this._watch('alerts', cb); }
+    watchNotifications(sid, cb) { return this._watch('notifications/' + sid, cb); }
+    watchTripLog(sid, cb) { return this._watch('students/' + sid + '/tripLog', cb); }
+
+    async setTripState(sid, state, byName) {
+      const st = this.store.students[sid];
+      if (!st) throw new Error('NOT_FOUND');
+      if (window.MH.TRIP_STATES.indexOf(state) === -1) throw new Error('BAD_STATE');
+      const now = Date.now();
+      const entry = { state: state, at: now, byUid: 'demo-admin', byName: byName || 'الإدارة' };
+      st.trip = { state: state, at: now, byName: entry.byName };
+      st.tripLog = st.tripLog || {};
+      st.tripLog['t' + now] = entry;
+      this.notifyStudent(sid, 'trip', window.MH.tripText(state, st.name), 'home');
+      this._emit();
+      return entry;
+    }
+
+    async markPaid(sid, paid, byName, amount) {
+      const st = this.store.students[sid];
+      if (!st) return;
+      const now = Date.now();
+      const month = window.MH.monthKey(now);
+      st.payments = st.payments || {};
+      st.payments[month] = { month: month, paid: !!paid, amount: amount == null || amount === '' ? null : Number(amount), at: now, by: byName || 'الإدارة', byUid: 'demo-admin' };
+      st.paid = !!paid;
+      st.paidAt = paid ? now : null;
+      if (paid) this.notifyStudent(sid, 'payment', 'تم تسجيل دفع اشتراك شهر ' + window.MH.monthLabel(month) + '.', 'sub');
+      this._emit();
+      return month;
+    }
+
+    async saveSettings(patch, byName) {
+      const s = this.store.settings || (this.store.settings = {});
+      if (patch.schedule) {
+        s.schedule = {
+          depart: String(patch.schedule.depart || '06:45').slice(0, 5),
+          back: String(patch.schedule.back || '14:30').slice(0, 5),
+          days: (patch.schedule.days || []).map(Number),
+          note: String(patch.schedule.note || '').slice(0, 300)
+        };
+      }
+      if (patch.subscription) {
+        s.subscription = {
+          amount: patch.subscription.amount === '' || patch.subscription.amount == null ? null : Number(patch.subscription.amount),
+          renewalDay: Math.min(28, Math.max(1, Number(patch.subscription.renewalDay) || 1))
+        };
+      }
+      if (patch.contact) s.contact = { phone: String(patch.contact.phone || '') };
+      if (patch.adminName) s.adminName = String(patch.adminName);
+      s.updatedAt = Date.now();
+      s.updatedBy = byName || 'الإدارة';
+      this._emit();
+    }
+
+    async setHoliday(dateKey, label) {
+      const s = this.store.settings || (this.store.settings = {});
+      s.holidays = s.holidays || {};
+      if (label) s.holidays[dateKey] = String(label);
+      else delete s.holidays[dateKey];
+      this._emit();
+    }
+
+    async notifyStudent(sid, type, text, target) {
+      const all = this.store.notifications || (this.store.notifications = {});
+      all[sid] = all[sid] || {};
+      const id = 'n' + Date.now() + Math.random().toString(36).slice(2, 5);
+      all[sid][id] = { type: type, text: text, at: Date.now(), read: false, target: target || 'home' };
+      this._emit();
+      return id;
+    }
+
+    async notifyAll(sids, type, text, target) {
+      (sids || []).forEach(sid => {
+        const all = this.store.notifications || (this.store.notifications = {});
+        all[sid] = all[sid] || {};
+        const id = 'n' + Date.now() + Math.random().toString(36).slice(2, 5);
+        all[sid][id] = { type: type, text: text, at: Date.now(), read: false, target: target || 'home' };
+      });
+      this._emit();
+    }
+
+    async markNotifRead(sid, nid) {
+      const all = this.store.notifications || {};
+      if (all[sid] && all[sid][nid]) all[sid][nid].read = true;
+      this._emit();
+    }
+
+    async reportIssue(sid, name, text) {
+      const t = String(text || '').trim();
+      if (!t) throw new Error('EMPTY');
+      const now = Date.now();
+      if (!this.store.chats[sid]) this.store.chats[sid] = { messages: {} };
+      this.store.chats[sid].messages['m' + now] = { text: t, from: 'parent', at: now, byName: name || 'ولي أمر', urgent: true };
+      this.store.alerts = this.store.alerts || {};
+      this.store.alerts['al' + now] = { sid: sid, name: name || '', text: t.slice(0, 300), at: now, kind: 'report' };
+      this._emit();
+    }
+
+    async resolveAlert(aid) {
+      if (this.store.alerts) delete this.store.alerts[aid];
+      this._emit();
     }
 
     async markAnnSeen(sid, at) {
@@ -225,6 +384,6 @@
   }
 
   global.DemoBackend = DemoBackend;
-  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '' };
+  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '' };
 
 })(window);

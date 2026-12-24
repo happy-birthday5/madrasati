@@ -98,6 +98,27 @@
   /* بريد الحساب الداخلي: مشتق من الاسم والكود نفسه على الجهاز،
      فمفيش أي فهرس عام يدل حد على حساب طالب.
      نفس الاسم والكود = نفس البريد دايماً. */
+  const TRIP_STATES = ['waiting', 'picked', 'enroute', 'arrived', 'picked_after'];
+
+  function monthKey(ts) {
+    const d = new Date(ts || Date.now());
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function firstName(name) {
+    const s = String(name || '').trim();
+    return s ? s.split(/\s+/)[0] : 'الطالب';
+  }
+
+  function tripText(state, name) {
+    const n = firstName(name);
+    if (state === 'picked') return 'تم استلام ' + n + ' من المنزل.';
+    if (state === 'enroute') return n + ' الآن في الطريق إلى المدرسة.';
+    if (state === 'arrived') return 'تم وصول ' + n + ' إلى المدرسة بنجاح.';
+    if (state === 'picked_after') return 'تم استلام ' + n + ' بعد المدرسة.';
+    return n + ' في انتظار التوصيل.';
+  }
+
   function accountEmail(name, code, domain) {
     return 'p' + loginKey(name, code).slice(0, 32) + '@' + (domain || 'parents.madrasati.app');
   }
@@ -124,7 +145,7 @@
     return out;
   }
 
-  const MH = { sha256Hex, normName, loginKey, accountEmail, randToken, randCode };
+  const MH = { sha256Hex, normName, loginKey, accountEmail, randToken, randCode, monthKey, monthLabel, tripText, TRIP_STATES };
   global.MH = MH;
 
   /* ---------------- Firebase backend ---------------- */
@@ -421,12 +442,16 @@
       const t = String(text || '').trim();
       if (!t) throw new Error('EMPTY');
       const ref = this.db.ref('chats/' + sid + '/messages').push();
+      const now = Date.now();
       await ref.set({
         text: t.slice(0, 2000),
         from: from === 'admin' ? 'admin' : 'parent',
-        at: Date.now(),
+        at: now,
         byName: String(byName || '').slice(0, 80)
       });
+      if (from === 'admin') {
+        await this.notifyStudent(sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
+      }
       return ref.key;
     }
 
@@ -437,6 +462,163 @@
     async markChatSeen(sid, at) {
       await this.db.ref('seen/chats/' + sid).set(at || Date.now());
     }
+
+    /* ---------- v2: الحالة، المواعيد، الإشعارات ---------- */
+
+    watchSettings(cb) { return this._watch('settings', cb); }
+    watchAlerts(cb) { return this._watch('alerts', cb); }
+    watchNotifications(sid, cb) { return this._watch('notifications/' + sid, cb); }
+    watchTripLog(sid, cb) { return this._watch('students/' + sid + '/tripLog', cb); }
+
+    _uid() { return (this.auth && this.auth.currentUser && this.auth.currentUser.uid) || ''; }
+
+    async setTripState(sid, state, byName) {
+      if (TRIP_STATES.indexOf(state) === -1) throw new Error('BAD_STATE');
+      const snap = await this.db.ref('students/' + sid).get();
+      const st = snap.exists() ? snap.val() : null;
+      if (!st) throw new Error('NOT_FOUND');
+      const now = Date.now();
+      const entry = {
+        state: state,
+        at: now,
+        byUid: this._uid(),
+        byName: String(byName || 'الإدارة').slice(0, 60)
+      };
+      const updates = {};
+      updates['students/' + sid + '/trip'] = { state: state, at: now, byName: entry.byName };
+      updates['students/' + sid + '/tripLog/' + this.db.ref('students/' + sid + '/tripLog').push().key] = entry;
+      updates['students/' + sid + '/updatedAt'] = now;
+      const nid = this.db.ref('notifications/' + sid).push().key;
+      updates['notifications/' + sid + '/' + nid] = {
+        type: 'trip', text: tripText(state, st.name), at: now, read: false, target: 'home'
+      };
+      await this.db.ref().update(updates);
+      return entry;
+    }
+
+    async markPaid(sid, paid, byName, amount) {
+      const now = Date.now();
+      const month = monthKey(now);
+      const snap = await this.db.ref('students/' + sid).get();
+      const st = snap.exists() ? snap.val() : null;
+      const updates = {};
+      updates['students/' + sid + '/payments/' + month] = {
+        month: month,
+        paid: !!paid,
+        amount: (amount == null || amount === '' ? null : Number(amount)),
+        at: now,
+        by: String(byName || 'الإدارة').slice(0, 60),
+        byUid: this._uid()
+      };
+      updates['students/' + sid + '/paid'] = !!paid;
+      updates['students/' + sid + '/paidAt'] = paid ? now : null;
+      updates['students/' + sid + '/updatedAt'] = now;
+      if (paid) {
+        const nid = this.db.ref('notifications/' + sid).push().key;
+        updates['notifications/' + sid + '/' + nid] = {
+          type: 'payment',
+          text: 'تم تسجيل دفع اشتراك شهر ' + monthLabel(month) + '.',
+          at: now, read: false, target: 'sub'
+        };
+      }
+      await this.db.ref().update(updates);
+      return month;
+    }
+
+    async saveSettings(patch, byName) {
+      const now = Date.now();
+      const updates = {};
+      if (patch.schedule) {
+        const sc = patch.schedule;
+        updates['settings/schedule'] = {
+          depart: String(sc.depart || '06:45').slice(0, 5),
+          back: String(sc.back || '14:30').slice(0, 5),
+          days: (sc.days || []).map(Number).filter(d => d >= 0 && d <= 6),
+          note: String(sc.note || '').slice(0, 300)
+        };
+      }
+      if (patch.subscription) {
+        const sb = patch.subscription;
+        const amt = sb.amount === '' || sb.amount == null ? null : Number(sb.amount);
+        updates['settings/subscription'] = {
+          amount: (amt == null || isNaN(amt)) ? null : amt,
+          renewalDay: Math.min(28, Math.max(1, Number(sb.renewalDay) || 1))
+        };
+      }
+      if (patch.contact) updates['settings/contact'] = { phone: String(patch.contact.phone || '').slice(0, 20) };
+      if (patch.adminName) updates['settings/adminName'] = String(patch.adminName).slice(0, 60);
+      updates['settings/updatedAt'] = now;
+      updates['settings/updatedBy'] = String(byName || 'الإدارة').slice(0, 60);
+      await this.db.ref().update(updates);
+    }
+
+    async setHoliday(dateKey, label) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey))) throw new Error('BAD_DATE');
+      if (label) await this.db.ref('settings/holidays/' + dateKey).set(String(label).slice(0, 80));
+      else await this.db.ref('settings/holidays/' + dateKey).remove();
+    }
+
+    async notifyStudent(sid, type, text, target) {
+      const nid = this.db.ref('notifications/' + sid).push().key;
+      await this.db.ref('notifications/' + sid + '/' + nid).set({
+        type: String(type || 'info').slice(0, 24),
+        text: String(text || '').slice(0, 300),
+        at: Date.now(),
+        read: false,
+        target: String(target || 'home').slice(0, 16)
+      });
+      return nid;
+    }
+
+    async notifyAll(sids, type, text, target) {
+      const now = Date.now();
+      const updates = {};
+      (sids || []).forEach(sid => {
+        const nid = this.db.ref('notifications/' + sid).push().key;
+        updates['notifications/' + sid + '/' + nid] = {
+          type: String(type || 'info').slice(0, 24),
+          text: String(text || '').slice(0, 300),
+          at: now, read: false, target: String(target || 'home').slice(0, 16)
+        };
+      });
+      if (Object.keys(updates).length) await this.db.ref().update(updates);
+    }
+
+    async markNotifRead(sid, nid) {
+      await this.db.ref('notifications/' + sid + '/' + nid + '/read').set(true);
+    }
+
+    async reportIssue(sid, name, text) {
+      const t = String(text || '').trim();
+      if (!t) throw new Error('EMPTY');
+      const now = Date.now();
+      const mid = this.db.ref('chats/' + sid + '/messages').push().key;
+      const aid = this.db.ref('alerts').push().key;
+      const updates = {};
+      updates['chats/' + sid + '/messages/' + mid] = {
+        text: t.slice(0, 2000), from: 'parent', at: now,
+        byName: String(name || 'ولي أمر').slice(0, 80), urgent: true
+      };
+      updates['alerts/' + aid] = {
+        sid: sid, name: String(name || '').slice(0, 80), text: t.slice(0, 300),
+        at: now, kind: 'report'
+      };
+      await this.db.ref().update(updates);
+    }
+
+    async resolveAlert(aid) {
+      await this.db.ref('alerts/' + aid).remove();
+    }
+  }
+
+  function monthLabel(key) {
+    const parts = String(key || '').split('-');
+    const y = Number(parts[0]) || new Date().getFullYear();
+    const m = (Number(parts[1]) || 1) - 1;
+    try {
+      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })
+        .format(new Date(y, m, 1));
+    } catch (e) { return String(key || ''); }
   }
 
   global.FirebaseBackend = FirebaseBackend;

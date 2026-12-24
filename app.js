@@ -96,7 +96,7 @@
     CODE_SHORT: 'الكود لازم ٦ أرقام على الأقل.',
     PROVIDER_OFF: 'فعّل Email/Password من Firebase Console الأول.',
     AUTH_CREATE: 'مش قادر أعمل حساب دخول لولي الأمر. جرب تاني.',
-    EMAIL_TAKEN: 'حصل تعارض بسيط في إنشاء الحساب. جرب تاني.',
+    EMAIL_TAKEN: 'الاسم والكود دول مستخدمين لطالب تاني. غيّر الكود وجرب تاني.',
     EMPTY: 'اكتب الرسالة الأول.',
     NOT_FOUND: 'الطالب مش موجود.',
     NO_USER: 'لازم تكون مسجل دخول.',
@@ -409,9 +409,9 @@
         '<div class="brand">' + brandMark() + '<h1>' + esc(APP) + '</h1>' +
           '<p>تفعيل حساب الإدارة</p></div>' +
         '<div class="card login-card">' +
-          '<p class="hint">مفيش أدمن متسجل على التطبيق ده لسه. لو الحساب ده بتاعك، دوس تفعيل، وهيبقى هو الحساب الرئيسي للإدارة.</p>' +
+          '<p class="hint">الحساب ده داخل، لكنه لسه مش متسجل كأدمن على التطبيق. المسؤول بيفعّله من إعدادات المشروع (config/adminUid). لو هو أنت، خلّص الخطوة دي وبعدين دوس تحديث.</p>' +
           '<div style="display:flex;flex-direction:column;gap:9px;margin-top:16px">' +
-            '<button class="btn btn--primary btn--block" data-act="claim">تفعيل حساب الإدارة</button>' +
+            '<button class="btn btn--primary btn--block" data-act="recheck">تحديث</button>' +
             '<button class="btn btn--ghost btn--block" data-act="signout">خروج</button>' +
           '</div>' +
           '<p class="hint" style="margin-top:12px">' + esc(state.auth && state.auth.email || '') + '</p>' +
@@ -871,9 +871,14 @@
       render();
       return;
     }
-    if (act === 'claim') {
-      try { await B.claimAdmin(); toast('تم تفعيل حساب الإدارة'); }
-      catch (err) { toast(errText(err), true); }
+    if (act === 'recheck') {
+      try {
+        const r = await B.recheck();
+        state.auth = r;
+        if (r && r.role === 'parent') attachParent(r);
+        render();
+        if (r && r.role === 'unclaimed') toast('لسه مش متسجل كأدمن', true);
+      } catch (err) { toast(errText(err), true); }
       return;
     }
     if (act === 'tab') {

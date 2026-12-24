@@ -95,6 +95,13 @@
     return sha256Hex(normName(name) + '|' + String(code == null ? '' : code).trim());
   }
 
+  /* بريد الحساب الداخلي: مشتق من الاسم والكود نفسه على الجهاز،
+     فمفيش أي فهرس عام يدل حد على حساب طالب.
+     نفس الاسم والكود = نفس البريد دايماً. */
+  function accountEmail(name, code, domain) {
+    return 'p' + loginKey(name, code).slice(0, 32) + '@' + (domain || 'parents.madrasati.app');
+  }
+
   function randToken(n) {
     const a = 'abcdefghijklmnopqrstuvwxyz0123456789';
     let out = '';
@@ -117,7 +124,7 @@
     return out;
   }
 
-  const MH = { sha256Hex, normName, loginKey, randToken, randCode };
+  const MH = { sha256Hex, normName, loginKey, accountEmail, randToken, randCode };
   global.MH = MH;
 
   /* ---------------- Firebase backend ---------------- */
@@ -187,9 +194,10 @@
       }
     }
 
-    async claimAdmin() {
-      if (!this.uid) throw new Error('NO_USER');
-      await this.db.ref('config/adminUid').set(this.uid);
+    /* إعادة قراءة الدور بعد ما تتغير إعدادات الكونسول */
+    async recheck() {
+      const user = this.auth.currentUser;
+      return await this._resolve(user);
     }
 
     async signInAdmin(email, password) {
@@ -207,32 +215,35 @@
       const cleanCode = String(code == null ? '' : code).trim();
       if (!normName(name) || !cleanCode) throw new Error('MISSING');
 
-      let snap;
-      try { snap = await this.db.ref('loginIndex/' + loginKey(name, cleanCode)).get(); }
-      catch (e) { throw new Error('NETWORK'); }
-
-      if (!snap.exists()) throw new Error('BAD_LOGIN');
-      const idx = snap.val() || {};
-      if (!idx.sid || !idx.email) throw new Error('BAD_LOGIN');
+      /* مفيش أي قراءة من قاعدة البيانات قبل الدخول:
+         الاسم والكود بيتحولوا هنا على الجهاز لبريد الحساب الداخلي،
+         وبعدها محاولة دخول واحدة لـ Firebase Auth — ودي اللي عليها
+         حد المحاولات والقفل، فالتخمين بيتقفل عند الباب. */
+      const email = accountEmail(name, cleanCode, this.s.parentDomain);
 
       try {
-        await this.auth.signInWithEmailAndPassword(idx.email, cleanCode);
+        await this.auth.signInWithEmailAndPassword(email, cleanCode);
       } catch (e) {
         const c = (e && e.code) || '';
         if (c === 'auth/too-many-requests') throw new Error('TOO_MANY');
         throw new Error('BAD_LOGIN');
       }
 
-      /* التحقق بعد الدخول: الحساب لازم يكون فعلاً مربوط بالطالب ده،
-         والاسم اللي اتكتب لازم يطابق الاسم المسجل (مش مجرد كود صح). */
+      /* التحقق بعد الدخول: الحساب مربوط فعلاً بطالب،
+         والاسم اللي اتكتب هو نفسه الاسم المسجل. */
+      const uid = this.auth.currentUser.uid;
+      let sid = null;
       let st = null;
       try {
-        const s = await this.db.ref('students/' + idx.sid).get();
-        st = s.exists() ? s.val() : null;
+        const map = await this.db.ref('uids/' + uid).get();
+        sid = map.exists() ? map.val() : null;
+        if (sid) {
+          const s = await this.db.ref('students/' + sid).get();
+          st = s.exists() ? s.val() : null;
+        }
       } catch (e) { st = null; }
 
-      const ok = st && st.uid === this.auth.currentUser.uid &&
-                 normName(st.name) === normName(name);
+      const ok = !!(st && st.uid === uid && normName(st.name) === normName(name));
       if (!ok) {
         await this.auth.signOut();
         throw new Error('BAD_LOGIN');
@@ -241,7 +252,7 @@
         await this.auth.signOut();
         throw new Error('INACTIVE');
       }
-      return Object.assign({ sid: idx.sid }, st);
+      return Object.assign({ sid: sid }, st);
     }
 
     /* ---------- listeners ---------- */
@@ -282,9 +293,8 @@
       }
     }
 
-    _authEmail(sid) {
-      const base = String(sid).replace(/[^A-Za-z0-9]/g, '').toLowerCase();
-      return 'p' + base + '.' + randToken(6) + '@' + this.s.parentDomain;
+    _emailFor(name, code) {
+      return accountEmail(name, code, this.s.parentDomain);
     }
 
     async createStudent(input) {
@@ -294,13 +304,14 @@
       if (code.length < 6) throw new Error('CODE_SHORT');
 
       const sid = this.db.ref('students').push().key;
-      const email = this._authEmail(sid);
+      const email = this._emailFor(name, code);
       let uid;
       try { uid = await this._createAuthUser(email, code); }
       catch (e) {
         const c = (e && e.code) || '';
         if (c === 'auth/email-already-in-use') throw new Error('EMAIL_TAKEN');
         if (c === 'auth/operation-not-allowed') throw new Error('PROVIDER_OFF');
+        if (c === 'auth/weak-password') throw new Error('CODE_SHORT');
         throw new Error('AUTH_CREATE');
       }
 
@@ -323,7 +334,6 @@
       const updates = {};
       updates['students/' + sid] = rec;
       updates['uids/' + uid] = sid;
-      updates['loginIndex/' + loginKey(name, code)] = { sid: sid, email: email };
       await this.db.ref().update(updates);
       return Object.assign({ sid: sid }, rec);
     }
@@ -335,27 +345,35 @@
       const now = Date.now();
       const next = Object.assign({}, cur, patch, { updatedAt: now });
       const updates = {};
-      const oldKey = loginKey(cur.name, cur.code);
 
-      if (patch.code != null && String(patch.code).trim() !== String(cur.code)) {
-        const code = String(patch.code).trim();
-        if (code.length < 6) throw new Error('CODE_SHORT');
-        const email = this._authEmail(sid);
+      const nextCode = String(next.code == null ? '' : next.code).trim();
+      if (!normName(next.name)) throw new Error('NAME_REQUIRED');
+      if (nextCode.length < 6) throw new Error('CODE_SHORT');
+
+      const identityChanged = normName(next.name) !== normName(cur.name) ||
+                              nextCode !== String(cur.code || '').trim();
+
+      if (identityChanged) {
+        /* الاسم أو الكود اتغيروا = الحساب القديم مبقاش يطابق.
+           بنعمل حساب جديد على البريد الجديد ونشيل ربط القديم. */
+        const email = this._emailFor(next.name, nextCode);
         let uid;
-        try { uid = await this._createAuthUser(email, code); }
-        catch (e) { throw new Error('AUTH_CREATE'); }
-        next.code = code;
+        try { uid = await this._createAuthUser(email, nextCode); }
+        catch (e) {
+          const c = (e && e.code) || '';
+          if (c === 'auth/email-already-in-use') throw new Error('EMAIL_TAKEN');
+          if (c === 'auth/weak-password') throw new Error('CODE_SHORT');
+          throw new Error('AUTH_CREATE');
+        }
+        next.code = nextCode;
         next.email = email;
         next.uid = uid;
         updates['uids/' + uid] = sid;
         if (cur.uid) updates['uids/' + cur.uid] = null;
+      } else {
+        next.code = nextCode;
       }
 
-      const newKey = loginKey(next.name, next.code);
-      if (newKey !== oldKey) {
-        updates['loginIndex/' + oldKey] = null;
-        updates['loginIndex/' + newKey] = { sid: sid, email: next.email };
-      }
       updates['students/' + sid] = next;
       await this.db.ref().update(updates);
       return Object.assign({ sid: sid }, next);
@@ -375,7 +393,6 @@
       updates['seen/chats/' + sid] = null;
       if (st) {
         if (st.uid) updates['uids/' + st.uid] = null;
-        if (st.name && st.code) updates['loginIndex/' + loginKey(st.name, st.code)] = null;
       }
       await this.db.ref().update(updates);
     }

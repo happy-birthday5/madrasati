@@ -58,7 +58,6 @@
       config: { adminUid: 'demo-admin' },
       students: students,
       uids: {},
-      loginIndex: {},
       announcements: announcements,
       chats: chats,
       seen: { announcements: {}, chats: { s1: NOW - 24 * HOUR, s5: NOW - 2.5 * HOUR } }
@@ -98,7 +97,14 @@
       }, 60);
     }
 
-    async claimAdmin() { this.store.config.adminUid = 'demo-admin'; }
+    async recheck() {
+      if (this.role === 'admin') return { role: 'admin', uid: 'demo-admin', email: 'admin@madrasati.app' };
+      if (this.role === 'parent') {
+        const st = this.store.students[this.sid] || {};
+        return { role: 'parent', sid: this.sid, student: Object.assign({ sid: this.sid }, st) };
+      }
+      return { role: null };
+    }
     async signInAdmin() {
       this.role = 'admin'; this.uid = 'demo-admin';
       if (this._authCb) this._authCb({ role: 'admin', uid: 'demo-admin', email: 'admin@madrasati.app' });

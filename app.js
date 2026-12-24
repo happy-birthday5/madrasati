@@ -379,7 +379,7 @@
 
     /* تشغيل الكاش (PWA) — بس على https أو localhost */
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* مش مشكلة */ });
+      navigator.serviceWorker.register('sw-app.js').catch(function () { /* مش مشكلة */ });
     }
   }
 

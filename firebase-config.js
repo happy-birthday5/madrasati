@@ -13,12 +13,12 @@ window.MADRASATI = {
   parentDomain: 'parents.madrasati.app',
 
   firebase: {
-    apiKey: "PASTE_API_KEY",
-    authDomain: "PASTE_PROJECT.firebaseapp.com",
-    databaseURL: "https://PASTE_PROJECT-default-rtdb.firebaseio.com",
-    projectId: "PASTE_PROJECT",
-    storageBucket: "PASTE_PROJECT.appspot.com",
-    messagingSenderId: "PASTE_SENDER_ID",
-    appId: "PASTE_APP_ID"
+    apiKey: "AIzaSyALqWA_xHlvxsULU-0n2SoQsXYP9MpUunA",
+    authDomain: "madrasati-transport.firebaseapp.com",
+    databaseURL: "https://madrasati-transport-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "madrasati-transport",
+    storageBucket: "madrasati-transport.firebasestorage.app",
+    messagingSenderId: "228700034188",
+    appId: "1:228700034188:web:14f4219ecf66f7322157a9"
   }
 };

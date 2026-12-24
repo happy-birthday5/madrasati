@@ -871,3 +871,45 @@ main{ padding-bottom:8px; }
   padding:9px 11px; border-radius:11px;
 }
 .fam-note b{ font-variant-numeric:tabular-nums; }
+
+/* ============================================================
+   تثبيت التطبيق على الموبايل (كارت الدخول + حسابي + الإعدادات)
+   ============================================================ */
+.install-card{
+  margin-top:12px; padding:14px 14px 14px;
+  display:flex; flex-direction:column; gap:11px;
+  position:relative;
+}
+.install-head{ display:flex; align-items:center; gap:11px; padding-inline-end:24px; }
+.install-ico{
+  width:42px; height:42px; border-radius:14px; flex:none;
+  background:var(--brand-soft); color:var(--brand);
+  display:grid; place-items:center;
+}
+.install-ico svg{ width:22px; height:22px; }
+.install-t{ font-size:14px; font-weight:800; color:var(--ink); }
+.install-s{ font-size:12px; color:var(--muted); line-height:1.55; margin-top:1px; }
+.install-x{
+  position:absolute; top:6px; left:6px;
+  width:28px; height:28px; border-radius:50%;
+  display:grid; place-items:center; color:var(--muted);
+}
+.install-x svg{ width:13px; height:13px; }
+.install-x:hover{ background:var(--surface-2); }
+.install-ios{
+  display:flex; align-items:center; gap:8px;
+  font-size:12px; color:var(--ink-2); line-height:1.55;
+  background:var(--surface-2); border:1px dashed var(--line);
+  border-radius:12px; padding:9px 11px;
+}
+.install-ios svg{ width:17px; height:17px; color:var(--brand); }
+.install-ok{
+  display:flex; align-items:center; gap:9px;
+  font-size:13px; font-weight:700; color:var(--ok);
+  background:var(--ok-soft); border-radius:12px; padding:10px 12px;
+}
+.install-ok svg{ width:17px; height:17px; color:var(--ok); }
+.install-actions{ display:flex; gap:8px; flex-wrap:wrap; margin-top:11px; }
+.install-actions .btn{ flex:1 1 auto; }
+.install-steps{ margin:8px 18px 0 0; padding:0; font-size:13px; line-height:1.9; color:var(--ink-2); }
+.install-steps li{ margin-bottom:2px; }

@@ -44,8 +44,167 @@
     route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8.2 6h5.3A3.5 3.5 0 0 1 17 9.5v.5a3.5 3.5 0 0 1-3.5 3.5H10A3.5 3.5 0 0 0 6.5 17v.8"/></svg>',
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.2 3.2 2.8 2.6-2.3L20 17"/></svg>',
     pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-.8 5.2 3 2.6v1.4H13v6l-1 .8-1-.8v-6H6.8v-1.4l3-2.6z"/></svg>',
-    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    install: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M12 7v6"/><path d="M9.4 10.4 12 13l2.6-2.6"/><path d="M10.5 18.2h3"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v10"/><path d="M8.6 6.9 12 3.5l3.4 3.4"/><path d="M6 12v6.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V12"/></svg>'
   };
+
+  /* ---------------- تثبيت التطبيق على الموبايل ---------------- */
+  const INSTALL = {
+    KEY_DONE: 'madrasati.install.done',
+    KEY_SNOOZE: 'madrasati.install.snooze',
+    SNOOZE_DAYS: 3,
+    deferred: null,
+    installedEvent: false,
+
+    flag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+
+    /* متثبت خلاص؟ (تشغيل من الشاشة الرئيسية) */
+    isStandalone() {
+      const q = ['(display-mode: standalone)', '(display-mode: minimal-ui)', '(display-mode: fullscreen)'];
+      for (let i = 0; i < q.length; i++) {
+        try { if (window.matchMedia && window.matchMedia(q[i]).matches) return true; } catch (e) {}
+      }
+      return !!(window.navigator && window.navigator.standalone === true);
+    },
+    isInstalled() { return this.isStandalone() || this.flag(this.KEY_DONE) || this.installedEvent; },
+
+    isIOS() {
+      const ua = navigator.userAgent || '';
+      if (/iPad|iPhone|iPod/.test(ua)) return true;
+      return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    },
+
+    canPrompt() { return !!this.deferred; },
+
+    snoozed() {
+      let t = 0;
+      try { t = parseInt(localStorage.getItem(this.KEY_SNOOZE) || '0', 10) || 0; } catch (e) { t = 0; }
+      return t > 0 && (Date.now() - t) < this.SNOOZE_DAYS * 86400000;
+    },
+    snooze() { this.set(this.KEY_SNOOZE, String(Date.now())); },
+    markDone() { this.set(this.KEY_DONE, '1'); },
+
+    /* نعرض كارت الدخول؟ */
+    showOnLogin() { return !this.isInstalled() && !this.snoozed(); },
+
+    async prompt() {
+      const ev = this.deferred;
+      if (!ev) return { ok: false, reason: this.isIOS() ? 'ios' : 'noprompt' };
+      this.deferred = null;
+      try { ev.prompt(); } catch (e) { return { ok: false, reason: 'error' }; }
+      let outcome = 'dismissed';
+      try {
+        /* لو المتصفح ما ردّش (نادر)، منقفلش الشاشة على المستخدم */
+        const choice = await Promise.race([
+          ev.userChoice,
+          new Promise(res => setTimeout(() => res({ outcome: 'timeout' }), 15000))
+        ]);
+        outcome = (choice && choice.outcome) || 'dismissed';
+      } catch (e) {}
+      if (outcome === 'accepted') { this.markDone(); this.installedEvent = true; return { ok: true, outcome: 'accepted' }; }
+      if (outcome === 'dismissed') { this.snooze(); return { ok: true, outcome: 'dismissed' }; }
+      return { ok: true, outcome: 'timeout' };
+    }
+  };
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    INSTALL.deferred = e;
+    refreshInstallUI();
+  });
+  window.addEventListener('appinstalled', () => {
+    INSTALL.installedEvent = true;
+    INSTALL.markDone();
+    refreshInstallUI();
+    toast('التطبيق اتثبت على الجهاز');
+  });
+
+  function installCardHTML() {
+    if (!INSTALL.showOnLogin()) return '';
+    const ios = INSTALL.isIOS();
+    let action;
+    if (!ios && INSTALL.canPrompt()) {
+      action = '<button class="btn btn--primary btn--block install-btn" type="button" data-act="install-prompt">' +
+        I.install + ' ثبّت التطبيق</button>';
+    } else if (ios) {
+      action = '<div class="install-ios">' + I.share +
+        '<span>من زر المشاركة تحت ← «إضافة إلى الشاشة الرئيسية»</span></div>';
+    } else {
+      action = '<div class="install-ios">' + I.install +
+        '<span>من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</span></div>';
+    }
+    return '<div class="card install-card">' +
+      '<button class="install-x" type="button" data-act="install-later" title="إخفاء" aria-label="إخفاء">' + I.close + '</button>' +
+      '<div class="install-head">' +
+        '<div class="install-ico">' + I.install + '</div>' +
+        '<div class="grow">' +
+          '<div class="install-t">ثبّت التطبيق على موبايلك</div>' +
+          '<div class="install-s">التطبيق بيتثبت زي أي تطبيق ويفتح من الشاشة الرئيسية من غير متصفح.</div>' +
+        '</div>' +
+      '</div>' + action +
+    '</div>';
+  }
+
+  function installSheetBody() {
+    if (INSTALL.isInstalled()) {
+      return '<div class="install-ok">' + I.check + '<span>التطبيق متثبت بالفعل على الجهاز ده.</span></div>' +
+        '<p class="hint" style="margin-top:10px">بتفتحه من أيقونة «' + esc(APP) + '» على الشاشة الرئيسية، ومش محتاج تدخل من المتصفح تاني.</p>' +
+        '<div class="sheet-actions"><button class="btn btn--ghost" type="button" data-act="close-sheet">تمام</button></div>';
+    }
+    if (INSTALL.isIOS()) {
+      return '<p class="sheet-sub">التطبيق بيتثبت في خطوتين على الآيفون:</p>' +
+        '<ol class="install-steps">' +
+          '<li>دوس زر <b>المشاركة</b> تحت في سفاري.</li>' +
+          '<li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b> وبعدين «إضافة».</li>' +
+        '</ol>' +
+        '<p class="hint">بعدها هتلاقي أيقونة «' + esc(APP) + '» مع تطبيقات الموبايل.</p>' +
+        '<div class="sheet-actions"><button class="btn btn--ghost" type="button" data-act="close-sheet">تمام</button></div>';
+    }
+    if (INSTALL.canPrompt()) {
+      return '<p class="sheet-sub">التطبيق بيتثبت زي أي تطبيق ويفتح من الشاشة الرئيسية من غير متصفح.</p>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="button" data-act="install-prompt">' + I.install + ' ثبّت التطبيق</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>';
+    }
+    return '<p class="sheet-sub">المتصفح ده مش بيعرض زرار تثبيت جوه الصفحة. من قائمة المتصفح اختار ' +
+      '<b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</p>' +
+      '<div class="sheet-actions"><button class="btn btn--ghost" type="button" data-act="close-sheet">تمام</button></div>';
+  }
+
+  function openInstallSheet() {
+    openSheet('<div class="sheet-grip"></div><h2>تثبيت التطبيق على الموبايل</h2>' + installSheetBody());
+  }
+
+  function adminInstallBoxHTML() {
+    if (INSTALL.isInstalled()) {
+      return '<div class="install-ok">' + I.check + '<span>التطبيق متثبت بالفعل على الجهاز ده.</span></div>';
+    }
+    return '<p class="hint">التطبيق بيتثبت على موبايل ولي الأمر ويفتح من الشاشة الرئيسية من غير متصفح.</p>' +
+      '<div class="install-actions">' +
+        '<button class="btn btn--primary" type="button" data-act="install-open">' + I.install + ' تثبيت التطبيق</button>' +
+        '<button class="btn btn--ghost" type="button" data-act="copy-app-link">' + I.copy + ' انسخ رابط التطبيق</button>' +
+      '</div>';
+  }
+
+  /* بعد ما حالة التثبيت تتغير: نحدّث الكارت من غير ما نمسح اللي المستخدم كتبه */
+  function refreshInstallUI() {
+    const slot = document.getElementById('installSlot');
+    if (slot) { slot.innerHTML = installCardHTML(); return; }
+    const box = document.querySelector('[data-install-box]');
+    if (box) { box.innerHTML = adminInstallBoxHTML(); }
+  }
+
+  async function doInstallPrompt() {
+    const r = await INSTALL.prompt();
+    if (r && r.ok && r.outcome === 'accepted') toast('تمام، التطبيق بيتثبت على الجهاز');
+    else if (r && r.ok) toast('ممكن تثبته في أي وقت من «حسابي»');
+    else toast('التثبيت مش متاح من المتصفح ده', true);
+    refreshInstallUI();
+    return r;
+  }
 
   /* ---------------- أدوات ---------------- */
   const esc = s => String(s == null ? '' : s)
@@ -619,6 +778,7 @@
                      : 'رقم الهاتف وكود الدخول بتاخدهم من إدارة الخدمة.') +
           '</p>' +
         '</form>' +
+        '<div id="installSlot">' + installCardHTML() + '</div>' +
         '<div class="foot">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.0') + '</div>' +
       '</div>';
 
@@ -1372,6 +1532,8 @@
         '<button class="menu-row" data-act="pview" data-id="schedule"><span>' + I.clock + '</span><span class="grow">مواعيدي</span><span class="lc-arrow">' + I.back + '</span></button>' +
         '<button class="menu-row" data-act="pview" data-id="sub"><span>' + I.cash + '</span><span class="grow">اشتراكي</span><span class="lc-arrow">' + I.back + '</span></button>' +
         '<button class="menu-row" data-act="pview" data-id="notif"><span>' + I.bell + '</span><span class="grow">الإشعارات</span><span class="lc-arrow">' + I.back + '</span></button>' +
+        '<button class="menu-row" data-act="install-open"><span>' + I.install + '</span><span class="grow">تثبيت التطبيق على الموبايل' +
+          (INSTALL.isInstalled() ? '<span class="sub">متثبت بالفعل</span>' : '') + '</span><span class="lc-arrow">' + I.back + '</span></button>' +
         (phone ? '<a class="menu-row" href="tel:' + esc(phone) + '"><span>' + I.phone + '</span><span class="grow">اتصل بالإدارة</span><span class="lc-arrow">' + I.back + '</span></a>' : '') +
         '<button class="menu-row" data-act="report-open"><span>' + I.flag + '</span><span class="grow">بلّغ عن مشكلة</span><span class="lc-arrow">' + I.back + '</span></button>' +
       '</div>' +
@@ -1485,6 +1647,10 @@
               '<li><span class="grow">' + esc(holidays[k]) + '</span><span class="sub">' + esc(k) + '</span>' +
               '<button class="icon-btn" style="width:30px;height:30px;border:0;background:none;color:#9aa8a2" data-act="holiday-del" data-id="' + esc(k) + '" title="حذف">' + I.trash + '</button></li>').join('') + '</ul>'
           : '<p class="hint">مفيش أيام إجازة مسجلة.</p>') +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-title">' + I.install + ' تثبيت التطبيق على الموبايل</div>' +
+        '<div data-install-box>' + adminInstallBoxHTML() + '</div>' +
       '</div>' +
       '<p class="hint">' + (s.updatedAt ? 'آخر تحديث: ' + esc(fmtWhen(s.updatedAt)) + ' — ' + esc(s.updatedBy || '') : '') + '</p>' +
     '</div>';
@@ -1665,6 +1831,14 @@
       state.loginMode = id;
       state.loginError = '';
       renderLogin();
+      return;
+    }
+    if (act === 'install-prompt') { await doInstallPrompt(); return; }
+    if (act === 'install-later') { INSTALL.snooze(); refreshInstallUI(); return; }
+    if (act === 'install-open') { openInstallSheet(); return; }
+    if (act === 'copy-app-link') {
+      const ok = await copyText(appLink());
+      toast(ok ? 'رابط التطبيق اتنسخ' : 'مش قادر أنسخ', !ok);
       return;
     }
     if (act === 'signout') {
@@ -1974,6 +2148,11 @@
     const act = el.dataset.act;
     const id = el.dataset.id;
 
+    if (act === 'install-prompt') {
+      const r = await doInstallPrompt();
+      if (modalRoot.querySelector('.sheet')) openInstallSheet();
+      return r;
+    }
     if (act === 'backdrop' && e.target === el) { closeSheet(); return; }
     if (act === 'close-sheet') { closeSheet(); return; }
     if (act === 'trip-set') {

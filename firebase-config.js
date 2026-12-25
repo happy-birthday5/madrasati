@@ -5,12 +5,20 @@
 window.MADRASATI = {
 
   appName: 'مدرستي',
-  version: '6.3',
+  version: '6.4',
 
   /* النطاق الوهمي اللي بتتعمل بيه إيميلات حسابات أولياء الأمور.
      مش لازم يكون نطاق حقيقي ولا محتاج تسجيل — Firebase بيستخدمه كمُعرِّف فقط،
      ومحدش بيبعت عليه إيميل ولا بيقدر يدخل بيه إلا بالكود. */
   parentDomain: 'parents.madrasati.app',
+
+  /* نطاق حسابات المشرفين: المُعرِّف بيتكوّن من رقم الهاتف بس.
+     الكود بيفضل كلمة مرور في Firebase Auth ومش بيتخزن في القاعدة. */
+  staffDomain: 'staff.madrasati.app',
+
+  /* رابط الـWorker بتاع الإشعارات. سيبه فاضي لحد ما الإرسال يبقى شغّال —
+     الفاضي معناه إن مفيش أي إشعار دفع بيتبعت. */
+  workerUrl: 'https://madrasati-push.outako946.workers.dev',
 
   firebase: {
     apiKey: "AIzaSyALqWA_xHlvxsULU-0n2SoQsXYP9MpUunA",

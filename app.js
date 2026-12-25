@@ -356,6 +356,13 @@
     TOO_MANY: 'محاولات دخول كتير غلط. استنى شوية وحاول تاني.',
     NETWORK: 'مش قادر أوصل للسيرفر. اتأكد من النت وحاول تاني.',
     MISSING: 'اكتب رقم الهاتف وكود الدخول.',
+    BLOCKED: 'الحساب ده موقوف. كلّم الإدارة.',
+    OWNER_ONLY: 'الصلاحية دي للمالك بس.',
+    PERMISSION_DENIED: 'العملية دي مش مسموحة للحساب ده.',
+    ADMIN_CODE_SHORT: 'كود المشرف لازم ٨ أرقام على الأقل.',
+    PHONE_TAKEN: 'الرقم ده مسجل لمشرف تاني.',
+    CODE_TAKEN: 'الرقم والكود دول مستخدمين قبل كده. غيّر الكود وجرب تاني.',
+    STAFF_EXISTS: 'الرقم ده عليه حساب مشرف قديم. اكتب نفس الكود القديم لو المشرف فاكره، أو استخدم رقم تاني.',
     'auth/invalid-email': 'صيغة البريد الإلكتروني غلط.',
     'auth/user-not-found': 'البريد أو كلمة المرور غلط.',
     'auth/wrong-password': 'البريد أو كلمة المرور غلط.',
@@ -532,6 +539,9 @@
     demo: false,
     auth: null,
     booted: false,
+    isOwner: false,
+    admins: null,
+    requests: null,
     loginMode: 'parent',
     loginError: '',
     loginBusy: false,
@@ -691,6 +701,7 @@
   function handleAuth(res) {
     state.booted = true;
     state.auth = res;
+    state.isOwner = !!(res && res.role === 'admin' && res.level === 'owner');
 
     if (res && res.role === 'admin') {
       splashAdmin();
@@ -749,12 +760,21 @@
     if (state._adminAttached) return;
     state._adminAttached = true;
 
-    B.watchStudents(v => { state.students = v || {}; render(); });
+    /* المشرف بيقرا «دليل» من غير أكواد؛ المالك بيقرا سجلات الطلاب نفسها */
+    if (state.isOwner) B.watchStudents(v => { state.students = v || {}; render(); });
+    else if (B.watchDir) B.watchDir(v => { state.students = v || {}; render(); });
     B.watchAnnouncements(v => { state.anns = v || {}; render(); });
-    B.watchChats(v => { state.chats = v || {}; render(); });
-    B.watchChatSeen(v => { state.chatSeen = v || {}; render(); });
     B.watchSettings(v => { state.settings = v || {}; render(); });
-    B.watchAlerts(v => { state.alerts = v || {}; render(); });
+    /* المحادثات مشتركة بين كل المشرفين النشطين زي المالك؛ البلاغات للمالك بس */
+    B.watchChats(v => { state.chats = v || {}; render(); });
+    if (state.isOwner) {
+      B.watchChatSeen(v => { state.chatSeen = v || {}; render(); });
+      B.watchAlerts(v => { state.alerts = v || {}; render(); });
+      if (B.watchRequests) B.watchRequests(v => { state.requests = v || {}; render(); });
+    }
+    if (B.watchAdmins && state.auth && state.auth.level === 'owner') {
+      B.watchAdmins(v => { state.admins = v || {}; render(); });
+    }
     if (B.watchVehicles) B.watchVehicles(v => { state.vehicles = v || {}; render(); });
     if (B.watchTrips) B.watchTrips(v => { state.trips = v || {}; render(); });
   }
@@ -881,6 +901,7 @@
       if (!a || !a.role) return renderLogin();
       if (a.role === 'admin') return renderAdmin();
       if (a.role === 'parent') return renderParent();
+      if (a.role === 'blocked') return renderBlocked();
       if (a.role === 'unclaimed') return renderClaim();
       if (a.role === 'orphan') return renderOrphan();
       return renderLogin();
@@ -930,43 +951,27 @@
   /* ---------------- شاشة الدخول ---------------- */
   function renderLogin() {
     document.body.classList.remove('is-admin');
-    const mode = state.loginMode;
-    const isAdmin = mode === 'admin';
     const support = ((state.settings && state.settings.contact) || {}).phone || '';
 
     appEl.innerHTML =
-      '<div class="login login--v5' + (isAdmin ? ' login--admin' : '') + '">' +
+      '<div class="login login--v5">' +
         '<div class="login-art">' + LOGIN_ART + '</div>' +
         '<div class="login-head">' +
           '<h1>' + esc(APP) + '</h1>' +
           '<p>توصيل الطلاب من وإلى المدرسة</p>' +
         '</div>' +
-        '<div class="seg" role="tablist">' +
-          '<button type="button" role="tab" class="' + (!isAdmin ? 'on' : '') + '" data-act="login-mode" data-id="parent">ولي أمر</button>' +
-          '<button type="button" role="tab" class="' + (isAdmin ? 'on' : '') + '" data-act="login-mode" data-id="admin">الإدارة</button>' +
-        '</div>' +
         '<form class="card login-card" id="loginForm" novalidate>' +
           (state.loginError ? '<div class="notice notice--danger" style="margin-bottom:14px">' + I.alert + '<span>' + esc(state.loginError) + '</span></div>' : '') +
-          (isAdmin
-            ? '<div class="field"><label for="admEmail">البريد الإلكتروني</label>' +
-                '<div class="input-ico">' + I.user +
-                '<input class="input" id="admEmail" name="email" type="email" inputmode="email" dir="ltr" autocomplete="username" placeholder="admin@example.com"></div></div>' +
-              '<div class="field"><label for="admPass">كلمة المرور</label>' +
-                '<div class="input-ico">' + I.lock +
-                '<input class="input" id="admPass" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••"></div></div>'
-            : '<div class="field"><label for="pPhone">رقم هاتف ولي الأمر</label>' +
-                '<div class="input-ico">' + I.user +
-                '<input class="input" id="pPhone" name="phone" inputmode="tel" dir="ltr" autocomplete="username" placeholder="01xxxxxxxxx" enterkeyhint="next"></div></div>' +
-              '<div class="field"><label for="pCode">كود الدخول</label>' +
-                '<div class="input-ico">' + I.lock +
-                '<input class="input input--code" id="pCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"></div></div>') +
+          '<div class="field"><label for="pUser">رقم الهاتف أو البريد</label>' +
+            '<div class="input-ico">' + I.user +
+            '<input class="input" id="pUser" name="user" dir="ltr" autocomplete="username" placeholder="01xxxxxxxxx" enterkeyhint="next"></div></div>' +
+          '<div class="field"><label for="pCode">كود الدخول</label>' +
+            '<div class="input-ico">' + I.lock +
+            '<input class="input input--code" id="pCode" name="secret" type="password" autocomplete="current-password" maxlength="32" placeholder="••••••"></div></div>' +
           '<button class="btn btn--primary btn--block" type="submit" id="loginBtn">' +
-            (state.loginBusy ? 'لحظة…' : (isAdmin ? 'دخول الإدارة' : 'تسجيل الدخول')) +
+            (state.loginBusy ? 'لحظة…' : 'تسجيل الدخول') +
           '</button>' +
-          '<p class="hint hint--center">' +
-            (isAdmin ? 'حساب الإدارة بيتعمل مرة واحدة من إدارة الخدمة.'
-                     : 'رقم الهاتف وكود الدخول بتاخدهم من إدارة الخدمة.') +
-          '</p>' +
+          '<p class="hint hint--center">رقم الهاتف وكود الدخول بتاخدهم من إدارة الخدمة. الإدارة بتدخل من نفس الشاشة.</p>' +
         '</form>' +
         '<div id="installSlot">' + installCardHTML() + '</div>' +
         '<div class="login-foot">' +
@@ -995,19 +1000,21 @@
     const B = state.backend;
     state.loginError = '';
 
+    const who = String((form.user && form.user.value) || '').trim();
+    const secret = String((form.secret && form.secret.value) || '');
+
     state.loginBusy = true;
     renderLogin();
 
     try {
-      if (state.loginMode === 'admin') {
-        await B.signInAdmin(form.email.value, form.password.value);
+      if (!who || !secret) throw new Error('MISSING');
+      /* شاشة واحدة للكل: إيميل = حساب المالك، غير كده رقم هاتف + كود.
+         الدور (مالك / مشرف / ولي أمر) بيتحدد من السيرفر بعد الدخول. */
+      if (who.indexOf('@') > 0) {
+        await B.signInAdmin(who, secret);
       } else {
-        const phone = form.phone.value;
-        const code = form.code.value;
-        if (!String(phone).trim() || !String(code).trim()) throw new Error('MISSING');
-        const res = await B.signInParent(phone, code);
-        state.auth = res;
-        attachParent(res);
+        const res = await B.signInParent(who, secret);
+        handleAuth(res);
       }
     } catch (err) {
       state.loginError = errText(err);
@@ -1016,7 +1023,6 @@
       return;
     }
     state.loginBusy = false;
-    /* onAuthStateChanged هيعمل الرندر لوحده */
   }
 
   /* ---------------- شاشات حالة ---------------- */
@@ -1060,6 +1066,17 @@
       '</div>';
   }
 
+  function renderBlocked() {
+    appEl.innerHTML =
+      '<div class="login">' +
+        '<div class="brand">' + brandMark() + '<h1>' + esc(APP) + '</h1></div>' +
+        '<div class="card login-card">' +
+          '<div class="notice notice--warn">' + I.alert + '<span>الحساب ده موقوف. كلّم الإدارة لو في حاجة مش واضحة.</span></div>' +
+          '<div style="margin-top:16px"><button class="btn btn--ghost btn--block" data-act="signout">خروج</button></div>' +
+        '</div>' +
+      '</div>';
+  }
+
   /* ---------------- لوحة الإدارة ---------------- */
   function adminUnread() {
     const chats = state.chats || {};
@@ -1080,6 +1097,8 @@
     if (t === 'trips') return 'الرحلات';
     if (t === 'students') return 'إدارة الطلاب';
     if (t === 'more') return 'المزيد';
+    if (t === 'admins') return 'المشرفين';
+    if (t === 'requests') return 'طلبات الإضافة';
     if (t === 'chats') return 'المحادثات';
     if (t === 'settings') return 'الإعدادات';
     if (t === 'payments') return 'الاشتراكات والمدفوعات';
@@ -1092,6 +1111,9 @@
   function alertCount() { return coll(state.alerts).length; }
 
   function adminName() {
+    if (state.auth && state.auth.role === 'admin' && state.auth.level === 'staff' && state.auth.name) {
+      return String(state.auth.name);
+    }
     return (state.settings && state.settings.adminName) || 'الإدارة';
   }
 
@@ -1207,12 +1229,18 @@
   }
 
   function adminNav() {
-    const items = [
-      { id: 'home', label: 'الرئيسية', icon: I.home },
-      { id: 'trips', label: 'الرحلات', icon: I.van },
-      { id: 'students', label: 'الطلاب', icon: I.users },
-      { id: 'more', label: 'المزيد', icon: I.more }
-    ];
+    const items = state.isOwner
+      ? [
+          { id: 'home', label: 'الرئيسية', icon: I.home },
+          { id: 'trips', label: 'الرحلات', icon: I.van },
+          { id: 'students', label: 'الطلاب', icon: I.users },
+          { id: 'more', label: 'المزيد', icon: I.more }
+        ]
+      : [
+          { id: 'home', label: 'الرئيسية', icon: I.home },
+          { id: 'students', label: 'الطلاب', icon: I.users },
+          { id: 'more', label: 'المزيد', icon: I.more }
+        ];
     const on = id => {
       if (id === 'more') return ['more', 'payments', 'ann', 'chats', 'notifs', 'reports', 'settings'].indexOf(state.tab) >= 0;
       if (id === 'students') return state.tab === 'students';
@@ -1234,9 +1262,13 @@
   }
 
   function adminBody() {
+    if (!state.isOwner && ['notifs', 'reports'].indexOf(state.tab) >= 0) return viewAdminHome();
+    if (!state.isOwner && state.tab === 'ann') return viewAnnAdmin();
     if (state.assignView) return viewAssign(state.assignView);
     if (state.studentView) return viewStudentDetail(state.studentView);
     if (state.tab === 'settings') return viewSettings();
+    if (state.tab === 'admins') return viewAdmins();
+    if (state.tab === 'requests') return viewRequests();
     if (state.tab === 'students') return viewStudents();
     if (state.tab === 'payments') return viewPayments();
     if (state.tab === 'ann') return viewAnnChats();
@@ -1298,7 +1330,40 @@
     '</div>';
   }
 
+  function viewStaffStudent(sid) {
+    const s = (state.students || {})[sid];
+    if (!s) return adminBack('الطلاب', 'tab', 'students') + '<div class="a-empty">' + I.users + '<b>الطالب مش موجود</b></div>';
+    const st = stuState(s);
+    const stMeta = tripMeta(st);
+    const on = !!s.paid;
+    return adminBack('الطلاب', 'tab', 'students') +
+      '<div class="stack">' +
+        '<div class="a-profile">' +
+          '<div class="a-ava a-ava--lg">' + esc(initial(s.name)) + '</div>' +
+          '<div class="a-name a-name--lg">' + esc(s.name) + '</div>' +
+          '<div class="a-sub-t">' + esc(s.grade || 'من غير صف') + '</div>' +
+        '</div>' +
+        '<div class="a-card">' +
+          '<div class="a-card-h">' + I.cash + ' الاشتراك</div>' +
+          '<div class="a-sub-row">' +
+            '<span class="a-check' + (on ? ' on' : ' off') + '">' + (on ? I.check : I.alert) + '</span>' +
+            '<div class="grow"><div class="a-name">' + (on ? 'مدفوع' : 'لم يُدفع') + '</div>' +
+            '<div class="a-sub-t">' + (s.paidAt ? 'اتسجل ' + esc(relTime(s.paidAt)) : 'لسه متسجلش') + '</div></div>' +
+          '</div>' +
+          '<button class="a-btn a-btn--gold" type="button" data-act="staff-pay" data-id="' + esc(sid) + '">' +
+            (on ? 'إلغاء تسجيل الدفع' : 'تسجيل إن الطالب دفع') + '</button>' +
+        '</div>' +
+        '<div class="a-card">' +
+          '<div class="a-card-h">' + I.route + ' الرحلة</div>' +
+          '<div class="a-line"><span class="a-line-l">الخط</span><span class="a-line-v">' + esc((s.route && s.route.name) || '—') + '</span></div>' +
+          '<div class="a-line"><span class="a-line-l">الحالة</span><span class="a-line-v">' + esc(stMeta.label) + '</span></div>' +
+        '</div>' +
+        '<p class="hint">بيانات الدخول وأكواد العائلات بيشوفها المالك بس. لو محتاج كود لعائلة جديدة، اعمل «إضافة طالب».</p>' +
+      '</div>';
+  }
+
   function viewStudentDetail(sid) {
+    if (!state.isOwner) return viewStaffStudent(sid);
     const s = (state.students || {})[sid];
     if (!s) return adminBack('تفاصيل الطالب') + '<div class="a-empty">' + I.users + '<b>الطالب مش موجود</b></div>';
     const r = effRoute(s);
@@ -1430,9 +1495,11 @@
         row('tab', 'payments', I.cash, 'الاشتراكات والمدفوعات', countOf(coll(state.students).filter(s => !s.paid).length, 'studentNotPaid')) +
         row('tab', 'ann', I.megaphone, 'الإعلانات والمحادثات', countOf(coll(state.anns).length, 'ann')) +
         row('tab', 'chats', I.chat, 'المحادثات الخاصة', unread ? countOf(unread, 'chatNew') : '') +
-        row('tab', 'notifs', I.bell, 'مركز الإشعارات', alertCount() ? countOf(alertCount(), 'msg') : '') +
-        row('tab', 'reports', I.chart, 'التقارير والإحصائيات', '') +
+        (state.isOwner ? row('tab', 'requests', I.plus, 'طلبات الإضافة', (state.requests && Object.keys(state.requests).length) ? String(Object.keys(state.requests).length) : '') : '') +
+        (state.isOwner ? row('tab', 'notifs', I.bell, 'مركز الإشعارات', alertCount() ? countOf(alertCount(), 'msg') : '') : '') +
+        (state.isOwner ? row('tab', 'reports', I.chart, 'التقارير والإحصائيات', '') : '') +
         row('tab', 'settings', I.gear, 'الإعدادات', '') +
+        (state.isOwner ? row('tab', 'admins', I.users, 'المشرفين', (state.admins && Object.keys(state.admins).length) ? String(Object.keys(state.admins).length) : '') : '') +
       '</div>' +
       '<div class="a-card a-menu">' +
         row('install-open', '', I.install, 'تثبيت التطبيق على الموبايل', '') +
@@ -2013,7 +2080,7 @@
 
     return '<div class="stack">' +
       alertsHtml +
-      '<div class="notice">' + I.chat + '<span>محادثة خاصة لكل ولي أمر. محدش بيشوف محادثة حد تاني — لا أولياء الأمور ولا غيرهم.</span></div>' +
+      '<div class="notice">' + I.chat + '<span>كل ولي أمر ليه محادثة لوحده، ومحادثة ولي أمر تانية مش بتظهر له. فريق الإدارة، يعني المالك والمشرفين اللي هو عيّنهم، بيشوفوا كل المحادثات من صندوق الإدارة.</span></div>' +
       (rows.length ? '<ul class="list">' + items + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.chat + '</div><b>مفيش أولياء أمور لسه</b><p>ضيف طالب الأول.</p></div>') +
       '</div>';
@@ -2347,7 +2414,7 @@
         : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>' +
             (nq ? 'مفيش نتايج للبحث' : 'مفيش إعلانات لسه') + '</b><p>' +
             (nq ? 'جرب كلمة تانية.' : 'أول ما الإدارة تنشر حاجة هتلاقيها هنا.') + '</p></div>') +
-      (('Notification' in window) && Notification.permission === 'default'
+      ((PUSH_UI && ('Notification' in window) && Notification.permission === 'default')
         ? '<button class="btn btn--ghost btn--block" data-act="enable-notif">' + I.bell + ' فعّل إشعارات الإعلانات</button>'
         : '') +
       '</div>';
@@ -2383,7 +2450,7 @@
       '<div class="thread-head">' +
         '<div class="avatar avatar--sm">' + esc(initial('إدارة')) + '</div>' +
         '<div class="grow"><div class="name">الإدارة</div>' +
-          '<div class="sub">محادثة خاصة بينك وبين إدارة الخدمة</div></div>' +
+          '<div class="sub">محادثة بينك وبين إدارة الخدمة. فريق الإدارة هو اللي بيرد عليك.</div></div>' +
         '<button class="icon-btn" data-act="report-open" title="بلّغ عن مشكلة">' + I.flag + '</button>' +
       '</div>' +
       '<div class="bubbles">' +
@@ -2498,9 +2565,12 @@
       '</div>' +
       '<div class="card">' +
         '<div class="card-title">كود الدخول</div>' +
-        '<div class="row"><div class="grow"><div class="code-big">' + esc(st.code || '—') + '</div>' +
-          '<div class="sub">الكود ده بيستخدم للدخول. متبعتهوش لحد.</div></div>' +
-          '<button class="btn btn--ghost" data-act="copy-code" data-id="' + esc(sid) + '">' + I.copy + ' نسخ</button></div>' +
+        (st.code
+          ? '<div class="row"><div class="grow"><div class="code-big">' + esc(st.code) + '</div>' +
+              '<div class="sub">الكود ده بيستخدم للدخول. متبعتهوش لحد.</div></div>' +
+              '<button class="btn btn--ghost" data-act="copy-code" data-id="' + esc(sid) + '">' + I.copy + ' نسخ</button></div>'
+          : '<div class="row"><div class="grow"><div class="code-big">••••••</div>' +
+              '<div class="sub">الكود اللي استلمته من الإدارة هو كود الدخول. لو نسيته كلم الإدارة.</div></div></div>') +
       '</div>' +
       '<div class="card menu">' +
         '<button class="menu-row" data-act="pview" data-id="schedule"><span>' + I.clock + '</span><span class="grow">مواعيدي</span><span class="lc-arrow">' + I.back + '</span></button>' +
@@ -2569,6 +2639,7 @@
 
   /* ---------------- الإعدادات ---------------- */
   function viewSettings() {
+    if (!state.isOwner) return viewStaffSettings();
     const s = state.settings || {};
     const sc = s.schedule || {};
     const sub = s.subscription || {};
@@ -2579,6 +2650,16 @@
 
     return '<div class="stack">' +
       '<div class="a-card">' +
+        '<div class="a-card-h">' + I.users + ' المشرفين</div>' +
+        '<p class="hint">تعيين مشرفين بصلاحيات محدودة: إضافة طلاب، تسجيل الدفع، النشر في الروم، والرد على المحادثات.</p>' +
+        '<button class="a-btn a-btn--ghost" type="button" data-act="tab" data-id="admins">إدارة المشرفين</button>' +
+      '</div>' +
+      '<div class="a-card">' +
+        '<div class="a-card-h">' + I.users + ' دليل المشرفين</div>' +
+        '<p class="hint">المشرف بيشوف اسم الطالب والصف وحالة الدفع والرحلة، من غير أكواد. المزامنة بتحدّث الدليل من سجلات الطلاب، وبتشغّلها إنت بنفسك.</p>' +
+        '<button class="a-btn a-btn--ghost" type="button" data-act="dir-sync">مزامنة الدليل الآن</button>' +
+      '</div>' +
+      '<div class="a-card">' +
         '<div class="a-card-h">' + I.user + ' الملف الشخصي</div>' +
         '<div class="a-line"><span class="a-line-l">الاسم</span><span class="a-line-v">' + esc(adminName()) + '</span></div>' +
         '<div class="a-line"><span class="a-line-l">البريد</span><span class="a-line-v">' + esc((state.auth && state.auth.email) || '—') + '</span></div>' +
@@ -2586,8 +2667,8 @@
       '</div>' +
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.bell + ' التنبيهات' + '</div>' +
-        '<label class="a-switch-row"><span>تنبيه عند وصول رسالة أو بلاغ</span>' +
-          '<input type="checkbox" data-act="admin-notif-toggle"' + (state.adminNotif ? ' checked' : '') + '><span class="a-sw"></span></label>' +
+        (PUSH_UI ? '<label class="a-switch-row"><span>تنبيه عند وصول رسالة أو بلاغ</span>' +
+          '<input type="checkbox" data-act="admin-notif-toggle"' + (state.adminNotif ? ' checked' : '') + '><span class="a-sw"></span></label>' : '') +
         '<label class="a-switch-row"><span>الوضع الليلي</span>' +
           '<input type="checkbox" data-act="admin-light"' + (state.adminLight ? ' checked' : '') + '><span class="a-sw"></span></label>' +
       '</div>' +
@@ -2640,6 +2721,231 @@
         '<div data-install-box>' + adminInstallBoxHTML() + '</div>' +
       '</div>' +
       '<p class="hint">' + (s.updatedAt ? 'آخر تحديث: ' + esc(fmtWhen(s.updatedAt)) + ' — ' + esc(s.updatedBy || '') : '') + '</p>' +
+    '</div>';
+  }
+
+  /* ---------------- طلبات الإضافة (المالك) ---------------- */
+  function viewRequests() {
+    const list = coll(state.requests).sort(sortByAtDesc);
+    const cards = list.map(r =>
+      '<div class="a-card">' +
+        '<div class="a-sub-row">' +
+          '<span class="a-ava">' + esc(initial(r.name)) + '</span>' +
+          '<div class="grow">' +
+            '<div class="a-name">' + esc(r.name || '') + '</div>' +
+            '<div class="a-sub-t">' + esc(r.phone || '') + (r.grade ? ' · ' + esc(r.grade) : '') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<p class="hint">' + esc(r.byName || 'مشرف') + ' · ' + esc(relTime(r.at)) + '</p>' +
+        '<button class="a-btn a-btn--gold" type="button" data-act="req-approve" data-id="' + esc(r.id) + '">اعتماد وربط بولي الأمر</button>' +
+      '</div>').join('');
+
+    return '<div class="stack">' +
+      adminBack('طلبات الإضافة', 'tab', 'more') +
+      '<div class="a-card"><p class="hint">المشرف بيسجّل بيانات الطالب وبيسلّم ولي الأمر رقمه وكوده. إنت هنا بتعتمد الربط بس — الحساب اتخلق بالفعل.</p></div>' +
+      (cards || '<div class="a-empty">' + I.users + '<b>مفيش طلبات</b><p>أي طلب جديد من مشرف هيظهر هنا.</p></div>') +
+    '</div>';
+  }
+
+  /* المشرف: تسجيل طالب جديد وإصدار كود العائلة */
+  function openAddRequestSheet() {
+    const code = MH.randCode(6);
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>إضافة طالب</h2>' +
+      '<p class="sheet-sub">هيتعمل حساب دخول لولي الأمر على الرقم ده، وإنت اللي هتسلّمه الرقم والكود. الربط بيتم بعد اعتماد المالك.</p>' +
+      '<form id="reqForm" novalidate>' +
+        '<div class="field"><label>اسم الطالب</label>' +
+          '<input class="input" name="name" placeholder="الاسم الثلاثي" maxlength="80" required></div>' +
+        '<div class="field"><label>رقم هاتف ولي الأمر</label>' +
+          '<input class="input" name="phone" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
+        '<div class="field"><label>الصف / المدرسة <span class="muted">(اختياري)</span></label>' +
+          '<input class="input" name="grade" placeholder="مثال: الثالث الابتدائي" maxlength="60"></div>' +
+        '<div class="field"><label>كود دخول ولي الأمر</label>' +
+          '<div style="display:flex;gap:8px;align-items:stretch">' +
+            '<input class="input input--code" name="code" value="' + esc(code) + '" maxlength="10" inputmode="numeric">' +
+            '<button type="button" class="btn btn--ghost" data-act="regen-req-code" style="flex:none">كود جديد</button>' +
+          '</div>' +
+          '<p class="hint">٦ أرقام. الكود مش بيتخزن عندنا — سلّمه لولي الأمر فورًا.</p>' +
+        '</div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">تسجيل وإصدار الكود</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  async function submitAddRequest(e) {
+    e.preventDefault();
+    const form = e.target;
+    const B = state.backend;
+    const btn = form.querySelector('button[type="submit"]');
+    const data = {
+      name: String(form.name.value || '').trim(),
+      phone: String(form.phone.value || '').trim(),
+      grade: String(form.grade.value || '').trim(),
+      code: String(form.code.value || '').trim()
+    };
+    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
+    try {
+      if (!data.name) throw new Error('NAME_REQUIRED');
+      if (!MH.normPhone(data.phone)) throw new Error('PHONE_REQUIRED');
+      if (data.code.length < 6) throw new Error('CODE_SHORT');
+      const res = await B.createAddRequest(data);
+      if (res.existing) {
+        openSheet(
+          '<div class="sheet-grip"></div>' +
+          '<h2>الطلب اتبعت للمالك</h2>' +
+          '<p class="sheet-sub">رقم ولي الأمر ده عنده حساب بالفعل، فالطالب هيتضاف على نفس الحساب من غير كود جديد.</p>' +
+          '<div class="card card--flat" style="text-align:center">' +
+            '<div class="sub">رقم الدخول</div><div class="code-big" dir="ltr">' + esc(res.phone) + '</div>' +
+          '</div>' +
+          '<p class="hint">مفيش كود جديد للعائلة دي. لو ولي الأمر ناسي كوده، المالك هو اللي يجدده.</p>' +
+          '<div class="sheet-actions">' +
+            '<button class="btn btn--primary" type="button" data-act="close-sheet">تم</button>' +
+          '</div>'
+        );
+        return;
+      }
+      openSheet(
+        '<div class="sheet-grip"></div>' +
+        '<h2>اتسجّل الطالب</h2>' +
+        '<p class="sheet-sub">سلّم البيانات دي لولي الأمر دلوقتي. الكود مش هيتعرض تاني.</p>' +
+        '<div class="card card--flat" style="text-align:center">' +
+          '<div class="sub">رقم الدخول</div><div class="code-big" dir="ltr">' + esc(res.phone) + '</div>' +
+          '<div class="sub" style="margin-top:10px">كود الدخول</div><div class="code-big" dir="ltr">' + esc(res.code) + '</div>' +
+        '</div>' +
+        '<p class="hint">الطالب هيظهر عند ولي الأمر بعد اعتماد المالك.</p>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="button" data-act="copy-req-creds" data-id="' + esc(res.phone) + '|' + esc(res.code) + '">' + I.copy + ' نسخ البيانات</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">تم</button>' +
+        '</div>'
+      );
+    } catch (err) {
+      toast(errText(err), true);
+      if (btn) { btn.disabled = false; btn.textContent = 'تسجيل وإصدار الكود'; }
+    }
+  }
+
+  /* ---------------- المشرفين ---------------- */
+  function viewAdmins() {
+    if (!state.isOwner) {
+      return adminBack('المشرفين', 'tab', 'more') + '<div class="a-empty">' + I.lock + '<b>الصفحة دي للمالك بس</b></div>';
+    }
+    const list = coll(state.admins).sort(byName);
+    const cards = list.map(a => {
+      const on = a.active !== false;
+      return '<div class="a-card">' +
+        '<div class="a-sub-row">' +
+          '<span class="a-ava">' + esc(initial(a.name)) + '</span>' +
+          '<div class="grow">' +
+            '<div class="a-name">' + esc(a.name || 'مشرف') + '</div>' +
+            '<div class="a-sub-t">' + esc(a.phone || '') + '</div>' +
+          '</div>' +
+          '<span class="a-tag ' + (on ? 'a-tag--ok' : 'a-tag--off') + '">' + (on ? 'نشط' : 'موقوف') + '</span>' +
+        '</div>' +
+        '<div style="display:flex;gap:9px;margin-top:12px">' +
+          '<button class="a-btn a-btn--ghost grow" type="button" data-act="admin-toggle" data-id="' + esc(a.id) + '">' + (on ? 'إيقاف مؤقت' : 'تفعيل') + '</button>' +
+          '<button class="a-btn a-btn--ghost grow" type="button" data-act="admin-del" data-id="' + esc(a.id) + '">حذف</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    return '<div class="stack">' +
+      adminBack('المشرفين', 'tab', 'more') +
+      '<div class="a-card">' +
+        '<div class="a-card-h">' + I.lock + ' حسابك الأساسي</div>' +
+        '<div class="a-line"><span class="a-line-l">الدور</span><span class="a-line-v">المالك — كل الصلاحيات</span></div>' +
+        '<div class="a-line"><span class="a-line-l">البريد</span><span class="a-line-v">' + esc((state.auth && state.auth.email) || '—') + '</span></div>' +
+      '</div>' +
+      '<div class="a-card">' +
+        '<div class="a-card-h">' + I.users + ' المشرفين' + '</div>' +
+        '<p class="hint">المشرف بيدخل من نفس شاشة الدخول برقم هاتفه والكود، ومش لازم يكون عنده طالب. صلاحياته: إضافة طلاب، تسجيل الدفع، النشر في الروم، والرد على المحادثات. مش بيقدر يعيّن مشرفين ولا يعدّل الإعدادات.</p>' +
+      '</div>' +
+      (cards || '<div class="a-empty">' + I.users + '<b>مفيش مشرفين لسه</b><p>ابدأ بإضافة أول مشرف.</p></div>') +
+      '<div style="height:86px"></div>' +
+      '<button class="a-btn a-btn--gold a-btn--fixed" type="button" data-act="admin-add">' + I.plus + ' إضافة مشرف جديد</button>' +
+    '</div>';
+  }
+
+  function openAdminSheet() {
+    const code = MH.randCode(8);
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>إضافة مشرف</h2>' +
+      '<p class="sheet-sub">المشرف بيدخل من شاشة الدخول العادية برقم هاتفه والكود، من غير ما يكون عنده طالب.</p>' +
+      '<form id="adminForm" novalidate>' +
+        '<div class="field"><label>اسم المشرف</label>' +
+          '<input class="input" name="name" placeholder="مثال: أ. محمد" maxlength="60" required></div>' +
+        '<div class="field"><label>رقم هاتف المشرف</label>' +
+          '<input class="input" name="phone" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
+        '<div class="field"><label>كود الدخول</label>' +
+          '<div style="display:flex;gap:8px;align-items:stretch">' +
+            '<input class="input input--code" name="code" value="' + esc(code) + '" maxlength="10" inputmode="numeric">' +
+            '<button type="button" class="btn btn--ghost" data-act="regen-admin-code" style="flex:none">كود جديد</button>' +
+          '</div>' +
+          '<p class="hint">٨ أرقام على الأقل. الكود مش بيتخزن عندنا، فادّيه للمشرف وقت ما تعمله — لو ضاع اعمل واحد جديد.</p>' +
+        '</div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">إضافة المشرف</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  async function submitAdmin(e) {
+    e.preventDefault();
+    const form = e.target;
+    const B = state.backend;
+    const btn = form.querySelector('button[type="submit"]');
+    const data = {
+      name: String(form.name.value || '').trim(),
+      phone: String(form.phone.value || '').trim(),
+      code: String(form.code.value || '').trim()
+    };
+    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
+    try {
+      if (!data.name) throw new Error('NAME_REQUIRED');
+      if (!MH.normPhone(data.phone)) throw new Error('PHONE_REQUIRED');
+      if (data.code.length < 8) throw new Error('ADMIN_CODE_SHORT');
+      await B.createAdmin(data);
+      closeSheet();
+      toast('تمت إضافة ' + data.name + '. ادّيه رقمه والكود.');
+    } catch (err) {
+      toast(errText(err), true);
+      if (btn) { btn.disabled = false; btn.textContent = 'إضافة المشرف'; }
+    }
+  }
+
+  /* إعدادات المشرف: قراءة بس */
+  function viewStaffSettings() {
+    const s = state.settings || {};
+    const sc = s.schedule || {};
+    const ct = s.contact || {};
+    return '<div class="stack">' +
+      '<div class="a-card">' +
+        '<div class="a-card-h">' + I.user + ' حسابك</div>' +
+        '<div class="a-line"><span class="a-line-l">الاسم</span><span class="a-line-v">' + esc(adminName()) + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">الدور</span><span class="a-line-v">مشرف</span></div>' +
+        (state.auth && state.auth.phone ? '<div class="a-line"><span class="a-line-l">الرقم</span><span class="a-line-v">' + esc(state.auth.phone) + '</span></div>' : '') +
+      '</div>' +
+      '<div class="a-card">' +
+        '<div class="a-card-h">' + I.clock + ' مواعيد الرحلة</div>' +
+        '<div class="a-line"><span class="a-line-l">الذهاب</span><span class="a-line-v">' + esc(sc.depart || '—') + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">العودة</span><span class="a-line-v">' + esc(sc.back || '—') + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">رقم الإدارة</span><span class="a-line-v">' + esc(ct.phone || '—') + '</span></div>' +
+      '</div>' +
+      '<div class="a-card">' +
+        '<div class="a-card-h">' + I.bell + ' التنبيهات</div>' +
+        (PUSH_UI ? '<label class="a-switch-row"><span>تنبيه عند وصول رسالة أو بلاغ</span>' +
+          '<input type="checkbox" data-act="admin-notif-toggle"' + (state.adminNotif ? ' checked' : '') + '><span class="a-sw"></span></label>' : '') +
+        '<label class="a-switch-row"><span>الوضع الليلي</span>' +
+          '<input type="checkbox" data-act="admin-light"' + (state.adminLight ? ' checked' : '') + '><span class="a-sw"></span></label>' +
+      '</div>' +
+      '<p class="hint">مواعيد الرحلة وقيمة الاشتراك وبيانات الخدمة بيعدّلها المالك من حسابه.</p>' +
+      '<button class="a-btn a-btn--ghost" type="button" data-act="signout">' + I.logout + ' تسجيل الخروج</button>' +
     '</div>';
   }
 
@@ -2965,6 +3271,14 @@
     const id = el.dataset.id;
     const B = state.backend;
 
+    /* أوامر المالك بس — الواجهة بس، والحماية الحقيقية في rules.json */
+    const OWNER_ONLY = {
+      'trip-new': 1, 'trip-edit': 1, 'trip-add-student': 1, 'trip-unassign': 1,
+      'vehicle-new': 1, 'vehicle-edit': 1, 'del-student': 1, 'holiday-del': 1,
+      'admin-add': 1, 'admin-toggle': 1, 'admin-del': 1, 'pw-reset': 1
+    };
+    if (OWNER_ONLY[act] && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+
     if (act === 'login-mode') {
       state.loginMode = id;
       state.loginError = '';
@@ -2999,6 +3313,8 @@
       state._adminAttached = false;
       state._parentAttached = false;
       state.auth = null;
+      state.isOwner = false;
+      state.admins = null;
       try { await B.signOut(); } catch (err) {}
       render();
       return;
@@ -3079,12 +3395,49 @@
     }
     if (act === 'copy-code') {
       const st = (state.students || {})[id] || (state.auth && state.auth.student) || {};
+      if (!st.code) { toast('مفيش كود متخزن للحساب ده. كلم الإدارة لو محتاجه.', true); return; }
       const ok = await copyText(String(st.code || ''));
       toast(ok ? 'تم نسخ الكود' : 'مش قادر أنسخ', !ok);
       return;
     }
     if (act === 'trip-open') { openTripSheet(id); return; }
     if (act === 'admin-settings') { state.tab = 'settings'; render(); return; }
+    if (act === 'admin-add') { openAdminSheet(); return; }
+    if (act === 'regen-req-code') {
+      const inp = modalRoot.querySelector('#reqForm input[name="code"]');
+      if (inp) inp.value = MH.randCode(6);
+      return;
+    }
+    if (act === 'copy-req-creds') {
+      const parts = String(id || '').split('|');
+      const ok = await copyText('رقم الدخول: ' + parts[0] + '\nكود الدخول: ' + parts[1] + '\nتطبيق مدرستي');
+      toast(ok ? 'اتنسخت البيانات' : 'مش قادر أنسخ', !ok);
+      return;
+    }
+    if (act === 'regen-admin-code') {
+      const inp = modalRoot.querySelector('#adminForm input[name="code"]');
+      if (inp) inp.value = MH.randCode(8);
+      return;
+    }
+    if (act === 'admin-toggle') {
+      const a = (state.admins || {})[id] || {};
+      try {
+        await B.setAdminActive(id, a.active === false);
+        toast(a.active === false ? 'تم تفعيل المشرف' : 'تم إيقاف المشرف');
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (act === 'admin-del') {
+      const a = (state.admins || {})[id] || {};
+      confirmSheet({
+        title: 'حذف المشرف؟',
+        body: 'هيتشال وصول ' + (a.name || 'المشرف') + ' للإدارة على طول.',
+        confirm: 'احذف المشرف',
+        danger: true,
+        onConfirm: async () => { await B.removeAdmin(id); toast('تم حذف المشرف'); }
+      });
+      return;
+    }
     if (act === 'alert-done') {
       try { await B.resolveAlert(id); toast('اتشال البلاغ'); }
       catch (err) { toast(errText(err), true); }
@@ -3095,7 +3448,39 @@
       catch (err) { toast(errText(err), true); }
       return;
     }
-    if (act === 'student-add') { openStudentSheet(null); return; }
+    if (act === 'student-add') { if (state.isOwner) openStudentSheet(null); else openAddRequestSheet(); return; }
+    if (act === 'staff-pay') {
+      const s = (state.students || {})[id] || {};
+      try {
+        await B.markPaidStaff(id, !s.paid, adminName());
+        toast(s.paid ? 'اتشال تسجيل الدفع' : 'تم تسجيل الدفع');
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (act === 'dir-sync') {
+      const n = Object.keys(state.students || {}).length;
+      confirmSheet({
+        title: 'مزامنة دليل المشرفين؟',
+        body: 'هيتكتب دليل من غير أكواد لـ' + n + ' طالب. العملية بتكتب نفس القيم لو شغلتها تاني.',
+        confirm: 'ابدأ المزامنة',
+        onConfirm: async () => {
+          try {
+            const r = await B.syncDir();
+            toast('اتزامن دليل ' + r.count + ' طالب');
+          } catch (err) { toast(errText(err), true); }
+        }
+      });
+      return;
+    }
+    if (act === 'req-approve') {
+      const r = (state.requests || {})[id];
+      if (!r) return;
+      try {
+        await B.approveRequest(id, r);
+        toast('تم اعتماد الطالب وربطه بولي الأمر');
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
     if (act === 'student-open') { openStudentSheet(id); return; }
     if (act === 'chat-open') {
       state.openChat = id;
@@ -3117,10 +3502,14 @@
       return;
     }
     if (act === 'enable-notif') {
+      const scope = state.auth && state.auth.sid;
+      if (!pushSupported()) { toast(PUSH_HINT, true); render(); return; }
       try {
-        const p = await Notification.requestPermission();
-        if (p === 'granted') toast('الإشعارات اتفعلت');
-        else toast('الإشعارات مش مفعّلة', true);
+        const r = await pushSubscribe(scope);
+        if (r.ok) toast('الإشعارات اتفعلت على الجهاز ده');
+        else if (r.reason === 'denied') toast('المتصفح رفض الإشعارات', true);
+        else if (r.reason === 'slots-full') toast('الحد الأقصى 5 أجهزة للعائلة — اقفل الإشعارات على جهاز قديم الأول', true);
+        else toast(PUSH_HINT, true);
       } catch (err) { toast('مش قادر أفعّل الإشعارات', true); }
       render();
       return;
@@ -3153,6 +3542,7 @@
     }
     if (e.target.id === 'settingsForm') {
       e.preventDefault();
+      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
       const f = e.target;
       const btn = f.querySelector('button[type="submit"]');
       const days = Array.from(f.querySelectorAll('input[name="day"]:checked')).map(i => Number(i.value));
@@ -3183,6 +3573,7 @@
     }
     if (e.target.id === 'holidayForm') {
       e.preventDefault();
+      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
       const f = e.target;
       const d = String(f.date.value || '').trim();
       const label = String(f.label.value || '').trim();
@@ -3289,7 +3680,8 @@
       const sid = el.dataset.id;
       const paid = el.checked;
       try {
-        await state.backend.markPaid(sid, paid, adminName());
+        if (state.isOwner) await state.backend.markPaid(sid, paid, adminName());
+        else await state.backend.markPaidStaff(sid, paid, adminName());
         toast(paid ? 'اتسجل: تم الدفع' : 'اتسجل: لم يتم الدفع');
       } catch (err) {
         el.checked = !paid;
@@ -3304,6 +3696,7 @@
     if (!el) return;
     const act = el.dataset.act;
     const id = el.dataset.id;
+    if (act === 'del-student' && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
     if (act === 'trip-assign') {
       const tid = el.dataset.tid;
@@ -3428,6 +3821,8 @@
 
   modalRoot.addEventListener('submit', async e => {
     if (e.target.id === 'studentForm') { submitStudent(e); return; }
+    if (e.target.id === 'adminForm') { submitAdmin(e); return; }
+    if (e.target.id === 'reqForm') { submitAddRequest(e); return; }
     if (e.target.id === 'tripForm') { submitTrip(e); return; }
     if (e.target.id === 'vehicleForm') { submitVehicle(e); return; }
     if (e.target.id === 'reportForm') {
@@ -3501,6 +3896,7 @@
       return;
     }
     if (act === 'pw-reset') {
+      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
       el.disabled = true;
       try {
         await B.resetAdminPassword((state.auth && state.auth.email) || '');
@@ -3532,11 +3928,23 @@
     }
     if (act === 'admin-notif-toggle') {
       const on = !!el.checked;
-      if (on && typeof Notification !== 'undefined') {
+      if (on) {
+        if (!pushSupported()) { el.checked = false; toast(PUSH_HINT, true); return; }
         try {
-          const p = await Notification.requestPermission();
-          if (p !== 'granted') { el.checked = false; toast('المتصفح رفض الإشعارات', true); return; }
-        } catch (err) { el.checked = false; return; }
+          const r = await pushSubscribe('owner');
+          if (!r.ok) {
+            el.checked = false;
+            toast(r.reason === 'denied' ? 'المتصفح رفض الإشعارات' : PUSH_HINT, true);
+            return;
+          }
+        } catch (err) { el.checked = false; toast('مش قادر أفعّل الإشعارات', true); return; }
+      } else {
+        let tid = null;
+        try { tid = localStorage.getItem('madrasati.push.owner'); } catch (err) {}
+        if (tid && state.backend) {
+          try { await state.backend.deletePushToken('owner', tid); } catch (err) {}
+          try { localStorage.removeItem('madrasati.push.owner'); } catch (err) {}
+        }
       }
       state.adminNotif = on;
       try { localStorage.setItem('madrasati.adminNotif', on ? '1' : '0'); } catch (err) {}
@@ -3544,6 +3952,53 @@
       return;
     }
   });
+
+  /* ---------------- إشعارات الدفع (Push) ---------------- */
+  /* المفتاح العام مسموح يكون في الكود؛ المفتاح الخاص مكانه سيرفر الإرسال بس. */
+  /* الإشعارات مخفية لحد ما يتبني الإرسال: الكود والقواعد جاهزين، العلم بيتقلب وقتها */
+  const PUSH_UI = true;
+  const VAPID_PUBLIC = 'BF9_PokaBEC1BcnMCIPo-UAv1-mgBZea50an-orisjYv73ONFhDZeJtxmhgQfF0vZSSuDuEKTqEvOcCF-VGmyE0';
+  const PUSH_HINT = 'الإشعارات على الآيفون بتشتغل بعد ما تضيف التطبيق للشاشة الرئيسية (iOS 16.4 أو أحدث).';
+
+  function b64ToBytes(s) {
+    const pad = '='.repeat((4 - (s.length % 4)) % 4);
+    const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  function pushSupported() {
+    return typeof navigator !== 'undefined' && 'serviceWorker' in navigator &&
+      typeof PushManager !== 'undefined' && typeof Notification !== 'undefined';
+  }
+
+  /* تسجيل الجهاز: عامل الخدمة + اشتراك Push + حفظ التوكن في tokens/<scope> */
+  async function pushSubscribe(scope) {
+    const B = state.backend;
+    if (!B || !scope) return { ok: false, reason: 'no-scope' };
+    if (!pushSupported()) return { ok: false, reason: 'unsupported' };
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') return { ok: false, reason: 'denied' };
+    const reg = await navigator.serviceWorker.register('./sw-app.js');
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+    }
+    const json = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint, keys: {} };
+    /* خانة ثابتة للجهاز: بنمسح القديمة الأول، وبعدين بناخد أول خانة فاضية من 1 لـ5 */
+    let prev = null;
+    try { prev = localStorage.getItem('madrasati.push.' + scope); } catch (err) {}
+    if (prev) { try { await B.deletePushToken(scope, prev); } catch (err) {} }
+    let tid = null;
+    for (let i = 1; i <= 5 && !tid; i++) {
+      try { await B.savePushToken(scope, json, String(i)); tid = String(i); } catch (err) {}
+    }
+    if (!tid) return { ok: false, reason: 'slots-full' };
+    try { localStorage.setItem('madrasati.push.' + scope, tid); } catch (err) {}
+    return { ok: true, tid: tid };
+  }
 
   /* ---------------- إقلاع ---------------- */
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

@@ -3,7 +3,7 @@
    ملاحظة مهمة: مش بنلمس أي طلب رايح لـ Firebase (قاعدة البيانات أو الدخول)
    عشان مانخزّنش بيانات حساسة ولا نكسر التحديث اللحظي. */
 
-const CACHE = 'madrasati-v15';
+const CACHE = 'madrasati-v18';
 
 const SHELL = [
   './',
@@ -88,4 +88,42 @@ self.addEventListener('fetch', event => {
       })
     )
   );
+});
+
+/* ---------- إشعارات الدفع (Push) ---------- */
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) {
+    d = { body: event.data ? event.data.text() : '' };
+  }
+  const title = d.title || 'مدرستي';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '',
+    tag: d.tag || 'madrasati',
+    dir: 'rtl',
+    lang: 'ar',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    data: d.data || {}
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  /* الرابط من الحِمل مش موثوق: لازم يكون نفس أصل التطبيق، وإلا نرجع للجذر */
+  let target = './';
+  try {
+    const raw = event.notification.data && event.notification.data.url;
+    if (raw) {
+      const u = new URL(raw, self.location.origin);
+      if (u.origin === self.location.origin) target = u.pathname + u.search + u.hash;
+    }
+  } catch (e) { target = './'; }
+  event.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) {
+      if ('focus' in c) { try { await c.focus(); } catch (e) {} return; }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
 });

@@ -129,6 +129,12 @@
     return n + ' في انتظار التوصيل.';
   }
 
+  /* حساب المشرف: المُعرِّف من رقم الهاتف بس — الكود عمره ما بيدخل في المُعرِّف.
+     الكود بيفضل كلمة مرور في Firebase Auth ومش بيتخزن في القاعدة. */
+  function staffEmail(phone, domain) {
+    return 'staff.' + normPhone(phone) + '@' + (domain || 'staff.madrasati.app');
+  }
+
   function accountEmail(name, code, domain) {
     return 'p' + loginKey(name, code).slice(0, 32) + '@' + (domain || 'parents.madrasati.app');
   }
@@ -155,7 +161,7 @@
     return out;
   }
 
-  const MH = { sha256Hex, normName, normPhone, loginKey, accountEmail, randToken, randCode, monthKey, monthLabel, tripText, TRIP_STATES };
+  const MH = { sha256Hex, normName, normPhone, loginKey, accountEmail, staffEmail, randToken, randCode, monthKey, monthLabel, tripText, TRIP_STATES };
   global.MH = MH;
 
   /* ---------------- Firebase backend ---------------- */
@@ -167,6 +173,7 @@
       this.auth = null;
       this.db = null;
       this.role = null;
+      this.level = null;
       this.sid = null;
       this.uid = null;
       this._refs = [];
@@ -205,10 +212,34 @@
         adminUid = snap.exists() ? snap.val() : null;
       } catch (e) { /* rules may deny before setup */ }
 
+      /* المالك: الحساب المكتوب في config/adminUid — كل الصلاحيات */
       if (adminUid && adminUid === user.uid) {
         this.role = 'admin';
-        return { role: 'admin', uid: user.uid, email: user.email || '' };
+        this.level = 'owner';
+        return { role: 'admin', level: 'owner', uid: user.uid, email: user.email || '' };
       }
+
+      /* مشرف معيّن من المالك: سجله في admins/<uid>.
+         لو القاعدة لسه مش منشورة أو مفيش سجل، بيكمل كولي أمر عادي. */
+      let staff = null;
+      try {
+        const rec = await this.db.ref('admins/' + user.uid).get();
+        staff = rec.exists() ? rec.val() : null;
+      } catch (e) { staff = null; }
+      if (staff) {
+        if (staff.active === false) {
+          this.role = 'blocked';
+          this.level = null;
+          return { role: 'blocked', uid: user.uid, email: user.email || '' };
+        }
+        this.role = 'admin';
+        this.level = 'staff';
+        return {
+          role: 'admin', level: 'staff', uid: user.uid, email: user.email || '',
+          name: String(staff.name || ''), phone: String(staff.phone || '')
+        };
+      }
+
       if (!adminUid) {
         return { role: 'unclaimed', uid: user.uid, email: user.email || '' };
       }
@@ -301,26 +332,40 @@
       } catch (e) {
         const c = (e && e.code) || '';
         if (c === 'auth/too-many-requests') throw new Error('TOO_MANY');
-        throw new Error('BAD_LOGIN');
+        /* ممكن يكون حساب مشرف: المُعرِّف من الرقم بس */
+        try {
+          await this.auth.signInWithEmailAndPassword(staffEmail(key, this.s.staffDomain), cleanCode);
+        } catch (e2) {
+          const c2 = (e2 && e2.code) || '';
+          if (c2 === 'auth/too-many-requests') throw new Error('TOO_MANY');
+          throw new Error('BAD_LOGIN');
+        }
       }
 
-      const uid = this.auth.currentUser.uid;
-      let students = {};
-      try { students = await this._loadStudents(uid); } catch (e) { students = {}; }
-      const ids = Object.keys(students);
+      /* الدور بيتحدد من السيرفر بعد الدخول: مالك، مشرف، أو ولي أمر.
+         المشرف مالوش طلاب، فمينفعش الشرط القديم (لازم يكون عنده طالب). */
+      const res = await this._resolve(this.auth.currentUser);
 
-      if (!ids.length) {
+      if (res.role === 'blocked') return res;
+
+      if (res.role === 'parent') {
+        const ids = Object.keys(res.students || {});
+        if (!ids.length) {
+          await this.auth.signOut();
+          throw new Error('BAD_LOGIN');
+        }
+        if (ids.every(id => res.students[id].active === false)) {
+          await this.auth.signOut();
+          throw new Error('INACTIVE');
+        }
+        return res;
+      }
+
+      if (res.role !== 'admin') {
         await this.auth.signOut();
         throw new Error('BAD_LOGIN');
       }
-
-      const inactive = ids.every(id => students[id].active === false);
-      if (inactive) {
-        await this.auth.signOut();
-        throw new Error('INACTIVE');
-      }
-
-      return { role: 'parent', sid: ids[0], student: students[ids[0]], students: students, uid: uid };
+      return res;
     }
 
     /* ---------- listeners ---------- */
@@ -345,6 +390,268 @@
     watchAnnSeen(sid, cb) { return this._watch('seen/announcements/' + sid, cb); }
     watchChatSeen(cb) { return this._watch('seen/chats', cb); }
 
+    /* دفع من المشرف: مفيش قراءة لسجل الطالب (ممنوعة عليه) ومفيش إشعار */
+    async markPaidStaff(sid, paid, byName) {
+      if (!sid) throw new Error('NOT_FOUND');
+      const now = Date.now();
+      const month = monthKey(now);
+      const updates = {};
+      updates['students/' + sid + '/payments/' + month] = {
+        month: month,
+        paid: !!paid,
+        amount: null,
+        at: now,
+        by: String(byName || 'مشرف').slice(0, 60),
+        byUid: this._uid()
+      };
+      updates['students/' + sid + '/paid'] = !!paid;
+      updates['students/' + sid + '/paidAt'] = paid ? now : null;
+      updates['dir/' + sid + '/paid'] = !!paid;
+      updates['dir/' + sid + '/paidAt'] = paid ? now : null;
+      await this.db.ref().update(updates);
+      if (paid) this._notifyPush('payment', sid + '/' + month);
+      return month;
+    }
+
+    /* ---------- إشعارات الدفع: تسجيل جهاز ---------- */
+
+    /* بعد أي كتابة محتاجة إشعار: بنكلّم الـWorker ومش بنستناه.
+       أي فشل هنا (شبكة، Worker مقفول، توكن قديم) مش بيأثر على الحفظ. */
+    _notifyPush(kind, id) {
+      try {
+        const url = String((this.s && this.s.workerUrl) || '').replace(/\/+$/, '');
+        if (!url || !this.auth || !this.auth.currentUser) return;
+        const u = this.auth.currentUser;
+        if (typeof u.getIdToken !== 'function') return;
+        Promise.resolve(u.getIdToken()).then(tok => {
+          if (!tok) return null;
+          return fetch(url + '/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+            body: JSON.stringify({ kind: kind, id: id })
+          });
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    async savePushToken(scope, sub, slot) {
+      if (!scope || !sub || !sub.endpoint) throw new Error('NOT_FOUND');
+      /* خانة الجهاز 1..5: القواعد بتمنع أكتر من كده، والكتابة إنشاء أو مسح بس */
+      const tid = String(slot || '1');
+      if (!/^[1-5]$/.test(tid)) throw new Error('BAD_SLOT');
+      const keys = sub.keys || {};
+      await this.db.ref('tokens/' + scope + '/' + tid).set({
+        endpoint: String(sub.endpoint).slice(0, 500),
+        keys: {
+          p256dh: String(keys.p256dh || '').slice(0, 200),
+          auth: String(keys.auth || '').slice(0, 100)
+        },
+        by: this._uid(),
+        at: Date.now()
+      });
+      return tid;
+    }
+
+    async deletePushToken(scope, tid) {
+      if (!scope || !tid) throw new Error('NOT_FOUND');
+      await this.db.ref('tokens/' + scope + '/' + tid).remove();
+    }
+
+    /* ---------- المشرفين (المالك بس) ---------- */
+
+    isOwner() { return this.level === 'owner'; }
+
+    watchAdmins(cb) { return this._watch('admins', cb); }
+
+    async _adminByPhone(key) {
+      try {
+        const snap = await this.db.ref('admins').get();
+        const val = (snap.exists() && snap.val()) || {};
+        const id = Object.keys(val).filter(k => normPhone(val[k] && val[k].phone) === key)[0];
+        return id ? Object.assign({ uid: id }, val[id]) : null;
+      } catch (e) { return null; }
+    }
+
+    /* حساب المشرف: نفس طريقة أولياء الأمور — بريد مشتق من الرقم والكود،
+       فمفيش أي فهرس بيدل على الحساب، والكود نفسه مش بيتخزن في القاعدة. */
+    async createAdmin(input) {
+      const name = String((input && input.name) || '').trim();
+      const key = normPhone(input && input.phone);
+      const code = String((input && input.code) || '').trim();
+      if (name.length < 2) throw new Error('NAME_REQUIRED');
+      if (!key || key.length < 8) throw new Error('PHONE_REQUIRED');
+      if (!/^[0-9]{6,10}$/.test(code) || code.length < 8) throw new Error('ADMIN_CODE_SHORT');
+
+      const dup = await this._adminByPhone(key);
+      if (dup) throw new Error('PHONE_TAKEN');
+
+      const email = staffEmail(key, this.s.staffDomain);
+      let uid;
+      try {
+        uid = await this._createAuthUser(email, code);
+      } catch (e) {
+        const c = (e && e.code) || '';
+        if (c === 'auth/email-already-in-use') {
+          uid = await this._existingUid(email, code);
+          if (!uid) throw new Error('STAFF_EXISTS');
+        } else if (c === 'auth/weak-password') {
+          throw new Error('ADMIN_CODE_SHORT');
+        } else if (c === 'auth/operation-not-allowed') {
+          throw new Error('PROVIDER_OFF');
+        } else {
+          throw new Error('AUTH_CREATE');
+        }
+      }
+
+      const now = Date.now();
+      await this.db.ref('admins/' + uid).set({
+        name: name.slice(0, 60),
+        phone: key,
+        active: true,
+        at: now,
+        by: this._uid()
+      });
+      return { uid: uid, name: name, phone: key };
+    }
+
+    /* الحساب موجود بالفعل (نفس الرقم ونفس الكود): نرجّع الـuid بدل ما نعمل واحد جديد */
+    async _existingUid(email, code) {
+      const appName = 'lookup' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      let sec = null;
+      try {
+        sec = global.firebase.initializeApp(this.s.firebase, appName);
+        const cred = await sec.auth().signInWithEmailAndPassword(email, code);
+        const uid = cred.user.uid;
+        try { await sec.auth().signOut(); } catch (e) {}
+        return uid;
+      } catch (e) {
+        return null;
+      } finally {
+        if (sec) { try { await sec.delete(); } catch (e) {} }
+      }
+    }
+
+    /* المشرف بيجهّز حساب ولي الأمر على جهازه وبيسلّم الرقم والكود،
+       والطلب بيحمل مُعرِّف الحساب بس — مفيش كود في القاعدة */
+    async createAddRequest(input) {
+      const name = String((input && input.name) || '').trim();
+      const key = normPhone(input && input.phone);
+      const grade = String((input && input.grade) || '').trim();
+      if (!name) throw new Error('NAME_REQUIRED');
+      if (!key || key.length < 8) throw new Error('PHONE_REQUIRED');
+
+      const code = String((input && input.code) || randCode(6)).trim();
+      if (code.length < 6) throw new Error('CODE_SHORT');
+      const email = accountEmail(key, code, this.s.parentDomain);
+      let uid = null;
+      try {
+        uid = await this._createAuthUser(email, code);
+      } catch (e) {
+        const c = (e && e.code) || '';
+        if (c === 'auth/email-already-in-use') {
+          /* الرقم عنده حساب بالفعل: بنبعت طلب «عائلة موجودة» للمالك،
+             من غير أي كود ومن غير ما نقرا فهرس أرقام. */
+          uid = null;
+        } else if (c === 'auth/weak-password') {
+          throw new Error('CODE_SHORT');
+        } else {
+          throw new Error('AUTH_CREATE');
+        }
+      }
+
+      const rid = this.db.ref('addRequests').push().key;
+      const rec = {
+        name: name.slice(0, 80),
+        phone: key,
+        grade: grade.slice(0, 60),
+        by: this._uid(),
+        byName: String((this.auth && this.auth.currentUser && this.auth.currentUser.displayName) || '').slice(0, 60),
+        at: Date.now(),
+        status: 'pending'
+      };
+      if (uid) rec.uid = uid;
+      else rec.existing = true;
+      await this.db.ref('addRequests/' + rid).set(rec);
+      this._notifyPush('request', rid);
+      /* الكود بيرجع للجهاز مرة واحدة بس، وبيبقى null لو العائلة موجودة */
+      return { rid: rid, uid: uid, code: uid ? code : null, phone: key, existing: !uid };
+    }
+
+    watchRequests(cb) { return this._watch('addRequests', cb); }
+
+    /* اعتماد المالك: إنشاء عائلة (من غير كود) + طالب + ربط + حذف الطلب */
+    async approveRequest(rid, req) {
+      if (!rid || !req) throw new Error('NOT_FOUND');
+      const key = normPhone(req.phone);
+      if (!key) throw new Error('NOT_FOUND');
+
+      const fam = await this.db.ref('families/' + key).get();
+      const famVal = fam.exists() ? fam.val() : null;
+      let uid;
+      let createFamily = false;
+      if (req.existing === true || (!req.uid && famVal)) {
+        /* أخ لطالب موجود: بنستخدم ربط العائلة الحالي زي ما هو، من غير أي كود */
+        /* العائلة ممكن تكون متسجلة بمفتاح رقم قديم، فبندور في فهرس المالك */
+        if (famVal && famVal.uid) uid = String(famVal.uid);
+        else {
+          const link = await this.db.ref('familyLinks/' + key).get();
+          const lv = link.exists() ? link.val() : null;
+          if (!lv || !lv.uid) throw new Error('PARENT_LINK_MISSING');
+          /* فهرس قديم مش كفاية: لازم الحساب لسه موجود وعنده ربط طلاب */
+          const bound = await this.db.ref('uids/' + lv.uid).get();
+          if (!bound.exists()) throw new Error('PARENT_LINK_MISSING');
+          /* تأكيد تاني: لازم فيه طالب واحد على الأقل تحت الحساب ده فعلاً على نفس الرقم */
+          const sids2 = Object.keys((bound.val() || {}));
+          let sameFamily = false;
+          for (const s2 of sids2) {
+            const st2 = await this.db.ref('students/' + s2 + '/family').get();
+            if (st2.exists() && st2.val() === key) { sameFamily = true; break; }
+          }
+          if (!sameFamily) throw new Error('PARENT_LINK_MISSING');
+          uid = String(lv.uid);
+        }
+      } else {
+        uid = String(req.uid || '');
+        if (!uid) throw new Error('NOT_FOUND');
+        if (famVal) throw new Error('FAMILY_EXISTS');
+        createFamily = true;
+      }
+
+      const sid = this.db.ref('students').push().key;
+      const now = Date.now();
+      const rec = {
+        name: String(req.name || '').slice(0, 80),
+        parentName: '',
+        parentPhone: key,
+        phone: key,
+        family: key,
+        grade: String(req.grade || '').slice(0, 60),
+        paid: false,
+        paidAt: null,
+        active: true,
+        createdAt: now,
+        updatedAt: now
+      };
+      const updates = {};
+      if (createFamily) updates['families/' + key] = { phone: key, uid: uid, createdAt: now, updatedAt: now };
+      updates['uids/' + uid + '/' + sid] = true;
+      updates['students/' + sid] = rec;
+      updates['dir/' + sid] = this._dirRecord(rec);
+      updates['addRequests/' + rid] = null;
+      await this.db.ref().update(updates);
+      return { sid: sid };
+    }
+
+    async setAdminActive(uid, active) {
+      if (!uid) throw new Error('NOT_FOUND');
+      await this.db.ref('admins/' + uid).update({ active: !!active, updatedAt: Date.now() });
+    }
+
+    async removeAdmin(uid) {
+      if (!uid) throw new Error('NOT_FOUND');
+      await this.db.ref('admins/' + uid).remove();
+    }
+
     /* ---------- admin writes ---------- */
 
     async _createAuthUser(email, password) {
@@ -363,6 +670,45 @@
 
     _emailFor(name, code) {
       return accountEmail(name, code, this.s.parentDomain);
+    }
+
+    /* دليل المشرف: نسخة من سجل الطالب من غير أي كود أو مفتاح عائلة */
+    _dirRecord(st) {
+      const out = {
+        name: String(st.name || '').slice(0, 80),
+        grade: String(st.grade || '').slice(0, 60),
+        paid: !!st.paid,
+        paidAt: st.paidAt || null,
+        active: st.active !== false,
+        updatedAt: st.updatedAt || Date.now()
+      };
+      if (st.route && st.route.name) out.route = { id: String(st.route.id || ''), name: String(st.route.name).slice(0, 60) };
+      if (st.trip && st.trip.state) out.trip = { state: st.trip.state, at: st.trip.at || 0 };
+      return out;
+    }
+
+    watchDir(cb) { return this._watch('dir', cb); }
+
+    /* مزامنة دليل المشرفين: بتتشنّن بقرار المالك، idempotent، وبتكتب نفس القيم.
+       مش بتتشغّل لوحدها أبدًا. */
+    async syncDir() {
+      const snap = await this.db.ref('students').get();
+      const all = (snap.exists() && snap.val()) || {};
+      const updates = {};
+      const sids = Object.keys(all);
+      sids.forEach(sid => { updates['dir/' + sid] = this._dirRecord(all[sid]); });
+      if (sids.length) await this.db.ref().update(updates);
+      /* فهرس ربط الرقم بحساب ولي الأمر (للمالك بس) — بيخلّي اعتماد طلب الأخ ممكن
+         حتى لو العائلة متسجلة بمفتاح رقم قديم. مفيهوش أي كود. */
+      const famSnap = await this.db.ref('families').get();
+      const fams = (famSnap.exists() && famSnap.val()) || {};
+      const links = {};
+      Object.keys(fams).forEach(phone => {
+        const f = fams[phone];
+        if (f && f.uid) links['familyLinks/' + phone] = { uid: String(f.uid), at: Date.now() };
+      });
+      if (Object.keys(links).length) await this.db.ref().update(links);
+      return { count: sids.length, links: Object.keys(links).length };
     }
 
     async createStudent(input) {
@@ -409,7 +755,6 @@
         phone: key,
         family: key,
         grade: String(input.grade || '').trim(),
-        code: code,
         paid: !!input.paid,
         paidAt: input.paid ? now : null,
         active: true,
@@ -418,6 +763,8 @@
       };
 
       updates['students/' + sid] = rec;
+      updates['dir/' + sid] = this._dirRecord(rec);
+      updates['familyLinks/' + key] = { uid: uid, at: now };
       await this.db.ref().update(updates);
       return Object.assign({ sid: sid, reused: reused }, rec);
     }
@@ -428,6 +775,8 @@
       const cur = snap.val();
       const now = Date.now();
       const next = Object.assign({}, cur, patch, { updatedAt: now });
+      /* الكود مش مكانه سجل الطالب — بيتشال في أي تعديل، مش في نقل العائلة بس */
+      delete next.code;
       if (!normName(next.name)) throw new Error('NAME_REQUIRED');
 
       const updates = {};
@@ -460,6 +809,8 @@
             updates['uids/' + oldFam.uid + '/' + sid] = null;
             if (left.filter(x => x !== sid).length === 0) {
               updates['families/' + cur.family] = null;
+              /* مسح الابن والأب في نفس التحديث بيرجع 400 (مسارات متداخلة) */
+              delete updates['uids/' + oldFam.uid + '/' + sid];
               updates['uids/' + oldFam.uid] = null;
             }
           }
@@ -467,10 +818,10 @@
         next.family = newKey;
         next.phone = newKey;
         next.parentPhone = newKey;
-        next.code = code;
       }
 
       updates['students/' + sid] = next;
+      updates['dir/' + sid] = this._dirRecord(next);
       await this.db.ref().update(updates);
       return Object.assign({ sid: sid }, next);
     }
@@ -484,11 +835,14 @@
 
       const updates = {};
       updates['students/' + sid] = null;
+      updates['dir/' + sid] = null;
       updates['chats/' + sid] = null;
       updates['seen/announcements/' + sid] = null;
       updates['seen/chats/' + sid] = null;
       updates['notifications/' + sid] = null;
       updates['media/' + sid] = null;
+      /* أجهزة العائلة: من غير كده العائلة المحذوفة تفضل تستقبل كل إعلان */
+      updates['tokens/' + sid] = null;
 
       if (st && st.family) {
         const fam = await this._family(st.family);
@@ -497,6 +851,10 @@
           updates['uids/' + fam.uid + '/' + sid] = null;
           if (left.filter(x => x !== sid).length === 0) {
             updates['families/' + st.family] = null;
+            updates['familyLinks/' + st.family] = null;
+            /* لو فضل طالب واحد بس، مسح العقدة الأب في نفس التحديث بيتعارض مع مسح الابن
+               (RTDB بيرفض المسارات المتداخلة بـ400)، فبنشيل الابن ونخلي الأب هو اللي يتمسح. */
+            delete updates['uids/' + fam.uid + '/' + sid];
             updates['uids/' + fam.uid] = null;
           }
         }
@@ -530,7 +888,7 @@
       const map = {};
       sids.forEach(sid => {
         map[sid] = true;
-        updates['students/' + sid + '/code'] = code;
+        /* الكود مكانه سجل العائلة بس، مش سجل الطالب */
       });
       updates['uids/' + uid] = map;
       updates['uids/' + fam.uid] = null;
@@ -568,9 +926,11 @@
         text: t.slice(0, 2000),
         at: Date.now(),
         by: 'admin',
+        byUid: this._uid(),
         important: !!opts.important,
         img: img
       });
+      this._notifyPush('announcement', aid);
       return aid;
     }
 
@@ -616,17 +976,24 @@
           size: Number(opts.img.size) || 0
         };
       }
-      await this.db.ref('chats/' + sid + '/messages/' + mid).set({
+      const msg = {
         text: t.slice(0, 2000),
         from: from === 'admin' ? 'admin' : 'parent',
         at: Date.now(),
-        byName: String(byName || '').slice(0, 80),
         delivered: false,
         read: false,
         img: img
-      });
+      };
+      if (msg.from === 'admin') {
+        /* الهوية مربوطة بالجلسة مش بنص حر */
+        msg.byUid = this._uid();
+        msg.byName = String(byName || '').slice(0, 80);
+      }
+      await this.db.ref('chats/' + sid + '/messages/' + mid).set(msg);
       if (from === 'admin') {
+        /* قرار المستخدم: ردود الطاقم كمان لازم توصل إشعار لولي الأمر */
         await this.notifyStudent(sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
+        this._notifyPush('chat', sid + '/' + mid);
       }
       return mid;
     }
@@ -677,6 +1044,7 @@
       };
       const updates = {};
       updates['students/' + sid + '/trip'] = { state: state, at: now, byName: entry.byName };
+      updates['dir/' + sid + '/trip'] = { state: state, at: now };
       updates['students/' + sid + '/tripLog/' + this.db.ref('students/' + sid + '/tripLog').push().key] = entry;
       updates['students/' + sid + '/updatedAt'] = now;
       const nid = this.db.ref('notifications/' + sid).push().key;
@@ -713,6 +1081,7 @@
         };
       }
       await this.db.ref().update(updates);
+      if (paid) this._notifyPush('payment', sid + '/' + month);
       return month;
     }
 

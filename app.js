@@ -3461,6 +3461,21 @@
     const id = el.dataset.id;
     const B = state.backend;
 
+    if (act === 'trip-quick') {
+      /* أزرار الحالة السريعة في ملف الطالب */
+      const nextState = el.dataset.state;
+      if (el.disabled) return;
+      el.disabled = true;
+      try {
+        await B.setTripState(id, nextState, adminName());
+        toast('اتسجلت الحالة: ' + tripMeta(nextState).label);
+        render();
+      } catch (err) {
+        el.disabled = false;
+        toast(errText(err), true);
+      }
+      return;
+    }
     if (act === 'student-view') { state.studentView = id; state.assignView = null; render(); return; }
     if (act === 'assign-open') { state.assignView = id; state.studentView = null; state.assignPick = null; state.assignScope = 'all'; render(); return; }
     if (act === 'assign-back') { state.assignView = null; state.studentView = null; render(); return; }
@@ -3507,16 +3522,6 @@
       try { localStorage.setItem('madrasati.parentLight', state.parentLight ? '1' : '0'); } catch (err) {}
       applyParentTheme();
       render();
-      return;
-    }
-    if (act === 'trip-quick') {
-      const sid2 = id;
-      const nextState = el.dataset.state;
-      try {
-        await state.backend.setTripState(sid2, nextState, adminName());
-        toast('اتسجلت الحالة: ' + tripMeta(nextState).label);
-        render();
-      } catch (err) { toast(errText(err), true); }
       return;
     }
     if (act === 'admin-light') {

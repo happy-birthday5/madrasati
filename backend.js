@@ -716,6 +716,130 @@
       return month;
     }
 
+    /* ---------- العربيات والرحلات ---------- */
+
+    watchVehicles(cb) { return this._watch('vehicles', cb); }
+    watchTrips(cb) { return this._watch('trips', cb); }
+
+    _routeOf(trip, veh) {
+      return {
+        id: trip.id,
+        name: String(trip.name || '').slice(0, 60),
+        vehicle: veh ? String(veh.name || '').slice(0, 40) : '',
+        plate: veh ? String(veh.plate || '').slice(0, 30) : '',
+        depart: String(trip.depart || '').slice(0, 5),
+        back: String(trip.back || '').slice(0, 5)
+      };
+    }
+
+    async saveVehicle(input, vid) {
+      const now = Date.now();
+      const name = String(input.name || '').trim();
+      const cap = Number(input.capacity);
+      if (!name) throw new Error('NAME_REQUIRED');
+      if (!cap || isNaN(cap) || cap < 1 || cap > 60) throw new Error('CAPACITY_BAD');
+      const id = vid || this.db.ref('vehicles').push().key;
+      let createdAt = now;
+      if (vid) {
+        const cur = (await this.db.ref('vehicles/' + vid).get()).val();
+        if (!cur) throw new Error('NOT_FOUND');
+        createdAt = cur.createdAt || now;
+      }
+      const rec = {
+        name: name.slice(0, 40),
+        plate: String(input.plate || '').trim().slice(0, 30),
+        capacity: Math.round(cap),
+        active: true,
+        createdAt: createdAt,
+        updatedAt: now
+      };
+      await this.db.ref('vehicles/' + id).set(rec);
+      return id;
+    }
+
+    async deleteVehicle(vid) {
+      const trips = (await this.db.ref('trips').get()).val() || {};
+      const used = Object.keys(trips).filter(k => trips[k] && trips[k].vehicleId === vid);
+      if (used.length) throw new Error('VEHICLE_IN_USE');
+      await this.db.ref('vehicles/' + vid).remove();
+    }
+
+    async saveTrip(input, tid) {
+      const now = Date.now();
+      const name = String(input.name || '').trim();
+      if (!name) throw new Error('NAME_REQUIRED');
+      const vid = String(input.vehicleId || '').trim();
+      if (!vid) throw new Error('VEHICLE_REQUIRED');
+      const veh = (await this.db.ref('vehicles/' + vid).get()).val();
+      if (!veh) throw new Error('VEHICLE_REQUIRED');
+      const id = tid || this.db.ref('trips').push().key;
+      let createdAt = now;
+      if (tid) {
+        const cur = (await this.db.ref('trips/' + tid).get()).val();
+        if (!cur) throw new Error('NOT_FOUND');
+        createdAt = cur.createdAt || now;
+      }
+      const rec = {
+        name: name.slice(0, 60),
+        vehicleId: vid,
+        days: (input.days || []).map(Number).filter(d => d >= 0 && d <= 6),
+        depart: String(input.depart || '').slice(0, 5),
+        back: String(input.back || '').slice(0, 5),
+        active: true,
+        createdAt: createdAt,
+        updatedAt: now
+      };
+      await this.db.ref('trips/' + id).set(rec);
+      await this._syncRoute(id, rec, veh);
+      return id;
+    }
+
+    /* لو اسم الرحلة أو عربيتها اتغير، بنحدّث نسخة الطريق في ملف كل طالب عليها */
+    async _syncRoute(tid, trip, veh) {
+      const students = (await this.db.ref('students').get()).val() || {};
+      const updates = {};
+      Object.keys(students).forEach(sid => {
+        const r = students[sid] && students[sid].route;
+        if (r && r.id === tid) updates['students/' + sid + '/route'] = this._routeOf(Object.assign({ id: tid }, trip), veh);
+      });
+      if (Object.keys(updates).length) await this.db.ref().update(updates);
+    }
+
+    async deleteTrip(tid) {
+      const students = (await this.db.ref('students').get()).val() || {};
+      const updates = {};
+      Object.keys(students).forEach(sid => {
+        const r = students[sid] && students[sid].route;
+        if (r && r.id === tid) updates['students/' + sid + '/route'] = null;
+      });
+      updates['trips/' + tid] = null;
+      await this.db.ref().update(updates);
+    }
+
+    /* تعيين طالب لرحلة — بيرفض لو العربية مليانة */
+    async assignTrip(sid, tid) {
+      const st = (await this.db.ref('students/' + sid).get()).val();
+      if (!st) throw new Error('NOT_FOUND');
+      if (!tid) {
+        await this.db.ref('students/' + sid + '/route').remove();
+        return { removed: true };
+      }
+      const trip = (await this.db.ref('trips/' + tid).get()).val();
+      if (!trip) throw new Error('TRIP_NOT_FOUND');
+      const veh = trip.vehicleId ? (await this.db.ref('vehicles/' + trip.vehicleId).get()).val() : null;
+      const students = (await this.db.ref('students').get()).val() || {};
+      let onTrip = 0;
+      Object.keys(students).forEach(k => {
+        const r = students[k] && students[k].route;
+        if (r && r.id === tid && k !== sid) onTrip++;
+      });
+      const cap = veh && veh.capacity ? Number(veh.capacity) : 0;
+      if (cap && onTrip + 1 > cap) throw new Error('TRIP_FULL');
+      const route = this._routeOf(Object.assign({ id: tid }, trip), veh);
+      await this.db.ref('students/' + sid + '/route').set(route);
+      return { route: route, count: onTrip + 1, capacity: cap };
+    }
+
     async saveSettings(patch, byName) {
       const now = Date.now();
       const updates = {};

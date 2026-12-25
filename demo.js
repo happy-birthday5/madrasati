@@ -94,12 +94,12 @@
     const PREV = MK(NOW - 31 * 24 * HOUR);
 
     const tripSeeds = {
-      s1: [{ state: 'waiting', at: NOW - 5 * HOUR }, { state: 'picked', at: NOW - 4.6 * HOUR },
-           { state: 'enroute', at: NOW - 4.5 * HOUR }, { state: 'arrived', at: NOW - 4 * HOUR }],
-      s2: [{ state: 'waiting', at: NOW - 5 * HOUR }, { state: 'picked', at: NOW - 4.6 * HOUR }],
-      s3: [{ state: 'waiting', at: NOW - 5 * HOUR }],
-      s4: [{ state: 'arrived', at: NOW - 4 * HOUR }],
-      s5: [{ state: 'picked_after', at: NOW - 1 * HOUR }]
+      s1: [{ state: 'waiting', at: NOW - 50 * MIN }, { state: 'picked', at: NOW - 40 * MIN },
+           { state: 'enroute', at: NOW - 30 * MIN }, { state: 'arrived', at: NOW - 20 * MIN }],
+      s2: [{ state: 'waiting', at: NOW - 50 * MIN }, { state: 'picked', at: NOW - 40 * MIN }],
+      s3: [{ state: 'waiting', at: NOW - 45 * MIN }],
+      s4: [{ state: 'arrived', at: NOW - 25 * MIN }],
+      s5: [{ state: 'picked_after', at: NOW - 35 * MIN }]
     };
 
     Object.keys(students).forEach(sid => {
@@ -116,6 +116,8 @@
     students.s1.payments[PREV] = { month: PREV, paid: true, amount: 300, at: NOW - 33 * 24 * HOUR, by: 'الإدارة' };
     students.s1.payments[CUR] = { month: CUR, paid: true, amount: 300, at: NOW - 3 * 24 * HOUR, by: 'الإدارة' };
     students.s3.payments[PREV] = { month: PREV, paid: true, amount: 300, at: NOW - 34 * 24 * HOUR, by: 'الإدارة' };
+    students.s4.payments[CUR] = { month: CUR, paid: true, amount: 300, at: NOW - 2 * HOUR, by: 'الإدارة' };
+    students.s6.payments[CUR] = { month: CUR, paid: true, amount: 300, at: NOW - 5 * HOUR, by: 'الإدارة' };
 
     const settings = {
       schedule: { depart: '06:45', back: '14:30', days: [0, 1, 2, 3, 4],
@@ -162,8 +164,37 @@
       uids[uid][sid] = true;
     });
 
+    const vehicles = {
+      v1: { name: 'العربية الأولى', plate: 'خط سير رقم 1', capacity: 8, active: true, createdAt: NOW - 60 * 24 * HOUR, updatedAt: NOW - 60 * 24 * HOUR },
+      v2: { name: 'العربية الثانية', plate: 'خط سير رقم 2', capacity: 7, active: true, createdAt: NOW - 58 * 24 * HOUR, updatedAt: NOW - 58 * 24 * HOUR },
+      v3: { name: 'العربية الثالثة', plate: 'خط سير رقم 3', capacity: 14, active: true, createdAt: NOW - 20 * 24 * HOUR, updatedAt: NOW - 20 * 24 * HOUR }
+    };
+
+    /* أيام الدراسة من الأحد للخميس، وبنضيف النهاردة لو العرض في يوم تاني
+       عشان شاشة «رحلات اليوم» يبقى فيها محتوى في أي وقت */
+    const TD = new Date().getDay();
+    const SD = [0, 1, 2, 3, 4];
+    if (SD.indexOf(TD) < 0) SD.push(TD);
+    const SD3 = [SD[0], SD[2]];
+    if (SD3.indexOf(TD) < 0) SD3.push(TD);
+
+    const trips = {
+      t1: { name: 'خط سير رقم 1', vehicleId: 'v1', days: SD, depart: '06:45', back: '14:30', active: true, createdAt: NOW - 60 * 24 * HOUR, updatedAt: NOW - 60 * 24 * HOUR },
+      t2: { name: 'خط سير رقم 2', vehicleId: 'v2', days: SD, depart: '07:00', back: '14:45', active: true, createdAt: NOW - 58 * 24 * HOUR, updatedAt: NOW - 58 * 24 * HOUR },
+      t3: { name: 'خط سير رقم 3', vehicleId: 'v3', days: SD3, depart: '07:15', back: '15:00', active: true, createdAt: NOW - 19 * 24 * HOUR, updatedAt: NOW - 19 * 24 * HOUR }
+    };
+
+    function routeFor(tid) {
+      const t = trips[tid], v = vehicles[t.vehicleId];
+      return { id: tid, name: t.name, vehicle: v.name, plate: v.plate, depart: t.depart, back: t.back };
+    }
+    ['s1', 's2', 's4', 's6'].forEach(k => { students[k].route = routeFor('t1'); });
+    ['s3', 's5', 's7'].forEach(k => { students[k].route = routeFor('t2'); });
+
     return {
       config: { adminUid: 'demo-admin' },
+      vehicles: vehicles,
+      trips: trips,
       families: families,
       uids: uids,
       settings: settings,
@@ -297,6 +328,108 @@
     watchStudent(sid, cb) { return this._watch('students/' + sid, cb); }
     watchAnnSeen(sid, cb) { return this._watch('seen/announcements/' + sid, cb); }
     watchChatSeen(cb) { return this._watch('seen/chats', cb); }
+    watchVehicles(cb) { return this._watch('vehicles', cb); }
+    watchTrips(cb) { return this._watch('trips', cb); }
+
+    _routeOf(trip, veh) {
+      return {
+        id: trip.id,
+        name: String(trip.name || ''),
+        vehicle: veh ? String(veh.name || '') : '',
+        plate: veh ? String(veh.plate || '') : '',
+        depart: String(trip.depart || ''),
+        back: String(trip.back || '')
+      };
+    }
+
+    async saveVehicle(input, vid) {
+      const name = String(input.name || '').trim();
+      const cap = Number(input.capacity);
+      if (!name) throw new Error('NAME_REQUIRED');
+      if (!cap || isNaN(cap) || cap < 1 || cap > 60) throw new Error('CAPACITY_BAD');
+      this.store.vehicles = this.store.vehicles || {};
+      const id = vid || ('v' + Date.now().toString(36));
+      const cur = this.store.vehicles[id] || {};
+      this.store.vehicles[id] = {
+        name: name.slice(0, 40),
+        plate: String(input.plate || '').trim().slice(0, 30),
+        capacity: Math.round(cap),
+        active: true,
+        createdAt: cur.createdAt || Date.now(),
+        updatedAt: Date.now()
+      };
+      this._emit();
+      return id;
+    }
+
+    async deleteVehicle(vid) {
+      const trips = this.store.trips || {};
+      const used = Object.keys(trips).filter(k => trips[k] && trips[k].vehicleId === vid);
+      if (used.length) throw new Error('VEHICLE_IN_USE');
+      delete this.store.vehicles[vid];
+      this._emit();
+    }
+
+    async saveTrip(input, tid) {
+      const name = String(input.name || '').trim();
+      if (!name) throw new Error('NAME_REQUIRED');
+      const vid = String(input.vehicleId || '').trim();
+      if (!vid || !(this.store.vehicles || {})[vid]) throw new Error('VEHICLE_REQUIRED');
+      this.store.trips = this.store.trips || {};
+      const id = tid || ('t' + Date.now().toString(36));
+      const cur = this.store.trips[id] || {};
+      const rec = {
+        name: name.slice(0, 60),
+        vehicleId: vid,
+        days: (input.days || []).map(Number).filter(d => d >= 0 && d <= 6),
+        depart: String(input.depart || '').slice(0, 5),
+        back: String(input.back || '').slice(0, 5),
+        active: true,
+        createdAt: cur.createdAt || Date.now(),
+        updatedAt: Date.now()
+      };
+      this.store.trips[id] = rec;
+      const veh = this.store.vehicles[vid];
+      Object.keys(this.store.students).forEach(sid => {
+        const r = this.store.students[sid].route;
+        if (r && r.id === id) this.store.students[sid].route = this._routeOf(Object.assign({ id: id }, rec), veh);
+      });
+      this._emit();
+      return id;
+    }
+
+    async deleteTrip(tid) {
+      Object.keys(this.store.students).forEach(sid => {
+        const r = this.store.students[sid].route;
+        if (r && r.id === tid) delete this.store.students[sid].route;
+      });
+      delete this.store.trips[tid];
+      this._emit();
+    }
+
+    async assignTrip(sid, tid) {
+      const st = this.store.students[sid];
+      if (!st) throw new Error('NOT_FOUND');
+      if (!tid) {
+        delete st.route;
+        this._emit();
+        return { removed: true };
+      }
+      const trip = (this.store.trips || {})[tid];
+      if (!trip) throw new Error('TRIP_NOT_FOUND');
+      const veh = (this.store.vehicles || {})[trip.vehicleId] || null;
+      let onTrip = 0;
+      Object.keys(this.store.students).forEach(k => {
+        const r = this.store.students[k].route;
+        if (r && r.id === tid && k !== sid) onTrip++;
+      });
+      const cap = veh && veh.capacity ? Number(veh.capacity) : 0;
+      if (cap && onTrip + 1 > cap) throw new Error('TRIP_FULL');
+      const route = this._routeOf(Object.assign({ id: tid }, trip), veh);
+      st.route = route;
+      this._emit();
+      return { route: route, count: onTrip + 1, capacity: cap };
+    }
 
     async createStudent(input) {
       const key = global.MH.normPhone(input.parentPhone);
@@ -595,6 +728,6 @@
   }
 
   global.DemoBackend = DemoBackend;
-  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '', addphone: params.get('addphone') || '' };
+  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '', addphone: params.get('addphone') || '', seg: params.get('seg') || '', tripview: params.get('tripview') || '', vehicles: params.get('vehicles') || '' };
 
 })(window);

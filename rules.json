@@ -49,12 +49,32 @@
       }
     },
 
+    "vehicles": {
+      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      "$vid": {
+        ".validate": "newData.hasChildren(['name','capacity']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 40 && newData.child('capacity').isNumber() && newData.child('capacity').val() >= 1 && newData.child('capacity').val() <= 60 && (!newData.child('plate').exists() || (newData.child('plate').isString() && newData.child('plate').val().length <= 30))"
+      }
+    },
+
+    "trips": {
+      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      "$tid": {
+        ".validate": "newData.hasChildren(['name','vehicleId']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('vehicleId').isString() && newData.child('vehicleId').val().length > 0 && (!newData.child('days').exists() || newData.child('days').hasChildren())"
+      }
+    },
+
     "students": {
       ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
       ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
       "$sid": {
         ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('uids').child(auth.uid).child($sid).val() === true)",
         ".validate": "newData.hasChildren(['name','code','family','paid']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 80 && newData.child('code').isString() && newData.child('family').isString() && newData.child('paid').isBoolean()",
+
+        "route": {
+          ".validate": "newData.hasChildren(['id','name']) && newData.child('id').isString() && newData.child('id').val().length > 0 && newData.child('name').isString() && newData.child('name').val().length <= 60"
+        },
 
         "trip": {
           ".validate": "newData.hasChildren(['state','at']) && newData.child('at').isNumber() && (newData.child('state').val() === 'waiting' || newData.child('state').val() === 'picked' || newData.child('state').val() === 'enroute' || newData.child('state').val() === 'arrived' || newData.child('state').val() === 'picked_after')"

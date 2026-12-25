@@ -45,6 +45,9 @@
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.2 3.2 2.8 2.6-2.3L20 17"/></svg>',
     pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-.8 5.2 3 2.6v1.4H13v6l-1 .8-1-.8v-6H6.8v-1.4l3-2.6z"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3.5v4M16 3.5v4"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
+    van: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 16V9.5A2 2 0 0 1 4.5 7.5h9.7c.6 0 1.2.3 1.6.8l3.3 4.2c.3.4.4.8.4 1.2V16"/><path d="M2.5 16h19"/><path d="M2.5 12.5h13"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg>',
     install: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M12 7v6"/><path d="M9.4 10.4 12 13l2.6-2.6"/><path d="M10.5 18.2h3"/></svg>',
     share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v10"/><path d="M8.6 6.9 12 3.5l3.4 3.4"/><path d="M6 12v6.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V12"/></svg>'
   };
@@ -206,6 +209,43 @@
     return r;
   }
 
+  /* ---------------- شاشة البداية (Splash) ---------------- */
+  let splashEl = null, splashSubEl = null, splashAt = 0;
+
+  function showSplash(hold) {
+    if (splashEl) return;
+    state.splashHold = !!hold;
+    splashAt = Date.now();
+    splashEl = document.createElement('div');
+    splashEl.className = 'splash';
+    splashEl.setAttribute('id', 'splash');
+    splashEl.innerHTML =
+      '<div class="splash-inner">' +
+        '<div class="splash-mark">' + I.bus + '</div>' +
+        '<div class="splash-name">' + esc(APP) + '</div>' +
+        '<div class="splash-sub" id="splashSub">توصيل الطلاب من وإلى المدرسة</div>' +
+      '</div>' +
+      '<div class="splash-road"></div>';
+    document.body.appendChild(splashEl);
+    splashSubEl = document.getElementById('splashSub');
+  }
+
+  function splashAdmin() {
+    if (splashSubEl) splashSubEl.textContent = 'لوحة الإدارة';
+  }
+
+  function hideSplash() {
+    if (!splashEl) return;
+    if (state.splashHold) return;
+    const el = splashEl;
+    splashEl = null; splashSubEl = null;
+    const wait = Math.max(0, 700 - (Date.now() - splashAt));
+    setTimeout(() => {
+      el.classList.add('splash--out');
+      setTimeout(() => { try { el.remove(); } catch (e) {} }, 340);
+    }, wait);
+  }
+
   /* ---------------- أدوات ---------------- */
   const esc = s => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -324,7 +364,12 @@
     NO_USER: 'لازم تكون مسجل دخول.',
     SDK_MISSING: 'مكتبات Firebase مش محمّلة. اتأكد من النت وحمّل الصفحة تاني.',
     IMG_BIG: 'الصورة كبيرة. اختار صورة أصغر (تحت ١٢٠ كيلوبايت بعد الضغط).',
-    IMG_BAD: 'مش قادر أقرا الصورة دي. جرب صورة تانية.'
+    IMG_BAD: 'مش قادر أقرا الصورة دي. جرب صورة تانية.',
+    TRIP_FULL: 'العربية وصلت لآخر عدد طلاب مسموح. اختار رحلة تانية أو كبّر سعة العربية.',
+    TRIP_NOT_FOUND: 'الرحلة دي مش موجودة. حدّث الصفحة وحاول تاني.',
+    CAPACITY_BAD: 'سعة العربية لازم تكون رقم من ١ لـ ٦٠.',
+    VEHICLE_REQUIRED: 'اختار العربية الأول.',
+    VEHICLE_IN_USE: 'العربية دي عليها رحلات. انقل الرحلات لعربية تانية الأول.'
   };
   /* ---------- الصور: ضغط على الجهاز قبل الحفظ ---------- */
   const IMG_MAX_SIDE = 1000;
@@ -418,7 +463,7 @@
     loginMode: 'parent',
     loginError: '',
     loginBusy: false,
-    tab: 'students',
+    tab: 'home',
     q: '',
     students: null,
     anns: null,
@@ -442,7 +487,12 @@
     lastAnnAt: 0,
     annsReady: false,
     lastMarkedAt: 0,
-    sending: false
+    sending: false,
+    vehicles: null,
+    trips: null,
+    tripSeg: 'today',
+    tripView: '',
+    splashHold: false
   };
 
   /* ---------------- توست ---------------- */
@@ -516,6 +566,7 @@
 
   function boot() {
     if (/[?&]still=1/.test(location.search)) document.documentElement.classList.add('no-anim');
+    showSplash(/[?&]splash=1/.test(location.search));
     const demo = window.DemoBackend && /[?&]demo=1/.test(location.search);
     state.demo = demo;
 
@@ -533,6 +584,9 @@
       if (P.pview) state.pview = P.pview;
       if (P.trip) state.adminTrip = P.trip;
       if (P.sheet) state.adminSheet = P.sheet;
+      if (P.tripview) state.tripView = P.tripview;
+      if (P.vehicles === '1') state.vehiclesOpen = true;
+      if (P.seg) state.tripSeg = P.seg;
       if (P.img) state.viewingImg = P.img;
       if (P.addphone) state.adminAddPhone = P.addphone;
     }
@@ -551,6 +605,7 @@
     state.auth = res;
 
     if (res && res.role === 'admin') {
+      splashAdmin();
       attachAdmin();
       if (state.adminTrip) {
         const sid = state.adminTrip;
@@ -612,6 +667,8 @@
     B.watchChatSeen(v => { state.chatSeen = v || {}; render(); });
     B.watchSettings(v => { state.settings = v || {}; render(); });
     B.watchAlerts(v => { state.alerts = v || {}; render(); });
+    if (B.watchVehicles) B.watchVehicles(v => { state.vehicles = v || {}; render(); });
+    if (B.watchTrips) B.watchTrips(v => { state.trips = v || {}; render(); });
   }
 
   function attachParent(res) {
@@ -731,14 +788,52 @@
 
   /* ---------------- توجيه ---------------- */
   function render() {
-    const a = state.auth;
-    if (!a || !a.role) return renderLogin();
-    if (a.role === 'admin') return renderAdmin();
-    if (a.role === 'parent') return renderParent();
-    if (a.role === 'unclaimed') return renderClaim();
-    if (a.role === 'orphan') return renderOrphan();
-    return renderLogin();
+    try {
+      const a = state.auth;
+      if (!a || !a.role) return renderLogin();
+      if (a.role === 'admin') return renderAdmin();
+      if (a.role === 'parent') return renderParent();
+      if (a.role === 'unclaimed') return renderClaim();
+      if (a.role === 'orphan') return renderOrphan();
+      return renderLogin();
+    } finally {
+      hideSplash();
+    }
   }
+
+  const LOGIN_ART =
+    '<svg class="art-svg" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="#effaf4"/><stop offset="1" stop-color="#d5eee3"/></linearGradient></defs>' +
+      '<rect width="360" height="200" fill="url(#skyG)"/>' +
+      '<circle cx="303" cy="40" r="17" fill="#ffffff" opacity=".9"/>' +
+      '<ellipse cx="72" cy="34" rx="27" ry="12" fill="#ffffff" opacity=".85"/>' +
+      '<ellipse cx="100" cy="40" rx="18" ry="9" fill="#ffffff" opacity=".7"/>' +
+      '<rect x="196" y="60" width="132" height="92" rx="9" fill="#ffffff"/>' +
+      '<rect x="196" y="52" width="132" height="14" rx="6" fill="#0f7a63" opacity=".22"/>' +
+      '<g fill="#0f7a63" opacity=".28">' +
+        '<rect x="210" y="76" width="20" height="16" rx="3"/><rect x="240" y="76" width="20" height="16" rx="3"/>' +
+        '<rect x="270" y="76" width="20" height="16" rx="3"/><rect x="300" y="76" width="18" height="16" rx="3"/>' +
+        '<rect x="210" y="102" width="20" height="16" rx="3"/><rect x="240" y="102" width="20" height="16" rx="3"/>' +
+        '<rect x="270" y="102" width="20" height="16" rx="3"/><rect x="300" y="102" width="18" height="16" rx="3"/>' +
+      '</g>' +
+      '<rect x="252" y="124" width="26" height="28" rx="4" fill="#0f7a63" opacity=".45"/>' +
+      '<circle cx="150" cy="132" r="16" fill="#0f7a63" opacity=".22"/>' +
+      '<rect x="147" y="132" width="6" height="22" rx="3" fill="#0f7a63" opacity=".35"/>' +
+      '<circle cx="176" cy="140" r="11" fill="#0f7a63" opacity=".18"/>' +
+      '<rect y="152" width="360" height="48" fill="#cbe9dc"/>' +
+      '<rect y="176" width="360" height="7" fill="#ffffff" opacity=".6"/>' +
+      '<g transform="translate(26,112)">' +
+        '<rect x="0" y="6" width="128" height="42" rx="11" fill="#ffffff"/>' +
+        '<rect x="8" y="13" width="32" height="17" rx="4" fill="#a9dccb"/>' +
+        '<rect x="46" y="13" width="28" height="17" rx="4" fill="#a9dccb"/>' +
+        '<rect x="80" y="13" width="26" height="17" rx="4" fill="#a9dccb"/>' +
+        '<rect x="0" y="36" width="128" height="6" fill="#0f7a63" opacity=".22"/>' +
+        '<circle cx="28" cy="48" r="9.5" fill="#22332d"/><circle cx="28" cy="48" r="4" fill="#d5eee3"/>' +
+        '<circle cx="100" cy="48" r="9.5" fill="#22332d"/><circle cx="100" cy="48" r="4" fill="#d5eee3"/>' +
+        '<circle cx="122" cy="24" r="3.4" fill="#f6c453"/>' +
+      '</g>' +
+    '</svg>';
 
   function brandMark() {
     return '<div class="brand-mark">' + I.bus + '</div>';
@@ -748,10 +843,12 @@
   function renderLogin() {
     const mode = state.loginMode;
     const isAdmin = mode === 'admin';
+    const support = ((state.settings && state.settings.contact) || {}).phone || '';
 
     appEl.innerHTML =
-      '<div class="login">' +
-        '<div class="brand">' + brandMark() +
+      '<div class="login login--v5">' +
+        '<div class="login-art">' + LOGIN_ART + '</div>' +
+        '<div class="login-head">' +
           '<h1>' + esc(APP) + '</h1>' +
           '<p>توصيل الطلاب من وإلى المدرسة</p>' +
         '</div>' +
@@ -763,13 +860,17 @@
           (state.loginError ? '<div class="notice notice--danger" style="margin-bottom:14px">' + I.alert + '<span>' + esc(state.loginError) + '</span></div>' : '') +
           (isAdmin
             ? '<div class="field"><label for="admEmail">البريد الإلكتروني</label>' +
-                '<input class="input" id="admEmail" name="email" type="email" inputmode="email" dir="ltr" autocomplete="username" placeholder="admin@example.com"></div>' +
+                '<div class="input-ico">' + I.user +
+                '<input class="input" id="admEmail" name="email" type="email" inputmode="email" dir="ltr" autocomplete="username" placeholder="admin@example.com"></div></div>' +
               '<div class="field"><label for="admPass">كلمة المرور</label>' +
-                '<input class="input" id="admPass" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••"></div>'
+                '<div class="input-ico">' + I.lock +
+                '<input class="input" id="admPass" name="password" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••"></div></div>'
             : '<div class="field"><label for="pPhone">رقم هاتف ولي الأمر</label>' +
-                '<input class="input" id="pPhone" name="phone" inputmode="tel" dir="ltr" autocomplete="username" placeholder="01xxxxxxxxx" enterkeyhint="next"></div>' +
+                '<div class="input-ico">' + I.user +
+                '<input class="input" id="pPhone" name="phone" inputmode="tel" dir="ltr" autocomplete="username" placeholder="01xxxxxxxxx" enterkeyhint="next"></div></div>' +
               '<div class="field"><label for="pCode">كود الدخول</label>' +
-                '<input class="input input--code" id="pCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"></div>') +
+                '<div class="input-ico">' + I.lock +
+                '<input class="input input--code" id="pCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="••••••"></div></div>') +
           '<button class="btn btn--primary btn--block" type="submit" id="loginBtn">' +
             (state.loginBusy ? 'لحظة…' : (isAdmin ? 'دخول الإدارة' : 'تسجيل الدخول')) +
           '</button>' +
@@ -779,6 +880,11 @@
           '</p>' +
         '</form>' +
         '<div id="installSlot">' + installCardHTML() + '</div>' +
+        '<div class="login-foot">' +
+          (support
+            ? '<a href="tel:' + esc(support) + '">' + I.phone + '<span>لأي استفسار تواصل مع الإدارة</span></a>'
+            : '<span class="login-foot-line">' + I.phone + '<span>لأي استفسار تواصل مع الإدارة</span></span>') +
+        '</div>' +
         '<div class="foot">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.0') + '</div>' +
       '</div>';
 
@@ -881,38 +987,59 @@
     return total;
   }
 
+  function adminTitle() {
+    const t = state.tab;
+    if (t === 'trips') return 'الرحلات';
+    if (t === 'chats') return 'المحادثات';
+    if (t === 'settings') return 'الإعدادات';
+    if (t === 'students') return 'إدارة الطلاب';
+    if (t === 'payments') return 'المدفوعات';
+    if (t === 'ann') return 'الجروب والإعلانات';
+    return 'لوحة التحكم';
+  }
+
   function renderAdmin() {
     const students = state.students || {};
     const count = Object.keys(students).length;
     const unread = adminUnread();
-    const tabs = [
-      { id: 'students', label: 'الطلاب' },
-      { id: 'payments', label: 'المدفوعات' },
-      { id: 'ann', label: 'الإعلانات' },
-      { id: 'chats', label: 'المحادثات' }
-    ];
 
     appEl.innerHTML =
-      '<header class="topbar"><div class="topbar-inner">' +
-        '<div class="avatar">إ</div>' +
-        '<div class="grow"><h1>لوحة الإدارة</h1><div class="sub">' + esc(APP) + ' · ' + count + ' طالب</div></div>' +
-        '<button class="icon-btn" data-act="admin-settings" title="الإعدادات">' + I.gear + '</button>' +
-        '<button class="icon-btn" data-act="signout" title="تسجيل الخروج">' + I.logout + '</button>' +
+      '<header class="topbar topbar--green"><div class="topbar-inner">' +
+        '<div class="avatar avatar--white">إ</div>' +
+        '<div class="grow"><h1>' + esc(adminTitle()) + '</h1>' +
+          '<div class="sub nowrap">' + esc(APP) + ' · ' + count + ' طالب</div></div>' +
+        '<button class="icon-btn icon-btn--light bell-btn" data-act="tab" data-id="chats" title="المحادثات">' + I.bell +
+          (unread || alertCount() ? '<span class="bell-dot">' + ((unread + alertCount()) > 9 ? '9+' : (unread + alertCount())) + '</span>' : '') + '</button>' +
+        '<button class="icon-btn icon-btn--light" data-act="signout" title="تسجيل الخروج">' + I.logout + '</button>' +
       '</div></header>' +
-      '<div class="shell">' +
-        '<nav class="seg tabs">' + tabs.map(t =>
-          '<button data-act="tab" data-id="' + t.id + '" class="' + (state.tab === t.id ? 'on' : '') + '">' +
-            esc(t.label) + (t.id === 'chats' && (unread || alertCount()) ? '<span class="tab-dot"></span>' : '') +
-          '</button>').join('') +
-        '</nav>' +
-        '<main id="adminMain">' + adminBody() + '</main>' +
-      '</div>';
+      '<div class="shell shell--tabbar"><main id="adminMain">' + adminBody() + '</main></div>' +
+      adminNav(unread);
 
     if (state.tab === 'chats' && state.openChat) {
       const sid = state.openChat;
       markIncoming(sid, ((state.chats || {})[sid] || {}).messages, 'parent', true);
       scrollBottom();
     }
+  }
+
+  function adminNav(unread) {
+    const items = [
+      { id: 'home', label: 'الرئيسية', icon: I.home },
+      { id: 'trips', label: 'الرحلات', icon: I.van },
+      { id: 'chats', label: 'المحادثات', icon: I.chat, dot: unread > 0 },
+      { id: 'settings', label: 'الإعدادات', icon: I.gear }
+    ];
+    return '<nav class="tabbar">' + items.map(t =>
+      '<button class="tabbar-btn' + (state.tab === t.id ? ' on' : '') +
+        '" data-act="tab" data-id="' + t.id + '">' +
+        '<span class="tb-ico">' + t.icon + (t.dot ? '<span class="tb-dot"></span>' : '') + '</span>' +
+        '<span class="tb-lbl">' + t.label + '</span>' +
+      '</button>').join('') + '</nav>';
+  }
+
+  function adminBack(title) {
+    return '<div class="subhead"><button class="icon-btn" data-act="tab" data-id="home" title="رجوع">' + I.back + '</button>' +
+      '<h2>' + esc(title) + '</h2></div>';
   }
 
   function alertCount() { return coll(state.alerts).length; }
@@ -923,11 +1050,16 @@
 
   function adminBody() {
     if (state.tab === 'settings') return viewSettings();
-    if (state.tab === 'students') return viewStudents();
-    if (state.tab === 'payments') return viewPayments();
-    if (state.tab === 'ann') return viewAnnAdmin();
+    if (state.tab === 'students') return adminBack('إدارة الطلاب') + viewStudents();
+    if (state.tab === 'payments') return adminBack('المدفوعات') + viewPayments();
+    if (state.tab === 'ann') return adminBack('الجروب والإعلانات') + viewAnnAdmin();
     if (state.tab === 'chats') return state.openChat ? viewAdminThread(state.openChat) : viewChatList();
-    return '';
+    if (state.tab === 'trips') {
+      if (state.tripView) return viewTripDetail(state.tripView);
+      if (state.vehiclesOpen) return viewVehicles();
+      return viewTrips();
+    }
+    return viewAdminHome();
   }
 
   function viewStudents() {
@@ -943,18 +1075,19 @@
       );
     }
 
-    const rows = list.map(s =>
-      '<li class="card row row--tap" data-act="student-open" data-id="' + s.id + '">' +
+    const rows = list.map(s => {
+      const routeName = (s.route && s.route.name) ? s.route.name : '';
+      return '<li class="card row row--tap" data-act="student-open" data-id="' + s.id + '">' +
         '<div class="avatar">' + esc(initial(s.name)) + '</div>' +
         '<div class="grow"><div class="name nowrap">' + esc(s.name) + '</div>' +
-          '<div class="sub nowrap">' + (s.parentName ? 'ولي الأمر: ' + esc(s.parentName) : 'من غير اسم ولي أمر') + '</div>' +
-          '<button class="trip-pill trip-pill--' + tripMeta(s.trip && s.trip.state).cls + '" data-act="trip-open" data-id="' + s.id + '">' +
-            '<span class="tp-dot"></span>' + esc(tripMeta(s.trip && s.trip.state).short) + '</button></div>' +
-        '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">' +
-          '<span class="chip ' + (s.paid ? 'chip--ok' : 'chip--warn') + '">' + (s.paid ? 'مدفوع' : 'لم يُدفع') + '</span>' +
-          '<span class="chip chip--mute" style="font-variant-numeric:tabular-nums">' + esc(s.code || '') + '</span>' +
-        '</div>' +
-      '</li>').join('');
+          '<div class="sub nowrap">' + esc(s.grade || 'من غير صف') + '</div>' +
+          '<div class="sub nowrap st-line">' +
+            (routeName ? I.van + '<span>' + esc(routeName) + '</span>' : '<span>من غير رحلة</span>') +
+            '<span class="' + (s.paid ? 'ok-t' : 'warn-t') + '">· ' + (s.paid ? 'مدفوع' : 'لم يُدفع') + '</span>' +
+          '</div></div>' +
+        '<span class="st-check' + (s.paid ? ' on' : '') + '">' + I.check + '</span>' +
+      '</li>';
+    }).join('');
 
     return '<div class="stack">' +
       '<div class="card searchbar">' + I.search +
@@ -968,6 +1101,219 @@
             (state.q ? 'مفيش نتايج للبحث' : 'مفيش طلاب لسه') + '</b><p>' +
             (state.q ? 'جرب اسم تاني أو امسح البحث.' : 'ابدأ بإضافة أول طالب.') + '</p></div>') +
       '</div>';
+  }
+
+  /* ---------------- لوحة التحكم ---------------- */
+  function paidToday() {
+    let sum = 0, n = 0;
+    const amount = Number((((state.settings || {}).subscription) || {}).amount || 0);
+    coll(state.students).forEach(st => {
+      const pays = st.payments || {};
+      let found = false;
+      Object.keys(pays).forEach(k => {
+        const p = pays[k];
+        if (p && p.paid && sameDay(p.at)) {
+          sum += Number(p.amount == null ? amount : p.amount);
+          n++;
+          found = true;
+        }
+      });
+      if (!found && st.paid && sameDay(st.paidAt)) { n++; sum += amount; }
+    });
+    return { sum: sum, count: n };
+  }
+
+  function dashTile(icon, value, label, cls) {
+    return '<div class="dash-tile' + (cls ? ' ' + cls : '') + '">' +
+      '<span class="dt-ico">' + icon + '</span>' +
+      '<span class="dt-num">' + esc(String(value)) + '</span>' +
+      '<span class="dt-lbl">' + esc(label) + '</span>' +
+    '</div>';
+  }
+
+  function viewAdminHome() {
+    const students = coll(state.students);
+    const vehicles = coll(state.vehicles);
+    const trips = coll(state.trips);
+    const paid = paidToday();
+    const unpaid = students.filter(x => !x.paid).length;
+    const unread = adminUnread();
+    const anns = coll(state.anns).length;
+
+    const paidValue = paid.sum ? paid.sum.toLocaleString('en-US') : String(paid.count);
+
+    const row = (act, id, icon, label, sub) =>
+      '<button class="menu-row" data-act="' + act + '" data-id="' + id + '">' +
+        '<span>' + icon + '</span>' +
+        '<span class="grow">' + esc(label) + '</span>' +
+        (sub ? '<span class="mr-sub">' + esc(sub) + '</span>' : '') +
+        '<span class="lc-arrow">' + I.back + '</span>' +
+      '</button>';
+
+    return '<div class="stack">' +
+      '<div class="dash-tiles">' +
+        dashTile(I.users, students.length, 'إجمالي الطلاب') +
+        dashTile(I.van, vehicles.length, 'العربيات') +
+        dashTile(I.cash, paidValue, paid.sum ? 'مدفوع اليوم (ج.م)' : 'مدفوع اليوم', 'dash-tile--wide') +
+      '</div>' +
+      '<div class="card menu">' +
+        row('tab', 'students', I.users, 'إدارة الطلاب', students.length + ' طالب') +
+        row('tab', 'trips', I.van, 'إدارة الرحلات', trips.length + ' رحلة') +
+        row('tab', 'payments', I.cash, 'المدفوعات', unpaid + ' غير مدفوع') +
+        row('tab', 'ann', I.megaphone, 'الجروب والإعلانات', anns + ' إعلان') +
+        row('tab', 'chats', I.chat, 'المحادثات الخاصة', unread ? unread + ' جديد' : '') +
+      '</div>' +
+      '<p class="hint">الأرقام دي محسوبة من البيانات نفسها: الطلاب من عقدة students، والعربيات من vehicles، ومدفوع اليوم من سجل المدفوعات بتاريخ النهاردة.</p>' +
+    '</div>';
+  }
+
+  /* ---------------- الرحلات والعربيات ---------------- */
+  function tripCount(tid) {
+    return coll(state.students).filter(x => x.route && x.route.id === tid).length;
+  }
+
+  function vehicleOf(t) {
+    return ((state.vehicles || {})[(t && t.vehicleId) || ''] || null);
+  }
+
+  function tripDayText(t) {
+    const days = (t && t.days) || [];
+    if (!days.length) return 'كل الأيام';
+    return days.slice().sort((a, b) => a - b).map(d => DAYS[d] || '').join(' · ');
+  }
+
+  function viewTrips() {
+    const trips = coll(state.trips).sort(byName);
+    const vehicles = coll(state.vehicles);
+    const seg = state.tripSeg || 'today';
+    const today = new Date().getDay();
+    const todayList = trips.filter(t => ((t.days || []).indexOf(today) >= 0));
+    const list = seg === 'today' ? todayList : trips;
+
+    const card = t => {
+      const veh = vehicleOf(t);
+      const n = tripCount(t.id);
+      const cap = veh ? Number(veh.capacity || 0) : 0;
+      const full = cap && n >= cap;
+      return '<div class="card trip-row">' +
+        '<div class="tr-top">' +
+          '<span class="chip ' + (full ? 'chip--warn' : 'chip--ok') + '">' + (full ? 'مليانة' : 'نشطة') + '</span>' +
+          '<div class="grow"><div class="tr-name">' + esc(t.name || '') + '</div>' +
+            '<div class="tr-sub">' + esc(veh ? veh.name : 'من غير عربية') + (veh && veh.plate ? ' · ' + esc(veh.plate) : '') + '</div></div>' +
+          '<div class="tr-van">' + I.van + '</div>' +
+        '</div>' +
+        '<div class="tr-meta">' +
+          '<span>' + I.users + ' عدد الطلاب: <b>' + n + (cap ? ' من ' + cap : '') + '</b></span>' +
+          '<span>' + I.clock + ' ' + esc(t.depart || '—') + ' - ' + esc(t.back || '—') + '</span>' +
+        '</div>' +
+        '<div class="tr-days">' + esc(tripDayText(t)) + '</div>' +
+        '<div class="tr-actions">' +
+          '<button class="btn btn--ghost grow" data-act="trip-detail" data-id="' + esc(t.id) + '">عرض التفاصيل</button>' +
+          '<button class="btn btn--ghost" data-act="trip-edit" data-id="' + esc(t.id) + '">' + I.edit + '</button>' +
+        '</div>' +
+      '</div>';
+    };
+
+    const week = DAYS.map((d, i) => {
+      const dayTrips = trips.filter(t => ((t.days || []).indexOf(i) >= 0));
+      if (!dayTrips.length) return '';
+      return '<div class="card week-day">' +
+        '<div class="wd-head">' + esc(d) + '</div>' +
+        dayTrips.map(t => {
+          const veh = vehicleOf(t);
+          return '<button class="wd-row" data-act="trip-detail" data-id="' + esc(t.id) + '">' +
+            '<span class="wd-dot"></span>' +
+            '<span class="grow"><span class="wd-name">' + esc(t.name || '') + '</span>' +
+            '<span class="wd-sub">' + esc(veh ? veh.name : 'من غير عربية') + ' · ' + tripCount(t.id) + ' طالب</span></span>' +
+            '<span class="wd-time">' + esc(t.depart || '') + '</span></button>';
+        }).join('') +
+      '</div>';
+    }).join('');
+
+    return '<div class="stack">' +
+      '<div class="seg seg--pill">' +
+        '<button class="' + (seg === 'today' ? 'on' : '') + '" data-act="trips-seg" data-id="today">رحلات اليوم</button>' +
+        '<button class="' + (seg === 'week' ? 'on' : '') + '" data-act="trips-seg" data-id="week">جدول الأسبوع</button>' +
+      '</div>' +
+      (seg === 'today'
+        ? (list.length ? list.map(card).join('') : '<div class="card empty"><div class="ico">' + I.van + '</div><b>مفيش رحلات النهاردة</b><p>ضيف رحلة أو راجع جدول الأسبوع.</p></div>')
+        : (week || '<div class="card empty"><div class="ico">' + I.cal + '</div><b>مفيش رحلات متسجلة</b><p>ابدأ بإنشاء رحلة.</p></div>')) +
+      '<button class="btn btn--primary btn--block" data-act="trip-new">' + I.plus + ' إنشاء رحلة جديدة</button>' +
+      '<button class="btn btn--ghost btn--block" data-act="vehicles-open">' + I.van + ' العربيات (' + vehicles.length + ')</button>' +
+    '</div>';
+  }
+
+  function viewTripDetail(tid) {
+    const t = (state.trips || {})[tid];
+    if (!t) {
+      return '<div class="stack">' + adminBack('الرحلات') + '<div class="card empty"><b>الرحلة مش موجودة</b></div></div>';
+    }
+    const veh = vehicleOf(t);
+    const cap = veh ? Number(veh.capacity || 0) : 0;
+    const list = coll(state.students).filter(x => x.route && x.route.id === tid).sort(byName);
+    const free = cap ? Math.max(0, cap - list.length) : null;
+
+    const rows = list.length
+      ? list.map(x =>
+          '<li class="card row">' +
+            '<div class="avatar">' + esc(initial(x.name)) + '</div>' +
+            '<div class="grow"><div class="name nowrap">' + esc(x.name) + '</div>' +
+              '<div class="sub nowrap">' + esc(x.grade || 'من غير صف') + '</div></div>' +
+            '<button class="icon-btn" data-act="trip-unassign" data-id="' + esc(x.id) + '" title="إزالة من الرحلة">' + I.close + '</button>' +
+          '</li>').join('')
+      : '<div class="card empty"><div class="ico">' + I.users + '</div><b>مفيش طلاب على الرحلة دي</b><p>ضيف طلاب من الزرار اللي تحت.</p></div>';
+
+    return '<div class="stack">' +
+      '<div class="subhead">' +
+        '<button class="icon-btn" data-act="trip-back" title="رجوع">' + I.back + '</button>' +
+        '<h2>' + esc(t.name || '') + '</h2>' +
+        '<button class="icon-btn" data-act="trip-edit" data-id="' + esc(tid) + '" title="تعديل">' + I.edit + '</button>' +
+      '</div>' +
+      '<div class="card trip-sum">' +
+        '<div class="ts-row"><span class="ts-ico">' + I.van + '</span>' +
+          '<span class="grow"><span class="ts-name">' + esc(veh ? veh.name : 'من غير عربية') + '</span>' +
+          '<span class="ts-sub">' + esc(veh && veh.plate ? veh.plate : '') + '</span></span>' +
+          '<span class="chip chip--mute">' + (cap ? 'سعة ' + cap : 'من غير سعة') + '</span></div>' +
+        '<div class="ts-row"><span class="ts-ico">' + I.users + '</span>' +
+          '<span class="grow"><span class="ts-name">' + list.length + ' طالب</span>' +
+          '<span class="ts-sub">' + (free == null ? 'من غير حد أقصى' : (free > 0 ? 'فاضل ' + free + ' مكان' : 'العربية مليانة')) + '</span></span></div>' +
+        '<div class="ts-row"><span class="ts-ico">' + I.clock + '</span>' +
+          '<span class="grow"><span class="ts-name">' + esc(t.depart || '—') + ' - ' + esc(t.back || '—') + '</span>' +
+          '<span class="ts-sub">' + esc(tripDayText(t)) + '</span></span></div>' +
+      '</div>' +
+      '<ul class="list">' + rows + '</ul>' +
+      '<button class="btn btn--primary btn--block" data-act="trip-add-student" data-id="' + esc(tid) + '">' + I.plus + ' إضافة طالب للرحلة</button>' +
+      '<button class="btn btn--ghost btn--block" data-act="trip-del" data-id="' + esc(tid) + '">' + I.trash + ' حذف الرحلة</button>' +
+    '</div>';
+  }
+
+  function viewVehicles() {
+    const vehicles = coll(state.vehicles).sort(byName);
+    const trips = coll(state.trips);
+
+    const rows = vehicles.length
+      ? vehicles.map(v => {
+          const used = trips.filter(t => t.vehicleId === v.id).length;
+          const seats = trips.filter(t => t.vehicleId === v.id).reduce((n, t) => n + tripCount(t.id), 0);
+          return '<li class="card row">' +
+            '<div class="veh-ico">' + I.van + '</div>' +
+            '<div class="grow"><div class="name nowrap">' + esc(v.name) + '</div>' +
+              '<div class="sub nowrap">' + esc(v.plate || 'من غير لوحة') + ' · سعة ' + esc(v.capacity) + '</div>' +
+              '<div class="sub nowrap">' + used + ' رحلة · ' + seats + ' طالب</div></div>' +
+            '<button class="icon-btn" data-act="vehicle-edit" data-id="' + esc(v.id) + '" title="تعديل">' + I.edit + '</button>' +
+            '<button class="icon-btn" data-act="vehicle-del" data-id="' + esc(v.id) + '" title="حذف">' + I.trash + '</button>' +
+          '</li>';
+        }).join('')
+      : '<div class="card empty"><div class="ico">' + I.van + '</div><b>مفيش عربيات</b><p>ضيف عربية الأول عشان تعمل رحلة.</p></div>';
+
+    return '<div class="stack">' +
+      '<div class="subhead">' +
+        '<button class="icon-btn" data-act="vehicles-back" title="رجوع">' + I.back + '</button>' +
+        '<h2>العربيات</h2>' +
+      '</div>' +
+      '<ul class="list">' + rows + '</ul>' +
+      '<button class="btn btn--primary btn--block" data-act="vehicle-new">' + I.plus + ' إضافة عربية</button>' +
+    '</div>';
   }
 
   function viewPayments() {
@@ -1226,14 +1572,15 @@
     else if (state.parentTab === 'me') body = viewParentMe(st, sid);
     else body = viewParentHome(st);
 
+    const green = state.parentTab === 'home' && !state.pview;
     appEl.innerHTML =
-      '<header class="topbar"><div class="topbar-inner">' +
-        '<div class="avatar">' + esc(initial(st.name)) + '</div>' +
+      '<header class="topbar' + (green ? ' topbar--green' : '') + '"><div class="topbar-inner">' +
+        '<div class="avatar' + (green ? ' avatar--white' : '') + '">' + esc(initial(st.name)) + '</div>' +
         '<div class="grow"><h1>' + esc(APP) + '</h1>' +
           '<div class="sub nowrap">' + esc(st.name || '') + (st.parentName ? ' · ' + esc(st.parentName) : '') + '</div></div>' +
-        '<button class="icon-btn bell-btn" data-act="pview" data-id="notif" title="الإشعارات">' + I.bell +
+        '<button class="icon-btn bell-btn' + (green ? ' icon-btn--light' : '') + '" data-act="pview" data-id="notif" title="الإشعارات">' + I.bell +
           (unread ? '<span class="bell-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' +
-        '<button class="icon-btn" data-act="signout" title="تسجيل الخروج">' + I.logout + '</button>' +
+        '<button class="icon-btn' + (green ? ' icon-btn--light' : '') + '" data-act="signout" title="تسجيل الخروج">' + I.logout + '</button>' +
       '</div></header>' +
       '<div class="shell shell--tabbar"><main>' + body + '</main></div>' +
       bottomNav(unread);
@@ -1266,17 +1613,26 @@
       '<h2>' + esc(title) + '</h2></div>';
   }
 
+  const TRIP_LINE = {
+    waiting: 'الطالب مستني الباص في الميعاد.',
+    picked: 'تم استلام الطالب من البيت.',
+    enroute: 'الباص في الطريق للمدرسة.',
+    arrived: 'تم وصول الطالب للمدرسة بنجاح.',
+    picked_after: 'تم استلام الطالب بعد المدرسة.'
+  };
+
   function viewParentHome(st) {
     const trip = st.trip || null;
     const meta = tripMeta(trip && trip.state);
     const log = sortByAtDesc(coll(state.tripLog)).filter(e => sameDay(e.at));
     const anns = sortByAtDesc(coll(state.anns));
     const seen = state.annSeen || 0;
-    const unread = anns.filter(a => (a.at || 0) > seen).length;
-    const latest = anns[0] || null;
+    const annUnread = anns.filter(a => (a.at || 0) > seen).length;
     const paidNow = currentMonthPaid(st);
-    const sub = (state.settings && state.settings.subscription) || {};
     const phone = ((state.settings && state.settings.contact) || {}).phone || '';
+    const sc = (state.settings && state.settings.schedule) || {};
+    const notifUnread = coll(state.notifs).filter(n => !n.read).length;
+    const line = TRIP_LINE[(trip && trip.state) || 'waiting'] || '';
 
     const logHtml = log.length
       ? '<ul class="tlog">' + log.map(e => {
@@ -1290,42 +1646,59 @@
 
     return '<div class="stack">' +
       studentSwitcher() +
-      '<div class="hello">' +
-        '<div class="hello-hi">أهلاً ' + esc(st.parentName || 'بيك') + '</div>' +
-        '<div class="hello-sub">متابعة رحلة ' + esc(st.name || 'الطالب') + ' النهاردة</div>' +
+      '<div class="hello-row">' +
+        '<div class="avatar avatar--lg">' + esc(initial(st.name)) + '</div>' +
+        '<div class="grow"><div class="hello-hi">أهلاً <b>' + esc(st.parentName || 'بيك') + '</b></div>' +
+          '<div class="hello-sub">ولي أمر الطالب ' + esc(st.name || '') + '</div></div>' +
       '</div>' +
 
-      '<div class="card trip-card">' +
-        '<div class="trip-top">' +
-          '<div class="trip-ico">' + I.bus + '</div>' +
-          '<div class="grow"><div class="name">حالة رحلة اليوم</div>' +
-            '<div class="sub">' + (trip && trip.at ? 'آخر تحديث ' + esc(fmtWhen(trip.at)) : 'لسه مفيش تحديث النهاردة') + '</div></div>' +
-          '<span class="chip chip--' + meta.cls + '">' + esc(meta.short) + '</span>' +
+      '<div class="card trip-card trip-card--v5">' +
+        '<div class="trip-head">' +
+          '<span class="chip chip--ok">' + I.check + ' رحلة اليوم</span>' +
+          '<span class="trip-when">' + (trip && trip.at ? esc(fmtWhen(trip.at)) : 'لسه مفيش تحديث') + '</span>' +
         '</div>' +
-        '<div class="trip-now">' + esc(meta.label) + '</div>' +
+        '<div class="trip-van">' + I.van + '</div>' +
+        '<div class="trip-state"><span class="trip-check">' + I.check + '</span>' + esc(meta.label) + '</div>' +
+        '<p class="trip-sentence">' + esc(line) + '</p>' +
+        '<div class="trip-meta">' +
+          '<span class="tm-item">' + I.clock + (trip && trip.at ? esc(fmtTime(trip.at)) : '—') + '</span>' +
+          '<span class="tm-item">' + I.cal + (trip && trip.at ? esc(fmtDay(trip.at)) : 'النهاردة') + '</span>' +
+        '</div>' +
         '<p class="hint">الحالة دي بتتسجل لما الإدارة تأكدها، وهي تسجيل إداري مش تأكيد استلام من السواق.</p>' +
         '<div class="trip-log-title">سجل الحالات</div>' + logHtml +
       '</div>' +
 
-      '<button class="card link-card" data-act="ptab" data-id="group">' +
-        '<span class="lc-ico">' + I.megaphone + '</span>' +
-        '<span class="grow"><span class="lc-name">الإعلانات</span>' +
-          '<span class="lc-sub">' + esc(latest ? String(latest.text || '').split('\n')[0].slice(0, 70) : 'مفيش إعلانات لسه') + '</span></span>' +
-        (unread ? '<span class="badge">' + unread + '</span>' : '<span class="lc-arrow">' + I.back + '</span>') +
-      '</button>' +
-
-      '<button class="card link-card" data-act="pview" data-id="sub">' +
-        '<span class="lc-ico">' + I.cash + '</span>' +
-        '<span class="grow"><span class="lc-name">الاشتراك الشهري</span>' +
-          '<span class="lc-sub">' + (paidNow ? 'مدفوع' + (sub.amount ? ' · ' + esc(sub.amount) + ' ج.م' : '') : 'غير مدفوع — راجع اشتراكي') + '</span></span>' +
-        '<span class="chip ' + (paidNow ? 'chip--ok' : 'chip--warn') + '">' + (paidNow ? 'مدفوع' : 'غير مدفوع') + '</span>' +
-      '</button>' +
+      '<div class="tiles">' +
+        '<button class="tile" data-act="pview" data-id="sub">' +
+          '<span class="tile-ico">' + I.cash + '</span>' +
+          '<span class="tile-t">الاشتراكات</span>' +
+          '<span class="tile-s ' + (paidNow ? 'ok' : 'warn') + '">' + (paidNow ? 'مدفوع' : 'غير مدفوع') + '</span>' +
+        '</button>' +
+        '<button class="tile" data-act="pview" data-id="notif">' +
+          '<span class="tile-ico">' + I.bell + '</span>' +
+          '<span class="tile-t">الإشعارات</span>' +
+          '<span class="tile-s ' + (notifUnread ? 'warn' : 'ok') + '">' + (notifUnread ? 'جديدة ' + notifUnread : 'مفيش جديد') + '</span>' +
+        '</button>' +
+        '<button class="tile" data-act="pview" data-id="schedule">' +
+          '<span class="tile-ico">' + I.clock + '</span>' +
+          '<span class="tile-t">مواعيدي</span>' +
+          '<span class="tile-s">' + esc(sc.depart || '06:45') + ' - ' + esc(sc.back || '14:30') + '</span>' +
+        '</button>' +
+        (phone
+          ? '<a class="tile" href="tel:' + esc(phone) + '">' +
+              '<span class="tile-ico">' + I.phone + '</span>' +
+              '<span class="tile-t">التواصل مع الإدارة</span>' +
+              '<span class="tile-s">اتصال مباشر</span></a>'
+          : '<button class="tile" data-act="ptab" data-id="chat">' +
+              '<span class="tile-ico">' + I.phone + '</span>' +
+              '<span class="tile-t">التواصل مع الإدارة</span>' +
+              '<span class="tile-s">رسالة</span></button>') +
+      '</div>' +
 
       '<div class="quick-row">' +
-        (phone
-          ? '<a class="btn btn--ghost grow" href="tel:' + esc(phone) + '">' + I.phone + ' اتصل بالإدارة</a>'
-          : '<button class="btn btn--ghost grow" data-act="ptab" data-id="chat">' + I.phone + ' اتصل بالإدارة</button>') +
         '<button class="btn btn--ghost grow" data-act="report-open">' + I.flag + ' بلّغ عن مشكلة</button>' +
+        '<button class="btn btn--ghost grow" data-act="ptab" data-id="group">' + I.megaphone + ' الجروب' +
+          (annUnread ? ' (' + annUnread + ')' : '') + '</button>' +
       '</div>' +
     '</div>';
   }
@@ -1602,8 +1975,7 @@
     const hol = Object.keys(holidays).sort();
 
     return '<div class="stack">' +
-      '<div class="subhead"><button class="icon-btn" data-act="tab" data-id="students" title="رجوع">' + I.back + '</button>' +
-        '<h2>الإعدادات</h2></div>' +
+      '<div class="subhead"><h2>الإعدادات</h2></div>' +
       '<form class="card" id="settingsForm">' +
         '<div class="card-title">' + I.clock + ' مواعيد الرحلة</div>' +
         '<div class="field"><label>وقت الذهاب للمدرسة</label>' +
@@ -1709,6 +2081,139 @@
   }
   function closeSheet() { modalRoot.innerHTML = ''; }
 
+  /* ---------------- نماذج الرحلات والعربيات ---------------- */
+  function openTripForm(tid) {
+    const t = tid ? (state.trips || {})[tid] : null;
+    const vehicles = coll(state.vehicles).sort(byName);
+    if (!vehicles.length) { toast('ضيف عربية الأول من «العربيات»', true); return; }
+    const sc = (state.settings && state.settings.schedule) || {};
+    const days = (t && t.days) || [0, 1, 2, 3, 4];
+
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>' + (tid ? 'تعديل الرحلة' : 'إنشاء رحلة جديدة') + '</h2>' +
+      '<p class="sheet-sub">الرحلة ليها عربية بسعة محددة، ومش هتقبل طلاب أكتر من السعة.</p>' +
+      '<form id="tripForm" data-tid="' + (tid ? esc(tid) : '') + '" novalidate>' +
+        '<div class="field"><label>اسم الرحلة / خط السير</label>' +
+          '<input class="input" name="name" value="' + esc(t ? t.name : '') + '" placeholder="مثال: خط سير رقم 4"></div>' +
+        '<div class="field"><label>العربية</label>' +
+          '<select class="input" name="vehicleId">' +
+            vehicles.map(v => '<option value="' + esc(v.id) + '"' + (t && t.vehicleId === v.id ? ' selected' : '') + '>' +
+              esc(v.name) + ' · سعة ' + esc(v.capacity) + '</option>').join('') +
+          '</select></div>' +
+        '<div class="field"><label>أيام الرحلة</label>' +
+          '<div class="day-grid">' + DAYS.map((d, i) =>
+            '<label class="day-opt"><input type="checkbox" name="day" value="' + i + '"' +
+            (days.indexOf(i) >= 0 ? ' checked' : '') + '><span>' + d + '</span></label>').join('') +
+          '</div></div>' +
+        '<div class="two-col">' +
+          '<div class="field"><label>الذهاب</label>' +
+            '<input class="input" type="time" dir="ltr" name="depart" value="' + esc(t ? t.depart : (sc.depart || '06:45')) + '"></div>' +
+          '<div class="field"><label>العودة</label>' +
+            '<input class="input" type="time" dir="ltr" name="back" value="' + esc(t ? t.back : (sc.back || '14:30')) + '"></div>' +
+        '</div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">' + (tid ? 'حفظ' : 'إنشاء الرحلة') + '</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  async function submitTrip(e) {
+    e.preventDefault();
+    const f = e.target;
+    const tid = f.dataset.tid;
+    const btn = f.querySelector('button[type="submit"]');
+    const days = Array.prototype.slice.call(f.querySelectorAll('input[name="day"]:checked')).map(x => Number(x.value));
+    const data = {
+      name: String(f.name.value || '').trim(),
+      vehicleId: String(f.vehicleId.value || ''),
+      days: days,
+      depart: String(f.depart.value || ''),
+      back: String(f.back.value || '')
+    };
+    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
+    try {
+      await state.backend.saveTrip(data, tid || null);
+      closeSheet();
+      state.tripView = '';
+      toast(tid ? 'تم حفظ الرحلة' : 'اتعملت رحلة جديدة');
+      render();
+    } catch (err) {
+      toast(errText(err), true);
+      if (btn) { btn.disabled = false; btn.textContent = tid ? 'حفظ' : 'إنشاء الرحلة'; }
+    }
+  }
+
+  function openVehicleForm(vid) {
+    const v = vid ? (state.vehicles || {})[vid] : null;
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>' + (vid ? 'تعديل العربية' : 'إضافة عربية') + '</h2>' +
+      '<p class="sheet-sub">الاسم والسعة هما اللي بيحددوا كام طالب يقدروا يركبوا الرحلة.</p>' +
+      '<form id="vehicleForm" data-vid="' + (vid ? esc(vid) : '') + '" novalidate>' +
+        '<div class="field"><label>اسم العربية</label>' +
+          '<input class="input" name="name" value="' + esc(v ? v.name : '') + '" placeholder="مثال: العربية الرابعة"></div>' +
+        '<div class="field"><label>اللوحة أو رقم خط السير <span class="muted">(اختياري)</span></label>' +
+          '<input class="input" name="plate" value="' + esc(v ? v.plate || '' : '') + '" placeholder="مثال: خط سير رقم 4"></div>' +
+        '<div class="field"><label>السعة (عدد الطلاب)</label>' +
+          '<input class="input" name="capacity" inputmode="numeric" type="number" min="1" max="60" value="' + esc(v ? v.capacity : '') + '" placeholder="14"></div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">' + (vid ? 'حفظ' : 'إضافة العربية') + '</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  async function submitVehicle(e) {
+    e.preventDefault();
+    const f = e.target;
+    const vid = f.dataset.vid;
+    const btn = f.querySelector('button[type="submit"]');
+    const data = {
+      name: String(f.name.value || '').trim(),
+      plate: String(f.plate.value || '').trim(),
+      capacity: f.capacity.value
+    };
+    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
+    try {
+      await state.backend.saveVehicle(data, vid || null);
+      closeSheet();
+      toast(vid ? 'تم حفظ العربية' : 'اتضافت عربية جديدة');
+      render();
+    } catch (err) {
+      toast(errText(err), true);
+      if (btn) { btn.disabled = false; btn.textContent = vid ? 'حفظ' : 'إضافة العربية'; }
+    }
+  }
+
+  function openTripAddStudent(tid) {
+    const t = (state.trips || {})[tid];
+    const veh = vehicleOf(t);
+    const cap = veh ? Number(veh.capacity || 0) : 0;
+    const free = cap ? Math.max(0, cap - tripCount(tid)) : null;
+    const list = coll(state.students).filter(x => !(x.route && x.route.id === tid)).sort(byName);
+
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>إضافة طالب للرحلة</h2>' +
+      '<p class="sheet-sub">' + esc(t ? t.name : '') +
+        (free == null ? '' : ' · فاضل ' + free + ' مكان') + '</p>' +
+      (list.length
+        ? '<ul class="pick-list">' + list.map(x =>
+            '<li><span class="avatar">' + esc(initial(x.name)) + '</span>' +
+              '<span class="grow"><span class="pl-name">' + esc(x.name) + '</span>' +
+                '<span class="pl-sub">' + esc(x.grade || '') +
+                (x.route ? ' · على ' + esc(x.route.name) : '') + '</span></span>' +
+              '<button class="btn btn--ghost btn--sm" data-act="trip-assign" data-id="' + esc(x.id) + '" data-tid="' + esc(tid) + '">إضافة</button>' +
+            '</li>').join('') + '</ul>'
+        : '<p class="hint">كل الطلاب على الرحلة دي خلاص.</p>') +
+      '<div class="sheet-actions"><button class="btn btn--ghost" type="button" data-act="close-sheet">إغلاق</button></div>'
+    );
+  }
+
   function openStudentSheet(sid) {
     const st = sid ? (state.students || {})[sid] : null;
     const editing = !!st;
@@ -1745,6 +2250,21 @@
                 '<span class="to-dot to-dot--' + t.cls + '"></span>' + esc(t.label) + '</button>').join('') + '</div>' +
               '<p class="hint">كل تغيير بيتسجل في سجل الحالات بالوقت واسم من سجّله، وبيوصل إشعار لولي الأمر.</p>' +
             '</div>'
+          : '') +
+        (editing
+          ? '<div class="field"><label>الرحلة / خط السير</label>' +
+              '<select class="input" name="tripId">' +
+                '<option value="">بدون رحلة</option>' +
+                coll(state.trips).sort(byName).map(t => {
+                  const veh = vehicleOf(t);
+                  const cap = veh ? Number(veh.capacity || 0) : 0;
+                  const n = tripCount(t.id);
+                  const sel = st.route && st.route.id === t.id;
+                  return '<option value="' + esc(t.id) + '"' + (sel ? ' selected' : '') + '>' +
+                    esc(t.name) + ' · ' + (cap ? n + ' من ' + cap : n + ' طالب') + '</option>';
+                }).join('') +
+              '</select>' +
+              '<p class="hint">لو العربية مليانة، الحفظ هيترفض وبتختار رحلة تانية.</p></div>'
           : '') +
         '<div class="field"><label>حالة الدفع</label>' +
           '<div class="card card--flat row" style="border:1.5px solid var(--line);padding:10px 14px">' +
@@ -1789,6 +2309,11 @@
       if (!MH.normPhone(data.parentPhone)) throw new Error('PHONE_REQUIRED');
       if (data.code.length < 6) throw new Error('CODE_SHORT');
       if (sid) {
+        const tripSel = form.querySelector('select[name="tripId"]');
+        if (tripSel) {
+          const cur = (((state.students || {})[sid] || {}).route || {}).id || '';
+          if ((tripSel.value || '') !== cur) await B.assignTrip(sid, tripSel.value || '');
+        }
         await B.updateStudent(sid, data);
         toast('تم حفظ التعديلات');
       } else {
@@ -1833,6 +2358,21 @@
       renderLogin();
       return;
     }
+    if (act === 'trips-seg') { state.tripSeg = id; render(); return; }
+    if (act === 'trip-detail') { state.tripView = id; state.vehiclesOpen = false; render(); return; }
+    if (act === 'trip-back') { state.tripView = ''; render(); return; }
+    if (act === 'vehicles-open') { state.vehiclesOpen = true; render(); return; }
+    if (act === 'vehicles-back') { state.vehiclesOpen = false; render(); return; }
+    if (act === 'trip-new') { openTripForm(''); return; }
+    if (act === 'trip-edit') { openTripForm(id); return; }
+    if (act === 'trip-add-student') { openTripAddStudent(id); return; }
+    if (act === 'trip-unassign') {
+      try { await B.assignTrip(id, ''); toast('اتشال من الرحلة'); }
+      catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (act === 'vehicle-new') { openVehicleForm(''); return; }
+    if (act === 'vehicle-edit') { openVehicleForm(id); return; }
     if (act === 'install-prompt') { await doInstallPrompt(); return; }
     if (act === 'install-later') { INSTALL.snooze(); refreshInstallUI(); return; }
     if (act === 'install-open') { openInstallSheet(); return; }
@@ -1863,6 +2403,8 @@
     if (act === 'tab') {
       state.tab = id;
       state.openChat = null;
+      state.tripView = '';
+      state.vehiclesOpen = false;
       render();
       return;
     }
@@ -2148,6 +2690,44 @@
     const act = el.dataset.act;
     const id = el.dataset.id;
 
+    if (act === 'trip-assign') {
+      const tid = el.dataset.tid;
+      try {
+        await state.backend.assignTrip(id, tid);
+        toast('اتضاف للرحلة');
+        openTripAddStudent(tid);
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (act === 'trip-del') {
+      confirmSheet({
+        title: 'حذف الرحلة',
+        body: 'الرحلة هتتشال، والطلاب اللي عليها هيفضلوا من غير رحلة.',
+        confirm: 'احذف',
+        danger: true,
+        onConfirm: async () => {
+          await state.backend.deleteTrip(id);
+          state.tripView = '';
+          toast('اتشالت الرحلة');
+          render();
+        }
+      });
+      return;
+    }
+    if (act === 'vehicle-del') {
+      confirmSheet({
+        title: 'حذف العربية',
+        body: 'لو فيه رحلات على العربية دي، لازم تنقلها لعربية تانية الأول.',
+        confirm: 'احذف',
+        danger: true,
+        onConfirm: async () => {
+          await state.backend.deleteVehicle(id);
+          toast('اتشالت العربية');
+          render();
+        }
+      });
+      return;
+    }
     if (act === 'install-prompt') {
       const r = await doInstallPrompt();
       if (modalRoot.querySelector('.sheet')) openInstallSheet();
@@ -2233,6 +2813,8 @@
 
   modalRoot.addEventListener('submit', async e => {
     if (e.target.id === 'studentForm') { submitStudent(e); return; }
+    if (e.target.id === 'tripForm') { submitTrip(e); return; }
+    if (e.target.id === 'vehicleForm') { submitVehicle(e); return; }
     if (e.target.id === 'reportForm') {
       e.preventDefault();
       const f = e.target;

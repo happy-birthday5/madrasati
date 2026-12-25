@@ -817,11 +817,17 @@
     }
 
     /* تعيين طالب لرحلة — بيرفض لو العربية مليانة */
-    async assignTrip(sid, tid) {
+    async assignTrip(sid, tid, scope) {
       const st = (await this.db.ref('students/' + sid).get()).val();
       if (!st) throw new Error('NOT_FOUND');
+      const dayScope = scope === 'day';
       if (!tid) {
+        if (dayScope) {
+          await this.db.ref('students/' + sid + '/routeDay').remove();
+          return { removed: true, scope: 'day' };
+        }
         await this.db.ref('students/' + sid + '/route').remove();
+        await this.db.ref('students/' + sid + '/routeDay').remove();
         return { removed: true };
       }
       const trip = (await this.db.ref('trips/' + tid).get()).val();
@@ -836,8 +842,24 @@
       const cap = veh && veh.capacity ? Number(veh.capacity) : 0;
       if (cap && onTrip + 1 > cap) throw new Error('TRIP_FULL');
       const route = this._routeOf(Object.assign({ id: tid }, trip), veh);
+      if (dayScope) {
+        const d = new Date();
+        const p2 = n => (n < 10 ? '0' + n : String(n));
+        const todayKey = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+        const day = Object.assign({}, route, { date: todayKey });
+        await this.db.ref('students/' + sid + '/routeDay').set(day);
+        return { route: day, scope: 'day' };
+      }
       await this.db.ref('students/' + sid + '/route').set(route);
+      await this.db.ref('students/' + sid + '/routeDay').remove();
       return { route: route, count: onTrip + 1, capacity: cap };
+    }
+
+    async resetAdminPassword(email) {
+      const em = String(email || '').trim();
+      if (!em) throw new Error('NO_EMAIL');
+      await this.auth.sendPasswordResetEmail(em);
+      return { sent: true };
     }
 
     async saveSettings(patch, byName) {

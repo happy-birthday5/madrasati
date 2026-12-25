@@ -23,7 +23,7 @@
       s5: { name: 'علي مصطفى كامل', parentName: 'مصطفى كامل', parentPhone: '01555667788', phone: '01555667788', family: '01555667788', grade: 'الخامس الابتدائي', code: '908341', paid: false, paidAt: null, active: true, createdAt: NOW - 21 * 24 * HOUR },
       s6: { name: 'نور الدين أحمد', parentName: 'أحمد فتحي', parentPhone: '01011223344', phone: '01011223344', family: '01011223344', grade: 'الثاني الابتدائي', code: '145729', paid: true, paidAt: NOW - 9 * 24 * HOUR, active: true, createdAt: NOW - 20 * 24 * HOUR },
       s7: { name: 'سلمى هشام فؤاد', parentName: 'هشام فؤاد', parentPhone: '01277889900', phone: '01277889900', family: '01277889900', grade: 'الثالث الابتدائي', code: '672095', paid: false, paidAt: null, active: true, createdAt: NOW - 16 * 24 * HOUR },
-      s8: { name: 'كريم طارق منصور', parentName: 'طارق منصور', parentPhone: '01166778899', phone: '01166778899', family: '01166778899', grade: 'السادس الابتدائي', code: '389416', paid: true, paidAt: NOW - 12 * 24 * HOUR, active: true, createdAt: NOW - 14 * 24 * HOUR },
+      s8: { name: 'كريم طارق منصور', parentName: 'طارق منصور', parentPhone: '01166778899', phone: '01166778899', family: '01166778899', grade: 'السادس الابتدائي', code: '389416', paid: true, paidAt: NOW - 12 * 24 * HOUR, active: true, suspended: true, createdAt: NOW - 14 * 24 * HOUR },
       s9: { name: 'حبيبة أشرف', parentName: 'أشرف عبد الرحيم', parentPhone: '01099887766', phone: '01099887766', family: '01099887766', grade: 'الأول الابتدائي', code: '523680', paid: false, paidAt: null, active: true, createdAt: NOW - 6 * 24 * HOUR }
     };
 
@@ -124,7 +124,7 @@
         note: 'الباص بيقف ٥ دقايق بس، ياريت الطالب يكون جاهز قبل الموعد.' },
       subscription: { amount: 300, renewalDay: 1 },
       contact: { phone: '01012345678' },
-      adminName: 'الإدارة',
+      adminName: 'أحمد',
       holidays: { '2026-12-25': 'إجازة عيد الميلاد', '2027-01-07': 'عيد الميلاد القبطي' },
       updatedAt: NOW - 6 * 24 * HOUR,
       updatedBy: 'الإدارة'
@@ -407,11 +407,14 @@
       this._emit();
     }
 
-    async assignTrip(sid, tid) {
+    async assignTrip(sid, tid, scope) {
       const st = this.store.students[sid];
       if (!st) throw new Error('NOT_FOUND');
+      const dayScope = scope === 'day';
       if (!tid) {
+        if (dayScope) { delete st.routeDay; this._emit(); return { removed: true, scope: 'day' }; }
         delete st.route;
+        delete st.routeDay;
         this._emit();
         return { removed: true };
       }
@@ -426,9 +429,22 @@
       const cap = veh && veh.capacity ? Number(veh.capacity) : 0;
       if (cap && onTrip + 1 > cap) throw new Error('TRIP_FULL');
       const route = this._routeOf(Object.assign({ id: tid }, trip), veh);
+      if (dayScope) {
+        const d = new Date();
+        const p2 = n => (n < 10 ? '0' + n : String(n));
+        const todayKey = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+        st.routeDay = Object.assign({}, route, { date: todayKey });
+        this._emit();
+        return { route: st.routeDay, scope: 'day' };
+      }
       st.route = route;
+      delete st.routeDay;
       this._emit();
       return { route: route, count: onTrip + 1, capacity: cap };
+    }
+
+    async resetAdminPassword() {
+      return { sent: true };
     }
 
     async createStudent(input) {
@@ -728,6 +744,6 @@
   }
 
   global.DemoBackend = DemoBackend;
-  global.__DEMO_PARAMS = { tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '', addphone: params.get('addphone') || '', seg: params.get('seg') || '', tripview: params.get('tripview') || '', vehicles: params.get('vehicles') || '' };
+  global.__DEMO_PARAMS = { login: params.get('login') || '', stu: params.get('stu') || '', assign: params.get('assign') || '', stuFilter: params.get('stufilter') || '', tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '', addphone: params.get('addphone') || '', seg: params.get('seg') || '', tripview: params.get('tripview') || '', vehicles: params.get('vehicles') || '' };
 
 })(window);

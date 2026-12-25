@@ -96,10 +96,12 @@
     const tripSeeds = {
       s1: [{ state: 'waiting', at: NOW - 50 * MIN }, { state: 'picked', at: NOW - 40 * MIN },
            { state: 'enroute', at: NOW - 30 * MIN }, { state: 'arrived', at: NOW - 20 * MIN }],
-      s2: [{ state: 'waiting', at: NOW - 50 * MIN }, { state: 'picked', at: NOW - 40 * MIN }],
+      s2: [{ state: 'waiting', at: NOW - 50 * MIN }, { state: 'picked', at: NOW - 40 * MIN },
+           { state: 'enroute', at: NOW - 8 * MIN }],
       s3: [{ state: 'waiting', at: NOW - 45 * MIN }],
       s4: [{ state: 'arrived', at: NOW - 25 * MIN }],
-      s5: [{ state: 'picked_after', at: NOW - 35 * MIN }]
+      s5: [{ state: 'picked_after', at: NOW - 35 * MIN }],
+      s6: [{ state: 'waiting', at: NOW - 45 * MIN }, { state: 'picked', at: NOW - 12 * MIN }]
     };
 
     Object.keys(students).forEach(sid => {

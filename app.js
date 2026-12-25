@@ -32,6 +32,7 @@
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.5 17 19 7"/></svg>',
     alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5S6.5 14 6.5 10z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>',
     empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z"/><path d="M4 8.5 12 13l8-4.5"/><path d="M12 13v7"/></svg>',
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>',
@@ -299,10 +300,10 @@
   /* حالات الرحلة — بالترتيب المعتمد */
   const TRIP = [
     { id: 'waiting', label: 'في انتظار التوصيل', short: 'انتظار', cls: 'mute' },
-    { id: 'picked', label: 'تم استلام الطالب', short: 'تم الاستلام', cls: 'info' },
-    { id: 'enroute', label: 'في الطريق إلى المدرسة', short: 'في الطريق', cls: 'info' },
-    { id: 'arrived', label: 'وصل المدرسة', short: 'وصل المدرسة', cls: 'ok' },
-    { id: 'picked_after', label: 'تم استلام الطالب بعد المدرسة', short: 'استلام بعد المدرسة', cls: 'ok' }
+    { id: 'picked', label: 'تم استلام الطالب من المنزل', short: 'من المنزل', cls: 'info' },
+    { id: 'enroute', label: 'في الطريق الآن', short: 'في الطريق', cls: 'info' },
+    { id: 'arrived', label: 'وصل المدرسة', short: 'وصل', cls: 'ok' },
+    { id: 'picked_after', label: 'تم استلام الطالب بعد المدرسة', short: 'بعد المدرسة', cls: 'ok' }
   ];
   const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -393,7 +394,9 @@
     notifNew: { zero: 'مفيش جديد', one: 'إشعار واحد جديد', two: 'إشعارين جداد', few: 'إشعارات جديدة', many: 'إشعار جديد' },
     van: { zero: 'مفيش عربيات', one: 'عربية واحدة', two: 'عربيتين', few: 'عربيات', many: 'عربية' },
     day: { zero: 'مفيش أيام', one: 'يوم واحد', two: 'يومين', few: 'أيام', many: 'يوم' },
-    msg: { zero: 'مفيش رسايل', one: 'رسالة واحدة', two: 'رسالتين', few: 'رسايل', many: 'رسالة' }
+    msg: { zero: 'مفيش رسايل', one: 'رسالة واحدة', two: 'رسالتين', few: 'رسايل', many: 'رسالة' },
+    min: { zero: 'دلوقتي', one: 'دقيقة', two: 'دقيقتين', few: 'دقايق', many: 'دقيقة' },
+    hour: { zero: 'دلوقتي', one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' }
   };
 
   function seatTxt(n) {
@@ -414,6 +417,32 @@
     if (n <= 10) return n + ' ' + f.few;
     return n + ' ' + f.many;
   }
+
+  /* «قبل 5 دقايق» — بتتحسب من وقت آخر تحديث */
+  function relTime(ts) {
+    if (!ts) return '';
+    const d = Date.now() - Number(ts);
+    if (d < 0) return 'دلوقتي';
+    const m = Math.round(d / 60000);
+    if (m < 1) return 'دلوقتي';
+    if (m < 60) return 'قبل ' + countOf(m, 'min');
+    const h = Math.round(m / 60);
+    if (h < 24) return 'قبل ' + countOf(h, 'hour');
+    return 'قبل ' + countOf(Math.round(h / 24), 'day');
+  }
+
+  /* الوضع الفاتح لولي الأمر — بيتحفظ على الجهاز */
+  function applyParentTheme() {
+    const on = !!state.parentLight;
+    document.body.classList.toggle('theme-light', on);
+  }
+  function loadParentTheme() {
+    try { state.parentLight = localStorage.getItem('madrasati.parentLight') === '1'; } catch (err) { state.parentLight = false; }
+  }
+
+  /* حالة الطالب الحالية في الرحلة */
+  function stuState(s) { return (s && s.trip && s.trip.state) || 'waiting'; }
+  function stuStateAt(s) { return (s && s.trip && s.trip.at) || 0; }
   /* ---------- الصور: ضغط على الجهاز قبل الحفظ ---------- */
   const IMG_MAX_SIDE = 1000;
   const IMG_LIMIT = 120 * 1024;
@@ -544,6 +573,7 @@
     notifSeg: 'all',
     annSeg: 'ann',
     adminLight: false,
+    parentLight: false,
     adminNotif: false,
     _lastAdminUnread: 0
   };
@@ -619,6 +649,7 @@
 
   function boot() {
     if (/[?&]still=1/.test(location.search)) document.documentElement.classList.add('no-anim');
+    loadParentTheme();
     showSplash(/[?&]splash=1/.test(location.search));
     const demo = window.DemoBackend && /[?&]demo=1/.test(location.search);
     state.demo = demo;
@@ -861,34 +892,34 @@
   const LOGIN_ART =
     '<svg class="art-svg" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' +
       '<defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0" stop-color="#effaf4"/><stop offset="1" stop-color="#d5eee3"/></linearGradient></defs>' +
+        '<stop offset="0" stop-color="#17140e"/><stop offset="1" stop-color="#0d0c09"/></linearGradient></defs>' +
       '<rect width="360" height="200" fill="url(#skyG)"/>' +
-      '<circle cx="303" cy="40" r="17" fill="#ffffff" opacity=".9"/>' +
-      '<ellipse cx="72" cy="34" rx="27" ry="12" fill="#ffffff" opacity=".85"/>' +
-      '<ellipse cx="100" cy="40" rx="18" ry="9" fill="#ffffff" opacity=".7"/>' +
-      '<rect x="196" y="60" width="132" height="92" rx="9" fill="#ffffff"/>' +
-      '<rect x="196" y="52" width="132" height="14" rx="6" fill="#0f7a63" opacity=".22"/>' +
-      '<g fill="#0f7a63" opacity=".28">' +
+      '<circle cx="303" cy="40" r="17" fill="#1c1811" opacity=".9"/>' +
+      '<ellipse cx="72" cy="34" rx="27" ry="12" fill="#1c1811" opacity=".85"/>' +
+      '<ellipse cx="100" cy="40" rx="18" ry="9" fill="#1c1811" opacity=".7"/>' +
+      '<rect x="196" y="60" width="132" height="92" rx="9" fill="#1c1811"/>' +
+      '<rect x="196" y="52" width="132" height="14" rx="6" fill="#d6b26a" opacity=".22"/>' +
+      '<g fill="#d6b26a" opacity=".28">' +
         '<rect x="210" y="76" width="20" height="16" rx="3"/><rect x="240" y="76" width="20" height="16" rx="3"/>' +
         '<rect x="270" y="76" width="20" height="16" rx="3"/><rect x="300" y="76" width="18" height="16" rx="3"/>' +
         '<rect x="210" y="102" width="20" height="16" rx="3"/><rect x="240" y="102" width="20" height="16" rx="3"/>' +
         '<rect x="270" y="102" width="20" height="16" rx="3"/><rect x="300" y="102" width="18" height="16" rx="3"/>' +
       '</g>' +
-      '<rect x="252" y="124" width="26" height="28" rx="4" fill="#0f7a63" opacity=".45"/>' +
-      '<circle cx="150" cy="132" r="16" fill="#0f7a63" opacity=".22"/>' +
-      '<rect x="147" y="132" width="6" height="22" rx="3" fill="#0f7a63" opacity=".35"/>' +
-      '<circle cx="176" cy="140" r="11" fill="#0f7a63" opacity=".18"/>' +
-      '<rect y="152" width="360" height="48" fill="#cbe9dc"/>' +
-      '<rect y="176" width="360" height="7" fill="#ffffff" opacity=".6"/>' +
+      '<rect x="252" y="124" width="26" height="28" rx="4" fill="#d6b26a" opacity=".45"/>' +
+      '<circle cx="150" cy="132" r="16" fill="#d6b26a" opacity=".22"/>' +
+      '<rect x="147" y="132" width="6" height="22" rx="3" fill="#d6b26a" opacity=".35"/>' +
+      '<circle cx="176" cy="140" r="11" fill="#d6b26a" opacity=".18"/>' +
+      '<rect y="152" width="360" height="48" fill="#141109"/>' +
+      '<rect y="176" width="360" height="7" fill="#d6b26a" opacity=".25"/>' +
       '<g transform="translate(26,112)">' +
-        '<rect x="0" y="6" width="128" height="42" rx="11" fill="#ffffff"/>' +
-        '<rect x="8" y="13" width="32" height="17" rx="4" fill="#a9dccb"/>' +
-        '<rect x="46" y="13" width="28" height="17" rx="4" fill="#a9dccb"/>' +
-        '<rect x="80" y="13" width="26" height="17" rx="4" fill="#a9dccb"/>' +
-        '<rect x="0" y="36" width="128" height="6" fill="#0f7a63" opacity=".22"/>' +
-        '<circle cx="28" cy="48" r="9.5" fill="#22332d"/><circle cx="28" cy="48" r="4" fill="#d5eee3"/>' +
-        '<circle cx="100" cy="48" r="9.5" fill="#22332d"/><circle cx="100" cy="48" r="4" fill="#d5eee3"/>' +
-        '<circle cx="122" cy="24" r="3.4" fill="#f6c453"/>' +
+        '<rect x="0" y="6" width="128" height="42" rx="11" fill="#1c1811"/>' +
+        '<rect x="8" y="13" width="32" height="17" rx="4" fill="#3a3020"/>' +
+        '<rect x="46" y="13" width="28" height="17" rx="4" fill="#3a3020"/>' +
+        '<rect x="80" y="13" width="26" height="17" rx="4" fill="#3a3020"/>' +
+        '<rect x="0" y="36" width="128" height="6" fill="#d6b26a" opacity=".22"/>' +
+        '<circle cx="28" cy="48" r="9.5" fill="#0a0906"/><circle cx="28" cy="48" r="4" fill="#0d0c09"/>' +
+        '<circle cx="100" cy="48" r="9.5" fill="#0a0906"/><circle cx="100" cy="48" r="4" fill="#0d0c09"/>' +
+        '<circle cx="122" cy="24" r="3.4" fill="#f3dfae"/>' +
       '</g>' +
     '</svg>';
 
@@ -1142,6 +1173,7 @@
 
   function renderAdmin() {
     document.body.classList.add('is-admin');
+    document.body.classList.remove('theme-light');
     appEl.innerHTML =
       '<div class="admin' + (state.adminLight ? ' admin--light' : '') + '">' +
         adminHead() +
@@ -1278,6 +1310,9 @@
     const paidNow = currentMonthPaid(s);
     const renewDay = Number((((state.settings || {}).subscription) || {}).renewDay || 1);
     const renew = fmtDay(nextRenewal(renewDay).getTime());
+    const st = stuState(s);
+    const stMeta = tripMeta(st);
+    const stAt = stuStateAt(s);
 
     const line = (icon, label, value) =>
       '<div class="a-line">' +
@@ -1310,6 +1345,23 @@
               '<div class="a-name">' + (paidNow ? 'الاشتراك مفعل' : 'الاشتراك متأخر') + '</div>' +
               '<div class="a-sub-t">' + (paidNow ? 'مدفوع حتى ' + renew : 'محتاج دفع قبل ' + renew) + '</div>' +
             '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="a-card">' +
+          '<div class="a-card-h">' + I.route + ' حالة الرحلة الآن</div>' +
+          '<div class="a-sub-row">' +
+            '<span class="a-check a-check--state' + (st === 'arrived' || st === 'picked_after' ? ' on' : '') + '">' +
+              (st === 'arrived' || st === 'picked_after' ? I.check : I.clock) + '</span>' +
+            '<div class="grow">' +
+              '<div class="a-name">' + esc(stMeta.label) + '</div>' +
+              '<div class="a-sub-t">' + (stAt
+                ? 'آخر تحديث ' + esc(relTime(stAt)) + ' · ' + esc((s.trip && s.trip.byName) || 'الإدارة')
+                : 'لسه محدش سجل حالة للطالب النهاردة') + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="a-states">' + TRIP.map(m =>
+            '<button class="a-state' + (m.id === st ? ' on' : '') + '" data-act="trip-quick" data-id="' + esc(sid) + '" data-state="' + m.id + '">' +
+              '<span class="a-state-d a-state-d--' + m.cls + '"></span>' + esc(m.short) + '</button>').join('') +
           '</div>' +
         '</div>' +
         '<button class="a-btn a-btn--gold" data-act="student-open" data-id="' + esc(sid) + '">' + I.edit + ' تعديل البيانات</button>' +
@@ -1618,6 +1670,13 @@
         '<div class="grow"><div class="a-status-t">' + esc(statusTitle) + '</div>' +
         '<div class="a-status-d">' + esc(statusSub) + ' · ' + esc(weekdayAr()) + ' ' + esc(fmtDay(Date.now())) + '</div></div>' +
       '</div>' +
+      (students.length
+        ? '<div class="a-counts">' +
+            '<span class="a-count"><b>' + esc(String(students.filter(x => stuState(x) === 'picked').length)) + '</b> من المنزل</span>' +
+            '<span class="a-count"><b>' + esc(String(students.filter(x => stuState(x) === 'enroute').length)) + '</b> في الطريق</span>' +
+            '<span class="a-count"><b>' + esc(String(students.filter(x => stuState(x) === 'arrived' || stuState(x) === 'picked_after').length)) + '</b> وصلوا</span>' +
+          '</div>'
+        : '') +
       '<div class="a-sec-t">أقسام سريعة</div>' +
       '<div class="a-quicks">' +
         quick('tab', 'trips', I.van, 'إدارة الرحلات') +
@@ -1740,13 +1799,18 @@
     const free = cap ? Math.max(0, cap - list.length) : null;
 
     const rows = list.length
-      ? list.map(x =>
-          '<li class="card row">' +
+      ? list.map(x => {
+          const m = tripMeta(stuState(x));
+          const at = stuStateAt(x);
+          return '<li class="card row">' +
             '<div class="avatar">' + esc(initial(x.name)) + '</div>' +
             '<div class="grow"><div class="name nowrap">' + esc(x.name) + '</div>' +
-              '<div class="sub nowrap">' + esc(x.grade || 'من غير صف') + '</div></div>' +
+              '<button class="st-btn st-btn--' + m.cls + '" data-act="trip-open" data-id="' + esc(x.id) + '">' +
+                '<span class="st-dot st-dot--' + m.cls + '"></span>' + esc(m.short) +
+                (at ? ' · ' + esc(relTime(at)) : '') + '</button></div>' +
             '<button class="icon-btn" data-act="trip-unassign" data-id="' + esc(x.id) + '" title="إزالة من الرحلة">' + I.close + '</button>' +
-          '</li>').join('')
+          '</li>';
+        }).join('')
       : '<div class="card empty"><div class="ico">' + I.users + '</div><b>مفيش طلاب على الرحلة دي</b><p>ضيف طلاب من الزرار اللي تحت.</p></div>';
 
     return '<div class="stack">' +
@@ -2088,6 +2152,7 @@
 
   function renderParent() {
     document.body.classList.remove('is-admin');
+    applyParentTheme();
     const st = (state.auth && state.auth.student) || {};
     const sid = state.auth && state.auth.sid;
     const unread = parentUnread();
@@ -2162,6 +2227,7 @@
     const sc = (state.settings && state.settings.schedule) || {};
     const notifUnread = coll(state.notifs).filter(n => !n.read).length;
     const line = TRIP_LINE[(trip && trip.state) || 'waiting'] || '';
+    const curIdx = Math.max(0, TRIP.map(x => x.id).indexOf((trip && trip.state) || 'waiting'));
 
     const logHtml = log.length
       ? '<ul class="tlog">' + log.map(e => {
@@ -2189,6 +2255,12 @@
         '<div class="trip-van">' + I.van + '</div>' +
         '<div class="trip-state"><span class="trip-check">' + I.check + '</span>' + esc(meta.label) + '</div>' +
         '<p class="trip-sentence">' + esc(line) + '</p>' +
+        (trip && trip.at ? '<div class="trip-updated">آخر تحديث ' + esc(relTime(trip.at)) +
+          (trip.byName ? ' · ' + esc(trip.byName) : '') + '</div>' : '') +
+        '<div class="tsteps">' + TRIP.map((m, i) =>
+          '<div class="tstep' + (i < curIdx ? ' done' : '') + (i === curIdx ? ' now' : '') + '">' +
+            '<span class="tstep-d"></span><span class="tstep-l">' + esc(m.short) + '</span></div>').join('') +
+        '</div>' +
         '<div class="trip-meta">' +
           '<span class="tm-item">' + I.clock + (trip && trip.at ? esc(fmtTime(trip.at)) : '—') + '</span>' +
           '<span class="tm-item">' + I.cal + (trip && trip.at ? esc(fmtDay(trip.at)) : 'النهاردة') + '</span>' +
@@ -2438,6 +2510,8 @@
           (INSTALL.isInstalled() ? '<span class="sub">متثبت بالفعل</span>' : '') + '</span><span class="lc-arrow">' + I.back + '</span></button>' +
         (phone ? '<a class="menu-row" href="tel:' + esc(phone) + '"><span>' + I.phone + '</span><span class="grow">اتصل بالإدارة</span><span class="lc-arrow">' + I.back + '</span></a>' : '') +
         '<button class="menu-row" data-act="report-open"><span>' + I.flag + '</span><span class="grow">بلّغ عن مشكلة</span><span class="lc-arrow">' + I.back + '</span></button>' +
+        '<div class="menu-row"><span>' + I.sun + '</span><span class="grow">الوضع الفاتح</span>' +
+          '<label class="switch"><input type="checkbox" data-act="parent-light"' + (state.parentLight ? ' checked' : '') + '><span></span></label></div>' +
       '</div>' +
       '<button class="btn btn--ghost btn--block" data-act="signout">' + I.logout + ' تسجيل الخروج</button>' +
       '<p class="hint" style="text-align:center">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.1') + '</p>' +
@@ -3428,6 +3502,23 @@
     const act = el.dataset.act;
     if (act === 'assign-pick') { state.assignPick = el.value; render(); return; }
     if (act === 'assign-scope') { state.assignScope = el.value; return; }
+    if (act === 'parent-light') {
+      state.parentLight = !!el.checked;
+      try { localStorage.setItem('madrasati.parentLight', state.parentLight ? '1' : '0'); } catch (err) {}
+      applyParentTheme();
+      render();
+      return;
+    }
+    if (act === 'trip-quick') {
+      const sid2 = id;
+      const nextState = el.dataset.state;
+      try {
+        await state.backend.setTripState(sid2, nextState, adminName());
+        toast('اتسجلت الحالة: ' + tripMeta(nextState).label);
+        render();
+      } catch (err) { toast(errText(err), true); }
+      return;
+    }
     if (act === 'admin-light') {
       state.adminLight = !!el.checked;
       try { localStorage.setItem('madrasati.adminLight', state.adminLight ? '1' : '0'); } catch (err) {}

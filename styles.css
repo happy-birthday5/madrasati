@@ -4,31 +4,59 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 :root{
-  --bg:#f4f6f4;
-  --surface:#ffffff;
-  --surface-2:#fbfcfb;
-  --ink:#14201c;
-  --ink-2:#3c4a45;
-  --muted:#71807a;
-  --line:#e5e9e6;
-  --line-2:#eef1ef;
+  /* v6.2 — الثيم الذهبي للتطبيق كله (ولي الأمر والأدمن) */
+  --bg:#0a0a0c;
+  --surface:#16161a;
+  --surface-2:#1c1c22;
+  --ink:#f6f1e6;
+  --ink-2:#ded8ca;
+  --muted:#9b968c;
+  --line:rgba(214,178,106,.16);
+  --line-2:rgba(214,178,106,.10);
 
-  --brand:#0e7c6b;
-  --brand-deep:#0a5f52;
-  --brand-soft:#e7f3f0;
+  --brand:#d6b26a;
+  --brand-deep:#f3dfae;
+  --brand-soft:rgba(214,178,106,.14);
+  --on-brand:#1a1408;
+  --raise:rgba(255,255,255,.05);
 
-  --ok:#15803d;
-  --ok-soft:#e9f6ee;
-  --warn:#b45309;
-  --warn-soft:#fdf4e6;
-  --danger:#b3261e;
-  --danger-soft:#fdeceb;
+  --ok:#45c08a;
+  --ok-soft:rgba(69,192,138,.14);
+  --warn:#e2a33c;
+  --warn-soft:rgba(226,163,60,.16);
+  --danger:#e0705f;
+  --danger-soft:rgba(224,112,95,.16);
 
   --radius:18px;
   --radius-sm:12px;
-  --shadow:0 1px 2px rgba(16,24,20,.04), 0 10px 28px -12px rgba(16,24,20,.14);
-  --shadow-lg:0 18px 50px -18px rgba(16,24,20,.30);
+  --shadow:0 1px 2px rgba(0,0,0,.35), 0 10px 28px -12px rgba(0,0,0,.6);
+  --shadow-lg:0 18px 50px -18px rgba(0,0,0,.7);
   --safe-b:env(safe-area-inset-bottom, 0px);
+}
+
+/* الوضع الفاتح لولي الأمر — نفس الذهبي على خلفية كريمي */
+body.theme-light{
+  --bg:#f7f3ea;
+  --surface:#fffdf8;
+  --surface-2:#f3ece0;
+  --ink:#221d14;
+  --ink-2:#3c3427;
+  --muted:#7b7466;
+  --line:rgba(168,132,63,.22);
+  --line-2:rgba(168,132,63,.12);
+  --brand:#a8843f;
+  --brand-deep:#7d6128;
+  --brand-soft:rgba(168,132,63,.12);
+  --on-brand:#fffdf8;
+  --raise:rgba(120,90,20,.05);
+  --ok:#2f7d54;
+  --ok-soft:#e9f4ee;
+  --warn:#a26a12;
+  --warn-soft:#fbf1e0;
+  --danger:#b3453a;
+  --danger-soft:#fbeceb;
+  --shadow:0 1px 2px rgba(60,44,10,.05), 0 10px 28px -12px rgba(60,44,10,.16);
+  --shadow-lg:0 18px 50px -18px rgba(60,44,10,.24);
 }
 
 html, body{ margin:0; padding:0; }
@@ -918,14 +946,21 @@ main{ padding-bottom:8px; }
    v5 — الهوية الجديدة: أخضر غامق، أسطح نعناعية، كروت بيضاء كبيرة الحواف
    ============================================================ */
 :root{
-  --brand:#0f7a63;
-  --brand-deep:#0a5f4e;
-  --brand-soft:#e6f5ee;
-  --mint:#eef8f2;
-  --mint-2:#f5fbf7;
+  --brand:#d6b26a;
+  --brand-deep:#f3dfae;
+  --brand-soft:rgba(214,178,106,.14);
+  --mint:#121216;
+  --mint-2:#0a0a0c;
   --radius:20px;
   --radius-sm:14px;
-  --shadow:0 1px 2px rgba(16,24,20,.05), 0 12px 30px -16px rgba(11,80,64,.28);
+  --shadow:0 1px 2px rgba(0,0,0,.35), 0 12px 30px -16px rgba(0,0,0,.6);
+}
+body.theme-light{
+  --brand:#a8843f;
+  --brand-deep:#7d6128;
+  --brand-soft:rgba(168,132,63,.12);
+  --mint:#f3ece0;
+  --mint-2:#f7f3ea;
 }
 body{ background:var(--mint-2); }
 
@@ -1909,3 +1944,234 @@ body.is-admin .sheet .notice { background: #23231a; color: #f6f1e6; }
   display: flex; align-items: center; min-height: 44px;
   color: var(--txt); background: rgba(255, 255, 255, .04);
 }
+
+/* ============================================================
+   النسخة 6.2 — الذهبي للتطبيق كله + حالات الرحلة
+   ============================================================ */
+
+/* خلفية بلمعة ذهبية خفيفة */
+body{
+  background:
+    radial-gradient(120% 55% at 100% 0%, rgba(214,178,106,.10), transparent 62%),
+    radial-gradient(90% 45% at 0% 100%, rgba(214,178,106,.07), transparent 62%),
+    var(--bg);
+  color: var(--ink);
+}
+body.theme-light{
+  background:
+    radial-gradient(120% 55% at 100% 0%, rgba(168,132,63,.10), transparent 62%),
+    radial-gradient(90% 45% at 0% 100%, rgba(168,132,63,.06), transparent 62%),
+    var(--bg);
+}
+
+/* عناصر كانت بألوان فاتحة ثابتة */
+.tabs, .seg{ background: var(--raise); }
+.input, .textarea, select.input{
+  background: var(--raise);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.input:focus, .textarea:focus{
+  background: var(--raise);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(214,178,106,.16);
+}
+.input::placeholder, .textarea::placeholder{ color: var(--muted); }
+.btn--primary{ color: var(--on-brand); box-shadow: 0 10px 22px -12px rgba(214,178,106,.5); }
+.badge{ color: var(--on-brand); }
+.bubble--me{ color: var(--on-brand); }
+.send-btn{ color: var(--on-brand); }
+.chip--mute{ background: var(--raise); color: var(--muted); }
+.empty .ico{ background: var(--raise); color: var(--muted); }
+.foot{ color: var(--muted); }
+.toast{ background: #23221a; color: var(--ink); border: 1px solid var(--line); }
+.toast--bad{ background: #2a1c18; }
+.tb-dot{ border-color: var(--surface); }
+.switch span{ background: rgba(255,255,255,.16); }
+body.theme-light .switch span{ background: rgba(120,90,20,.18); }
+.switch span::after{ background: #f6f1e6; }
+body.theme-light .switch span::after{ background: #fffdf8; }
+.card, .row, .sheet, .login-card{ background: var(--surface); border-color: var(--line); }
+.subhead h2, .card-title, .name{ color: var(--ink); }
+.hint, .sub, .meta{ color: var(--muted); }
+.sheet h2{ color: var(--ink); }
+.overlay{ background: rgba(0,0,0,.62); }
+body.theme-light .overlay{ background: rgba(40,28,6,.4); }
+.day-opt{ background: var(--raise); border-color: var(--line); color: var(--ink); }
+.trip-card{ background: var(--surface); border-color: var(--line); }
+.brand-mark{ color: var(--on-brand); }
+
+/* ---------- شريحة حالة في كشف الرحلة ---------- */
+.st-btn{
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 3px; padding: 3px 9px; border-radius: 99px;
+  font-size: 11.5px; font-weight: 700;
+  background: var(--raise); color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+.st-btn:active{ transform: scale(.98); }
+.st-dot{ width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.st-dot--ok{ background: var(--ok); }
+.st-dot--info{ background: var(--brand); }
+.st-dot--mute{ background: var(--muted); }
+.st-btn--ok{ color: var(--ok); border-color: rgba(69,192,138,.3); }
+.st-btn--info{ color: var(--brand); border-color: rgba(214,178,106,.34); }
+body.theme-light .st-btn--ok{ border-color: rgba(47,125,84,.28); }
+body.theme-light .st-btn--info{ border-color: rgba(168,132,63,.34); }
+
+/* ---------- أزرار الحالة السريعة في ملف الطالب ---------- */
+.admin .a-states{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.admin .a-state{
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 11px; border-radius: 99px;
+  font-size: 12px; font-weight: 700;
+  background: rgba(255,255,255,.04); color: var(--muted);
+  border: 1px solid var(--line);
+}
+.admin .a-state.on{ background: rgba(214,178,106,.16); color: var(--gold2); border-color: rgba(214,178,106,.45); }
+.admin--light .a-state{ background: rgba(120,90,20,.05); }
+.admin--light .a-state.on{ background: rgba(168,132,63,.14); color: var(--gold-d); }
+.admin .a-state-d{ width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.admin .a-state-d--ok{ background: var(--ok); }
+.admin .a-state-d--info{ background: var(--gold); }
+
+/* ---------- عدّادات الحالة في لوحة التحكم ---------- */
+.admin .a-counts{
+  display: flex; gap: 8px; margin-top: -4px;
+}
+.admin .a-count{
+  flex: 1 1 0; min-width: 0; text-align: center;
+  padding: 8px 6px; border-radius: 12px;
+  background: rgba(255,255,255,.03); border: 1px solid var(--line);
+  font-size: 11px; color: var(--muted);
+}
+.admin .a-count b{ display: block; font-size: 15px; color: var(--txt); font-weight: 800; }
+.admin--light .a-count{ background: rgba(120,90,20,.04); }
+
+/* ---------- شريط الحالة لولي الأمر ---------- */
+.trip-updated{ font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.tsteps{
+  display: flex; align-items: flex-start; gap: 2px;
+  margin: 14px 0 2px; padding-top: 12px; border-top: 1px solid var(--line);
+}
+.tstep{ flex: 1 1 0; min-width: 0; text-align: center; position: relative; }
+.tstep-d{
+  display: block; width: 10px; height: 10px; border-radius: 50%;
+  margin: 0 auto 6px; background: rgba(255,255,255,.14);
+  border: 1px solid var(--line);
+}
+body.theme-light .tstep-d{ background: rgba(120,90,20,.14); }
+.tstep.done .tstep-d{ background: var(--ok); border-color: transparent; }
+.tstep.now .tstep-d{ background: var(--brand); border-color: transparent; box-shadow: 0 0 0 4px rgba(214,178,106,.18); }
+.tstep-l{ display: block; font-size: 9.5px; line-height: 1.35; color: var(--muted); }
+.tstep.done .tstep-l{ color: var(--ink-2); }
+.tstep.now .tstep-l{ color: var(--brand); font-weight: 800; }
+
+/* ---------- أسطح كانت خضرا أو فاتحة → ذهبي ---------- */
+.topbar{
+  background: rgba(10,10,12,.88);
+  border-bottom: 1px solid var(--line);
+}
+body.theme-light .topbar{ background: rgba(250,245,235,.92); }
+
+.topbar--green{
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(214,178,106,.18), transparent 60%),
+    linear-gradient(165deg,#191712,#0b0a08);
+  border-bottom: 1px solid var(--line);
+}
+.topbar--green h1{ color: var(--brand-deep); }
+.topbar--green .sub{ color: var(--muted); }
+.topbar--green .bell-dot{ background: var(--brand); color: var(--on-brand); }
+.avatar--white{ background: rgba(214,178,106,.18); color: var(--brand-deep); }
+.icon-btn--light{ background: rgba(214,178,106,.14); color: var(--brand-deep); }
+.icon-btn--light:hover{ background: rgba(214,178,106,.24); }
+
+body.theme-light .topbar--green{
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(168,132,63,.16), transparent 60%),
+    linear-gradient(165deg,#fffdf8,#f4ece0);
+  border-bottom: 1px solid var(--line);
+}
+body.theme-light .avatar--white{ background: rgba(168,132,63,.14); color: var(--brand-deep); }
+body.theme-light .icon-btn--light{ background: rgba(168,132,63,.12); color: var(--brand-deep); }
+
+.tabbar{
+  background: rgba(12,12,15,.95);
+  border-top: 1px solid var(--line);
+}
+body.theme-light .tabbar{ background: rgba(255,253,248,.96); }
+
+.sw-btn{ background: var(--surface); }
+.sw-av{ background: var(--raise); color: var(--brand-deep); }
+.sw-btn.on .sw-av{ background: rgba(214,178,106,.22); }
+body.theme-light .sw-btn.on .sw-av{ background: rgba(168,132,63,.16); }
+
+.trip-van{
+  background: linear-gradient(160deg, rgba(214,178,106,.16), rgba(214,178,106,.04));
+  color: var(--brand);
+}
+body.theme-light .trip-van{
+  background: linear-gradient(160deg, rgba(168,132,63,.14), rgba(168,132,63,.04));
+}
+.trip-check{ color: var(--on-brand); }
+
+.brand-mark{
+  background: linear-gradient(145deg, #f3dfae, #b08d47);
+  color: #1a1408;
+  box-shadow: 0 14px 30px -14px rgba(214,178,106,.5);
+}
+.splash{
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(214,178,106,.18), transparent 62%),
+    linear-gradient(160deg,#14120d,#080706);
+  color: var(--brand-deep);
+}
+.splash-mark{ background: rgba(214,178,106,.14); border-color: rgba(214,178,106,.3); }
+.splash-mark svg{ color: var(--brand-deep); }
+.splash-sub{ color: var(--muted); }
+.splash-road{
+  background: radial-gradient(120% 100% at 50% 120%, rgba(214,178,106,.22), rgba(214,178,106,0) 70%);
+}
+
+/* أزرار ذهبية بنص غامق */
+.btn--primary{ color: var(--on-brand); }
+.trip-check svg{ color: #14210f; }
+.bell-dot{ color: var(--on-brand); }
+
+/* ---------- شارات وحالات بالذهبي بدل الأخضر ---------- */
+.chip--ok{ background: var(--brand-soft); color: var(--brand-deep); }
+.trip-check{ background: var(--brand); color: var(--on-brand); }
+.tlog-dot--ok, .tlog-dot--info{ background: var(--brand); }
+.tstep.done .tstep-d{ background: rgba(214,178,106,.6); border-color: transparent; }
+.st-dot--ok, .st-dot--info{ background: var(--brand); }
+.st-btn--ok, .st-btn--info{ color: var(--brand); border-color: rgba(214,178,106,.34); }
+.ok-t{ color: var(--brand); }
+.install-ok{ color: var(--brand-deep); background: var(--brand-soft); }
+.install-ok svg{ color: var(--brand); }
+
+.admin .a-tag--ok{ background: rgba(214,178,106,.16); color: var(--gold2); }
+.admin--light .a-tag--ok{ background: rgba(168,132,63,.14); color: var(--gold-d); }
+.admin .a-status:not(.a-status--warn):not(.a-status--muted){
+  border-color: rgba(214,178,106,.28);
+  background: rgba(214,178,106,.07);
+}
+.admin .a-status:not(.a-status--warn):not(.a-status--muted) .a-status-i{
+  background: rgba(214,178,106,.18); color: var(--gold);
+}
+.admin .a-check.on{ background: rgba(214,178,106,.18); color: var(--gold2); }
+.admin--light .a-check.on{ background: rgba(168,132,63,.14); color: var(--gold-d); }
+
+.admin .a-check--state{ background: rgba(214,178,106,.14); color: var(--gold); }
+.admin .a-check--state.on{ background: rgba(214,178,106,.22); color: var(--gold2); }
+.admin--light .a-check--state{ background: rgba(168,132,63,.12); color: var(--gold-d); }
+.admin .a-state-d--ok{ background: var(--gold); }
+.admin .a-state-d--info{ background: var(--gold2); }
+.img-chip{ background: var(--raise); border-color: var(--line); color: var(--ink-2); }
+.img-chip:active{ background: var(--brand-soft); }
+.bubble--me .img-chip{ background: rgba(0,0,0,.12); color: var(--on-brand); border-color: rgba(0,0,0,.18); }
+.tile-s.ok{ color: var(--brand-deep); }
+.plain-list li{ flex-wrap:wrap; row-gap:4px; }
+.plain-list li > .grow{ min-width:0; overflow-wrap:anywhere; }
+.plain-list{ padding-inline:14px; }
+.plain-list li:first-child{ padding-top:2px; }

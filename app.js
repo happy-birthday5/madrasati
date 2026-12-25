@@ -352,17 +352,17 @@
     'auth/invalid-credential': 'البريد أو كلمة المرور غلط.',
     'auth/too-many-requests': 'محاولات كتير. استنى شوية وحاول تاني.',
     'auth/network-request-failed': 'النت واقف. حاول تاني.',
-    'auth/operation-not-allowed': 'الدخول بالبريد مش مفعّل في المشروع. فعّل Email/Password من Firebase.',
+    'auth/operation-not-allowed': 'الدخول مش متاح دلوقتي. كلّم الإدارة.',
     'auth/email-already-in-use': 'الإيميل مستخدم بالفعل.',
     NAME_REQUIRED: 'اكتب اسم الطالب.',
     CODE_SHORT: 'الكود لازم ٦ أرقام على الأقل.',
-    PROVIDER_OFF: 'فعّل Email/Password من Firebase Console الأول.',
+    PROVIDER_OFF: 'الدخول مش متاح دلوقتي. كلّم الإدارة.',
     AUTH_CREATE: 'مش قادر أعمل حساب دخول لولي الأمر. جرب تاني.',
     EMAIL_TAKEN: 'الاسم والكود دول مستخدمين لطالب تاني. غيّر الكود وجرب تاني.',
     EMPTY: 'اكتب الرسالة الأول.',
     NOT_FOUND: 'الطالب مش موجود.',
     NO_USER: 'لازم تكون مسجل دخول.',
-    SDK_MISSING: 'مكتبات Firebase مش محمّلة. اتأكد من النت وحمّل الصفحة تاني.',
+    SDK_MISSING: 'التطبيق مش قادر يوصل للخدمة. اتأكد من النت وحمّل الصفحة تاني.',
     IMG_BIG: 'الصورة كبيرة. اختار صورة أصغر (تحت ١٢٠ كيلوبايت بعد الضغط).',
     IMG_BAD: 'مش قادر أقرا الصورة دي. جرب صورة تانية.',
     TRIP_FULL: 'العربية وصلت لآخر عدد طلاب مسموح. اختار رحلة تانية أو كبّر سعة العربية.',
@@ -371,6 +371,39 @@
     VEHICLE_REQUIRED: 'اختار العربية الأول.',
     VEHICLE_IN_USE: 'العربية دي عليها رحلات. انقل الرحلات لعربية تانية الأول.'
   };
+
+  /* ---------------- العدّ بالعربي ---------------- */
+  /* ٠ / ١ / ٢ / ٣-١٠ (جمع) / ١١+ (مفرد منصوب) */
+  const AR_NOUN = {
+    student: { zero: 'مفيش طلاب', one: 'طالب واحد', two: 'طالبين', few: 'طلاب', many: 'طالب' },
+    studentNotPaid: { zero: 'الكل دفع', one: 'طالب واحد مش دافع', two: 'طالبين مش دفعوا', few: 'طلاب مش دفعوا', many: 'طالب مش دافع' },
+    trip: { zero: 'مفيش رحلات', one: 'رحلة واحدة', two: 'رحلتين', few: 'رحلات', many: 'رحلة' },
+    ann: { zero: 'مفيش إعلانات', one: 'إعلان واحد', two: 'إعلانين', few: 'إعلانات', many: 'إعلان' },
+    chatNew: { zero: '', one: 'محادثة واحدة جديدة', two: 'محادثتين جداد', few: 'محادثات جديدة', many: 'محادثة جديدة' },
+    notifNew: { zero: 'مفيش جديد', one: 'إشعار واحد جديد', two: 'إشعارين جداد', few: 'إشعارات جديدة', many: 'إشعار جديد' },
+    van: { zero: 'مفيش عربيات', one: 'عربية واحدة', two: 'عربيتين', few: 'عربيات', many: 'عربية' },
+    day: { zero: 'مفيش أيام', one: 'يوم واحد', two: 'يومين', few: 'أيام', many: 'يوم' },
+    msg: { zero: 'مفيش رسايل', one: 'رسالة واحدة', two: 'رسالتين', few: 'رسايل', many: 'رسالة' }
+  };
+
+  function seatTxt(n) {
+    n = Number(n) || 0;
+    if (n <= 0) return 'العربية مليانة';
+    if (n === 1) return 'فاضل مكان واحد';
+    if (n === 2) return 'فاضل مكانين';
+    if (n <= 10) return 'فاضل ' + n + ' أماكن';
+    return 'فاضل ' + n + ' مكان';
+  }
+
+  function countOf(n, key) {
+    const f = AR_NOUN[key] || AR_NOUN.student;
+    n = Number(n) || 0;
+    if (n <= 0) return f.zero;
+    if (n === 1) return f.one;
+    if (n === 2) return f.two;
+    if (n <= 10) return n + ' ' + f.few;
+    return n + ' ' + f.many;
+  }
   /* ---------- الصور: ضغط على الجهاز قبل الحفظ ---------- */
   const IMG_MAX_SIDE = 1000;
   const IMG_LIMIT = 120 * 1024;
@@ -875,7 +908,7 @@
             (state.loginBusy ? 'لحظة…' : (isAdmin ? 'دخول الإدارة' : 'تسجيل الدخول')) +
           '</button>' +
           '<p class="hint hint--center">' +
-            (isAdmin ? 'حساب الإدارة بيتعمل من Firebase Console مرة واحدة.'
+            (isAdmin ? 'حساب الإدارة بيتعمل مرة واحدة من إدارة الخدمة.'
                      : 'رقم الهاتف وكود الدخول بتاخدهم من إدارة الخدمة.') +
           '</p>' +
         '</form>' +
@@ -936,11 +969,10 @@
       '<div class="login">' +
         '<div class="brand">' + brandMark() + '<h1>' + esc(APP) + '</h1></div>' +
         '<div class="card login-card">' +
-          '<h2 style="font-size:17px;font-weight:800;margin-bottom:6px">التطبيق لسه مش متوصل بمشروع Firebase</h2>' +
+          '<h2 style="font-size:17px;font-weight:800;margin-bottom:6px">التطبيق لسه مش متظبط</h2>' +
           '<p class="hint">' + (kind === 'SDK'
-            ? 'مكتبات Firebase مش محمّلة. اتأكد من النت وحمّل الصفحة تاني.'
-            : 'افتح ملف <b>firebase-config.js</b> وحط بيانات المشروع الجديد (apiKey و databaseURL…).') + '</p>' +
-          '<p class="hint" style="margin-top:10px">وعايز تشوف التطبيق دلوقتي؟ افتح الرابط وفي آخره <b>?demo=1</b> وهتشتغل نسخة تجريبية بالكامل.</p>' +
+            ? 'التطبيق مش قادر يوصل للخدمة. اتأكد من النت وحمّل الصفحة تاني.'
+            : 'محتاج خطوة تشغيل واحدة قبل ما يشتغل. راجع دليل التشغيل اللي مع الملفات.') + '</p>' +
         '</div>' +
       '</div>';
   }
@@ -951,7 +983,7 @@
         '<div class="brand">' + brandMark() + '<h1>' + esc(APP) + '</h1>' +
           '<p>تفعيل حساب الإدارة</p></div>' +
         '<div class="card login-card">' +
-          '<p class="hint">الحساب ده داخل، لكنه لسه مش متسجل كأدمن على التطبيق. المسؤول بيفعّله من إعدادات المشروع (config/adminUid). لو هو أنت، خلّص الخطوة دي وبعدين دوس تحديث.</p>' +
+          '<p class="hint">الحساب ده داخل، لكنه لسه مش متسجل كأدمن على التطبيق. المسؤول بيفعّله من إعدادات الخدمة. لو هو أنت، خلّص الخطوة دي وبعدين دوس تحديث.</p>' +
           '<div style="display:flex;flex-direction:column;gap:9px;margin-top:16px">' +
             '<button class="btn btn--primary btn--block" data-act="recheck">تحديث</button>' +
             '<button class="btn btn--ghost btn--block" data-act="signout">خروج</button>' +
@@ -1007,7 +1039,7 @@
       '<header class="topbar topbar--green"><div class="topbar-inner">' +
         '<div class="avatar avatar--white">إ</div>' +
         '<div class="grow"><h1>' + esc(adminTitle()) + '</h1>' +
-          '<div class="sub nowrap">' + esc(APP) + ' · ' + count + ' طالب</div></div>' +
+          '<div class="sub nowrap">' + esc(APP) + ' · ' + countOf(count, 'student') + '</div></div>' +
         '<button class="icon-btn icon-btn--light bell-btn" data-act="tab" data-id="chats" title="المحادثات">' + I.bell +
           (unread || alertCount() ? '<span class="bell-dot">' + ((unread + alertCount()) > 9 ? '9+' : (unread + alertCount())) + '</span>' : '') + '</button>' +
         '<button class="icon-btn icon-btn--light" data-act="signout" title="تسجيل الخروج">' + I.logout + '</button>' +
@@ -1157,13 +1189,12 @@
         dashTile(I.cash, paidValue, paid.sum ? 'مدفوع اليوم (ج.م)' : 'مدفوع اليوم', 'dash-tile--wide') +
       '</div>' +
       '<div class="card menu">' +
-        row('tab', 'students', I.users, 'إدارة الطلاب', students.length + ' طالب') +
-        row('tab', 'trips', I.van, 'إدارة الرحلات', trips.length + ' رحلة') +
-        row('tab', 'payments', I.cash, 'المدفوعات', unpaid + ' غير مدفوع') +
-        row('tab', 'ann', I.megaphone, 'الجروب والإعلانات', anns + ' إعلان') +
-        row('tab', 'chats', I.chat, 'المحادثات الخاصة', unread ? unread + ' جديد' : '') +
+        row('tab', 'students', I.users, 'إدارة الطلاب', countOf(students.length, 'student')) +
+        row('tab', 'trips', I.van, 'إدارة الرحلات', countOf(trips.length, 'trip')) +
+        row('tab', 'payments', I.cash, 'المدفوعات', countOf(unpaid, 'studentNotPaid')) +
+        row('tab', 'ann', I.megaphone, 'الجروب والإعلانات', countOf(anns, 'ann')) +
+        row('tab', 'chats', I.chat, 'المحادثات الخاصة', unread ? countOf(unread, 'chatNew') : '') +
       '</div>' +
-      '<p class="hint">الأرقام دي محسوبة من البيانات نفسها: الطلاب من عقدة students، والعربيات من vehicles، ومدفوع اليوم من سجل المدفوعات بتاريخ النهاردة.</p>' +
     '</div>';
   }
 
@@ -1224,7 +1255,7 @@
           return '<button class="wd-row" data-act="trip-detail" data-id="' + esc(t.id) + '">' +
             '<span class="wd-dot"></span>' +
             '<span class="grow"><span class="wd-name">' + esc(t.name || '') + '</span>' +
-            '<span class="wd-sub">' + esc(veh ? veh.name : 'من غير عربية') + ' · ' + tripCount(t.id) + ' طالب</span></span>' +
+            '<span class="wd-sub">' + esc(veh ? veh.name : 'من غير عربية') + ' · ' + countOf(tripCount(t.id), 'student') + '</span></span>' +
             '<span class="wd-time">' + esc(t.depart || '') + '</span></button>';
         }).join('') +
       '</div>';
@@ -1275,8 +1306,8 @@
           '<span class="ts-sub">' + esc(veh && veh.plate ? veh.plate : '') + '</span></span>' +
           '<span class="chip chip--mute">' + (cap ? 'سعة ' + cap : 'من غير سعة') + '</span></div>' +
         '<div class="ts-row"><span class="ts-ico">' + I.users + '</span>' +
-          '<span class="grow"><span class="ts-name">' + list.length + ' طالب</span>' +
-          '<span class="ts-sub">' + (free == null ? 'من غير حد أقصى' : (free > 0 ? 'فاضل ' + free + ' مكان' : 'العربية مليانة')) + '</span></span></div>' +
+          '<span class="grow"><span class="ts-name">' + countOf(list.length, 'student') + '</span>' +
+          '<span class="ts-sub">' + (free == null ? 'من غير حد أقصى' : seatTxt(free)) + '</span></span></div>' +
         '<div class="ts-row"><span class="ts-ico">' + I.clock + '</span>' +
           '<span class="grow"><span class="ts-name">' + esc(t.depart || '—') + ' - ' + esc(t.back || '—') + '</span>' +
           '<span class="ts-sub">' + esc(tripDayText(t)) + '</span></span></div>' +
@@ -1299,7 +1330,7 @@
             '<div class="veh-ico">' + I.van + '</div>' +
             '<div class="grow"><div class="name nowrap">' + esc(v.name) + '</div>' +
               '<div class="sub nowrap">' + esc(v.plate || 'من غير لوحة') + ' · سعة ' + esc(v.capacity) + '</div>' +
-              '<div class="sub nowrap">' + used + ' رحلة · ' + seats + ' طالب</div></div>' +
+              '<div class="sub nowrap">' + countOf(used, 'trip') + ' · ' + countOf(seats, 'student') + '</div></div>' +
             '<button class="icon-btn" data-act="vehicle-edit" data-id="' + esc(v.id) + '" title="تعديل">' + I.edit + '</button>' +
             '<button class="icon-btn" data-act="vehicle-del" data-id="' + esc(v.id) + '" title="حذف">' + I.trash + '</button>' +
           '</li>';
@@ -1677,7 +1708,7 @@
         '<button class="tile" data-act="pview" data-id="notif">' +
           '<span class="tile-ico">' + I.bell + '</span>' +
           '<span class="tile-t">الإشعارات</span>' +
-          '<span class="tile-s ' + (notifUnread ? 'warn' : 'ok') + '">' + (notifUnread ? 'جديدة ' + notifUnread : 'مفيش جديد') + '</span>' +
+          '<span class="tile-s ' + (notifUnread ? 'warn' : 'ok') + '">' + countOf(notifUnread, 'notifNew') + '</span>' +
         '</button>' +
         '<button class="tile" data-act="pview" data-id="schedule">' +
           '<span class="tile-ico">' + I.clock + '</span>' +
@@ -1952,7 +1983,7 @@
       if (fam && fam.exists) {
         n2.className = 'fam-note fam-note--ok';
         const n = fam.sids.length;
-        const countTxt = n === 1 ? 'طالب واحد' : (n === 2 ? 'طالبين' : n + ' طلاب');
+        const countTxt = countOf(n, 'student');
         n2.innerHTML = 'ولي أمر موجود بالفعل، الطالب هيتضاف تحت نفس الحساب. الكود: <b>' +
           esc(fam.code) + '</b> · ' + countTxt + ' مسجلين';
         if (ci) { ci.value = fam.code; ci.readOnly = true; }
@@ -2200,7 +2231,7 @@
       '<div class="sheet-grip"></div>' +
       '<h2>إضافة طالب للرحلة</h2>' +
       '<p class="sheet-sub">' + esc(t ? t.name : '') +
-        (free == null ? '' : ' · فاضل ' + free + ' مكان') + '</p>' +
+        (free == null ? '' : ' · ' + seatTxt(free)) + '</p>' +
       (list.length
         ? '<ul class="pick-list">' + list.map(x =>
             '<li><span class="avatar">' + esc(initial(x.name)) + '</span>' +
@@ -2261,7 +2292,7 @@
                   const n = tripCount(t.id);
                   const sel = st.route && st.route.id === t.id;
                   return '<option value="' + esc(t.id) + '"' + (sel ? ' selected' : '') + '>' +
-                    esc(t.name) + ' · ' + (cap ? n + ' من ' + cap : n + ' طالب') + '</option>';
+                    esc(t.name) + ' · ' + (cap ? n + ' من ' + cap : countOf(n, 'student')) + '</option>';
                 }).join('') +
               '</select>' +
               '<p class="hint">لو العربية مليانة، الحفظ هيترفض وبتختار رحلة تانية.</p></div>'

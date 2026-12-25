@@ -193,8 +193,24 @@
     ['s1', 's2', 's4', 's6'].forEach(k => { students[k].route = routeFor('t1'); });
     ['s3', 's5', 's7'].forEach(k => { students[k].route = routeFor('t2'); });
 
+    const dir = {};
+    Object.keys(students).forEach(sid => {
+      const st = students[sid];
+      dir[sid] = { name: st.name, grade: st.grade, paid: !!st.paid, paidAt: st.paidAt || null, active: st.active !== false, updatedAt: st.updatedAt || NOW };
+      if (st.route) dir[sid].route = { id: st.route.id, name: st.route.name };
+      if (st.trip) dir[sid].trip = { state: st.trip.state, at: st.trip.at };
+    });
+
     return {
       config: { adminUid: 'demo-admin' },
+      dir: dir,
+      addRequests: {
+        q1: { name: 'يوسف أحمد فتحي', phone: '01055512345', grade: 'الثاني الابتدائي', uid: 'demo-new-uid-q1', by: 'demo-staff', byName: 'أ. محمود سيد', at: NOW - 40 * MIN, status: 'pending' }
+      },
+      admins: {
+        'demo-staff': { name: 'أ. محمود سيد', phone: '01055500011', active: true, at: NOW - 6 * 24 * HOUR, by: 'demo-admin' },
+        'demo-staff2': { name: 'أ. سارة إبراهيم', phone: '01112345678', active: false, at: NOW - 20 * 24 * HOUR, by: 'demo-admin' }
+      },
       vehicles: vehicles,
       trips: trips,
       families: families,
@@ -217,6 +233,7 @@
       this.store = seed();
       this.watchers = [];
       this.role = null;
+      this.level = null;
       this.sid = null;
       this.uid = null;
       this._mode = params.get('as') || '';
@@ -230,9 +247,16 @@
       this._authCb = cb;
       const mode = this._mode;
       setTimeout(() => {
-        if (mode === 'admin') {
-          this.role = 'admin'; this.uid = 'demo-admin';
-          cb({ role: 'admin', uid: 'demo-admin', email: 'admin@madrasati.app' });
+        if (mode === 'owner' || mode === 'admin') {
+          this.role = 'admin'; this.level = 'owner'; this.uid = 'demo-admin';
+          cb({ role: 'admin', level: 'owner', uid: 'demo-admin', email: 'admin@madrasati.app' });
+        } else if (mode === 'staff') {
+          const a = (this.store.admins || {})['demo-staff'] || {};
+          this.role = 'admin'; this.level = 'staff'; this.uid = 'demo-staff';
+          cb({ role: 'admin', level: 'staff', uid: 'demo-staff', name: a.name || 'مشرف', phone: a.phone || '', email: '' });
+        } else if (mode === 'blocked') {
+          this.role = 'blocked'; this.level = null; this.uid = 'demo-staff2';
+          cb({ role: 'blocked', uid: 'demo-staff2', email: '' });
         } else if (mode === 'parent') {
           const sid = params.get('sid') || 's1';
           const st = this.store.students[sid] || this.store.students.s1;
@@ -249,7 +273,14 @@
     }
 
     async recheck() {
-      if (this.role === 'admin') return { role: 'admin', uid: 'demo-admin', email: 'admin@madrasati.app' };
+      if (this.role === 'admin') {
+        if (this.level === 'staff') {
+          const a = (this.store.admins || {})[this.uid] || {};
+          return { role: 'admin', level: 'staff', uid: this.uid, name: a.name || 'مشرف', phone: a.phone || '', email: '' };
+        }
+        return { role: 'admin', level: 'owner', uid: 'demo-admin', email: 'admin@madrasati.app' };
+      }
+      if (this.role === 'blocked') return { role: 'blocked', uid: this.uid, email: '' };
       if (this.role === 'parent') {
         const map = this.loadStudentsSync();
         const sid = this.sid || Object.keys(map)[0];
@@ -285,8 +316,8 @@
       return { exists: true, phone: key, code: fam.code, uid: fam.uid, sids: sids };
     }
     async signInAdmin() {
-      this.role = 'admin'; this.uid = 'demo-admin';
-      if (this._authCb) this._authCb({ role: 'admin', uid: 'demo-admin', email: 'admin@madrasati.app' });
+      this.role = 'admin'; this.level = 'owner'; this.uid = 'demo-admin';
+      if (this._authCb) this._authCb({ role: 'admin', level: 'owner', uid: 'demo-admin', email: 'admin@madrasati.app' });
     }
     async signOut() {
       this.role = null; this.sid = null;
@@ -296,6 +327,24 @@
     async signInParent(phone, code) {
       const key = global.MH.normPhone(phone);
       const c = String(code || '').trim();
+
+      /* حساب مشرف: رقمه مسجل في admins — الكود التجريبي 12345678 */
+      const admins = this.store.admins || {};
+      const aid = Object.keys(admins).filter(k => global.MH.normPhone(admins[k].phone) === key)[0];
+      if (aid) {
+        if (c !== '12345678') throw new Error('BAD_LOGIN');
+        if (admins[aid].active === false) {
+          this.role = 'blocked'; this.uid = aid;
+          const blocked = { role: 'blocked', uid: aid, email: '' };
+          if (this._authCb) this._authCb(blocked);
+          return blocked;
+        }
+        this.role = 'admin'; this.level = 'staff'; this.uid = aid;
+        const res = { role: 'admin', level: 'staff', uid: aid, name: admins[aid].name, phone: admins[aid].phone, email: '' };
+        if (this._authCb) this._authCb(res);
+        return res;
+      }
+
       const fam = (this.store.families || {})[key];
       if (!fam || String(fam.code) !== c) throw new Error('BAD_LOGIN');
       const ids = Object.keys(this.store.students).filter(k => this.store.students[k].family === key);
@@ -331,6 +380,102 @@
     watchAnnSeen(sid, cb) { return this._watch('seen/announcements/' + sid, cb); }
     watchChatSeen(cb) { return this._watch('seen/chats', cb); }
     watchVehicles(cb) { return this._watch('vehicles', cb); }
+    watchDir(cb) { return this._watch('dir', cb); }
+
+    async syncDir() {
+      const dir = {};
+      Object.keys(this.store.students || {}).forEach(sid => {
+        const st = this.store.students[sid];
+        dir[sid] = { name: st.name, grade: st.grade || '', paid: !!st.paid, paidAt: st.paidAt || null, active: st.active !== false, updatedAt: st.updatedAt || Date.now() };
+        if (st.route) dir[sid].route = { id: st.route.id, name: st.route.name };
+        if (st.trip) dir[sid].trip = { state: st.trip.state, at: st.trip.at };
+      });
+      this.store.dir = dir;
+      this._emit();
+      return { count: Object.keys(dir).length };
+    }
+    watchRequests(cb) { return this._watch('addRequests', cb); }
+
+    async markPaidStaff(sid, paid, byName) {
+      const st = this.store.students[sid];
+      if (!st) throw new Error('NOT_FOUND');
+      const now = Date.now();
+      const mk = global.MH.monthKey(now);
+      st.payments = st.payments || {};
+      st.payments[mk] = { month: mk, paid: !!paid, amount: null, at: now, by: byName || 'مشرف', byUid: 'demo-staff' };
+      st.paid = !!paid;
+      st.paidAt = paid ? now : null;
+      this.store.dir = this.store.dir || {};
+      this.store.dir[sid] = Object.assign({}, this.store.dir[sid] || {}, { paid: !!paid, paidAt: paid ? now : null });
+      this._emit();
+      return mk;
+    }
+
+    async createAddRequest(input) {
+      const name = String((input && input.name) || '').trim();
+      const key = global.MH.normPhone(input && input.phone);
+      const code = String((input && input.code) || '').trim();
+      if (!name) throw new Error('NAME_REQUIRED');
+      if (!key) throw new Error('PHONE_REQUIRED');
+      if (code.length < 6) throw new Error('CODE_SHORT');
+      const rid = 'q' + Date.now().toString(36);
+      this.store.addRequests = this.store.addRequests || {};
+      this.store.addRequests[rid] = {
+        name: name, phone: key, grade: String((input && input.grade) || ''),
+        uid: 'demo-uid-' + rid, by: 'demo-staff', byName: 'أ. محمود سيد', at: Date.now(), status: 'pending'
+      };
+      this._emit();
+      return { rid: rid, uid: 'demo-uid-' + rid, code: code, phone: key };
+    }
+
+    async approveRequest(rid, req) {
+      const r = (this.store.addRequests || {})[rid];
+      if (!r) throw new Error('NOT_FOUND');
+      const now = Date.now();
+      const sid = 's' + now.toString(36);
+      this.store.students[sid] = {
+        name: r.name, parentName: '', parentPhone: r.phone, phone: r.phone, family: r.phone,
+        grade: r.grade || '', paid: false, paidAt: null, active: true, createdAt: now, updatedAt: now
+      };
+      this.store.dir = this.store.dir || {};
+      this.store.dir[sid] = { name: r.name, grade: r.grade || '', paid: false, paidAt: null, active: true, updatedAt: now };
+      this.store.families = this.store.families || {};
+      this.store.families[r.phone] = { phone: r.phone, uid: r.uid, createdAt: now };
+      delete this.store.addRequests[rid];
+      this._emit();
+      return { sid: sid };
+    }
+    watchAdmins(cb) { return this._watch('admins', cb); }
+    isOwner() { return this.level === 'owner'; }
+
+    async createAdmin(input) {
+      const name = String((input && input.name) || '').trim();
+      const key = global.MH.normPhone(input && input.phone);
+      const code = String((input && input.code) || '').trim();
+      if (name.length < 2) throw new Error('NAME_REQUIRED');
+      if (!key || key.length < 8) throw new Error('PHONE_REQUIRED');
+      if (!/^[0-9]{6,10}$/.test(code) || code.length < 8) throw new Error('ADMIN_CODE_SHORT');
+      const admins = this.store.admins = this.store.admins || {};
+      if (Object.keys(admins).some(k => global.MH.normPhone(admins[k].phone) === key)) throw new Error('PHONE_TAKEN');
+      const id = 'demo-staff-' + Date.now().toString(36);
+      admins[id] = { name: name.slice(0, 60), phone: key, active: true, at: Date.now(), by: 'demo-admin' };
+      this._emit();
+      return { uid: id, name: name, phone: key };
+    }
+
+    async setAdminActive(uid, active) {
+      const admins = this.store.admins || {};
+      if (!admins[uid]) throw new Error('NOT_FOUND');
+      admins[uid].active = !!active;
+      this._emit();
+    }
+
+    async removeAdmin(uid) {
+      const admins = this.store.admins || {};
+      if (!admins[uid]) throw new Error('NOT_FOUND');
+      delete admins[uid];
+      this._emit();
+    }
     watchTrips(cb) { return this._watch('trips', cb); }
 
     _routeOf(trip, veh) {

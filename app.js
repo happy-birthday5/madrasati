@@ -541,6 +541,8 @@
     booted: false,
     isOwner: false,
     admins: null,
+    staffCodes: null,
+    families: null,
     requests: null,
     loginMode: 'parent',
     loginError: '',
@@ -708,11 +710,6 @@
     if (res && res.role === 'admin') {
       splashAdmin();
       attachAdmin();
-      if (state.adminTrip) {
-        const sid = state.adminTrip;
-        state.adminTrip = null;
-        setTimeout(() => { try { openTripSheet(sid); } catch (e) {} }, 500);
-      }
       if (state.adminSheet) {
         const sid = state.adminSheet;
         state.adminSheet = null;
@@ -774,11 +771,15 @@
       B.watchAlerts(v => { state.alerts = v || {}; render(); });
       if (B.watchRequests) B.watchRequests(v => { state.requests = v || {}; render(); });
     }
+    if (state.isOwner && B.watchStaffCodes) {
+      B.watchStaffCodes(v => { state.staffCodes = v || {}; render(); });
+    }
+    if (state.isOwner && B.watchFamilies) {
+      B.watchFamilies(v => { state.families = v || {}; render(); });
+    }
     if (B.watchAdmins && state.auth && state.auth.level === 'owner') {
       B.watchAdmins(v => { state.admins = v || {}; render(); });
     }
-    if (B.watchVehicles) B.watchVehicles(v => { state.vehicles = v || {}; render(); });
-    if (B.watchTrips) B.watchTrips(v => { state.trips = v || {}; render(); });
   }
 
   function attachParent(res) {
@@ -1270,7 +1271,6 @@
   function adminBody() {
     if (!state.isOwner && ['notifs', 'reports'].indexOf(state.tab) >= 0) return viewAdminHome();
     if (!state.isOwner && state.tab === 'ann') return viewAnnAdmin();
-    if (state.assignView) return viewAssign(state.assignView);
     if (state.studentView) return viewStudentDetail(state.studentView);
     if (state.tab === 'settings') return viewSettings();
     if (state.tab === 'admins') return viewAdmins();
@@ -1335,8 +1335,6 @@
   function viewStaffStudent(sid) {
     const s = (state.students || {})[sid];
     if (!s) return adminBack('الطلاب', 'tab', 'students') + '<div class="a-empty">' + I.users + '<b>الطالب مش موجود</b></div>';
-    const st = stuState(s);
-    const stMeta = tripMeta(st);
     const on = !!s.paid;
     return adminBack('الطلاب', 'tab', 'students') +
       '<div class="stack">' +
@@ -1355,11 +1353,6 @@
           '<button class="a-btn a-btn--gold" type="button" data-act="staff-pay" data-id="' + esc(sid) + '">' +
             (on ? 'إلغاء تسجيل الدفع' : 'تسجيل إن الطالب دفع') + '</button>' +
         '</div>' +
-        '<div class="a-card">' +
-          '<div class="a-card-h">' + I.route + ' الرحلة</div>' +
-          '<div class="a-line"><span class="a-line-l">الخط</span><span class="a-line-v">' + esc((s.route && s.route.name) || '—') + '</span></div>' +
-          '<div class="a-line"><span class="a-line-l">الحالة</span><span class="a-line-v">' + esc(stMeta.label) + '</span></div>' +
-        '</div>' +
         '<p class="hint">بيانات الدخول وأكواد العائلات بيشوفها المالك بس. لو محتاج كود لعائلة جديدة، اعمل «إضافة طالب».</p>' +
       '</div>';
   }
@@ -1368,18 +1361,21 @@
     if (!state.isOwner) return viewStaffStudent(sid);
     const s = (state.students || {})[sid];
     if (!s) return adminBack('تفاصيل الطالب') + '<div class="a-empty">' + I.users + '<b>الطالب مش موجود</b></div>';
-    const r = effRoute(s);
-    const tripName = r ? r.name : 'من غير رحلة';
-    const vehName = vehicleNameOfRoute(r);
-    const trip = r ? tripById(r.id) : null;
-    const depart = (trip && trip.at) || ((state.settings || {}).schedule || {}).depart || '';
     const active = stuFilterOf(s) === 'active';
     const paidNow = currentMonthPaid(s);
     const renewDay = Number((((state.settings || {}).subscription) || {}).renewDay || 1);
     const renew = fmtDay(nextRenewal(renewDay).getTime());
-    const st = stuState(s);
-    const stMeta = tripMeta(st);
-    const stAt = stuStateAt(s);
+    /* الكود مش متخزن على سجل الطالب — هو كود العائلة كلها في families/<phone> */
+    const famKey = MH.normPhone(s.family || s.parentPhone || '');
+    const fam = famKey ? ((state.families || {})[famKey] || null) : null;
+    const famCode = String((fam && fam.code) || s.code || '');
+    const codeLine =
+      '<div class="a-line a-line--code">' +
+        '<span class="a-line-i">' + I.lock + '</span>' +
+        '<span class="a-line-l">كود الدخول</span>' +
+        '<span class="a-line-v">' + (famCode ? esc(famCode) : '<span class="a-muted">مش متسجل</span>') + '</span>' +
+        (famCode ? '<button class="a-copy" type="button" data-act="copy-fam-code" data-id="' + esc(sid) + '" title="نسخ الكود">' + I.copy + '</button>' : '') +
+      '</div>';
 
     const line = (icon, label, value) =>
       '<div class="a-line">' +
@@ -1398,11 +1394,8 @@
         '</div>' +
         '<div class="a-card">' +
           '<div class="a-card-h">' + I.user + ' بيانات الطالب</div>' +
-          line(I.copy, 'كود الطالب', s.code || '—') +
-          line(I.phone, 'رقم ولي الأمر', s.parentPhone || '—') +
-          line(I.van, 'الرحلة', tripName) +
-          line(I.route, 'العربية', vehName || '—') +
-          line(I.clock, 'موعد التوصيل', depart ? timeHM(depart) : '—') +
+          codeLine +
+          line(I.phone, 'رقم ولي الأمر', famKey || s.parentPhone || '—') +
         '</div>' +
         '<div class="a-card">' +
           '<div class="a-card-h">' + I.cash + ' حالة الاشتراك</div>' +
@@ -1414,70 +1407,8 @@
             '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="a-card">' +
-          '<div class="a-card-h">' + I.route + ' حالة الرحلة الآن</div>' +
-          '<div class="a-sub-row">' +
-            '<span class="a-check a-check--state' + (st === 'arrived' || st === 'picked_after' ? ' on' : '') + '">' +
-              (st === 'arrived' || st === 'picked_after' ? I.check : I.clock) + '</span>' +
-            '<div class="grow">' +
-              '<div class="a-name">' + esc(stMeta.label) + '</div>' +
-              '<div class="a-sub-t">' + (stAt
-                ? 'آخر تحديث ' + esc(relTime(stAt)) + ' · ' + esc((s.trip && s.trip.byName) || 'الإدارة')
-                : 'لسه محدش سجل حالة للطالب النهاردة') + '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="a-states">' + TRIP.map(m =>
-            '<button class="a-state' + (m.id === st ? ' on' : '') + '" data-act="trip-quick" data-id="' + esc(sid) + '" data-state="' + m.id + '">' +
-              '<span class="a-state-d a-state-d--' + m.cls + '"></span>' + esc(m.short) + '</button>').join('') +
-          '</div>' +
-        '</div>' +
+        '<p class="hint">الكود ده بيغطي كل أولاده على نفس الرقم. لو محتاج تغيّره، افتح «تعديل البيانات» ودوس «كود جديد».</p>' +
         '<button class="a-btn a-btn--gold" data-act="student-open" data-id="' + esc(sid) + '">' + I.edit + ' تعديل البيانات</button>' +
-        '<button class="a-btn a-btn--ghost" data-act="assign-open" data-id="' + esc(sid) + '">' + I.swap + ' تعديل رحلة الطالب</button>' +
-      '</div>';
-  }
-
-  /* ---------------- تعديل رحلة الطالب ---------------- */
-  function viewAssign(sid) {
-    const s = (state.students || {})[sid];
-    if (!s) return adminBack('تعديل رحلة الطالب', 'tab', 'students') + '<div class="a-empty">' + I.users + '<b>الطالب مش موجود</b></div>';
-    const r = effRoute(s);
-    const current = r ? r.name : 'من غير رحلة';
-    const trips = coll(state.trips).sort(byName);
-    const pick = state.assignPick === undefined || state.assignPick === null ? (r ? r.id : '') : state.assignPick;
-    const scope = state.assignScope || 'all';
-    const picked = pick ? tripById(pick) : null;
-
-    const opts = ['<option value="">بدون رحلة</option>'].concat(trips.map(t => {
-      const v = vehicleOf(t);
-      const cap = v && v.capacity ? Number(v.capacity) : 0;
-      const n = tripCount(t.id);
-      return '<option value="' + esc(t.id) + '"' + (pick === t.id ? ' selected' : '') + '>' +
-        esc(t.name) + (cap ? ' · ' + n + ' من ' + cap : '') + '</option>';
-    })).join('');
-
-    return adminBack('تعديل رحلة الطالب', 'tab', 'students') +
-      '<div class="stack">' +
-        '<div class="a-profile a-profile--sm">' +
-          '<div class="a-ava">' + esc(initial(s.name)) + '</div>' +
-          '<div><div class="a-name">' + esc(s.name) + '</div>' +
-            '<div class="a-sub-t">' + esc(s.grade || 'من غير صف') + '</div></div>' +
-        '</div>' +
-        '<div class="a-card">' +
-          '<div class="a-card-h">' + I.route + ' الرحلة الحالية</div>' +
-          '<div class="a-pick a-pick--now">' + I.van + '<span>' + esc(current) + '</span></div>' +
-        '</div>' +
-        '<div class="a-swap">' + I.swap + '</div>' +
-        '<div class="a-card">' +
-          '<div class="a-card-h">' + I.route + ' الرحلة الجديدة</div>' +
-          '<div class="a-select"><select id="assignTrip" data-act="assign-pick">' + opts + '</select></div>' +
-          (picked ? '<div class="a-hint">' + countOf(tripCount(pick), 'student') + ' على الرحلة</div>' : '') +
-        '</div>' +
-        '<div class="a-card">' +
-          '<div class="a-card-h">' + I.check + ' تطبيق التغيير</div>' +
-          '<label class="a-radio"><input type="radio" name="assignScope" value="day" data-act="assign-scope"' + (scope === 'day' ? ' checked' : '') + '><span>اليوم فقط</span></label>' +
-          '<label class="a-radio"><input type="radio" name="assignScope" value="all" data-act="assign-scope"' + (scope === 'all' ? ' checked' : '') + '><span>يشمل كل الأيام</span></label>' +
-        '</div>' +
-        '<button class="a-btn a-btn--gold" data-act="assign-save" data-id="' + esc(sid) + '">' + I.check + ' حفظ التعديل</button>' +
       '</div>';
   }
 
@@ -2129,6 +2060,8 @@
     });
 
     coll(state.notifs).forEach(n => {
+      /* إشعارات الرحلة اتشالت من الواجهة مع الرحلات — السجلات نفسها في القاعدة زي ما هي */
+      if (n && n.type === 'trip') return;
       out.push({
         id: n.id,
         type: n.type || 'info',
@@ -2764,6 +2697,7 @@
     const list = coll(state.admins).sort(byName);
     const cards = list.map(a => {
       const on = a.active !== false;
+      const code = staffCode(a.id);
       return '<div class="a-card">' +
         '<div class="a-sub-row">' +
           '<span class="a-ava">' + esc(initial(a.name)) + '</span>' +
@@ -2773,6 +2707,13 @@
           '</div>' +
           '<span class="a-tag ' + (on ? 'a-tag--ok' : 'a-tag--off') + '">' + (on ? 'نشط' : 'موقوف') + '</span>' +
         '</div>' +
+        '<div class="a-line a-line--code">' +
+          '<span class="a-line-i">' + I.lock + '</span>' +
+          '<span class="a-line-l">كود الدخول</span>' +
+          '<span class="a-line-v">' + (code ? esc(code) : '<span class="a-muted">مش متسجل</span>') + '</span>' +
+          (code ? '<button class="a-copy" type="button" data-act="copy-staff-code" data-id="' + esc(a.id) + '" title="نسخ الكود">' + I.copy + '</button>' : '') +
+        '</div>' +
+        (code ? '' : '<p class="hint">المشرف ده اتضاف قبل ما نخزّن الأكواد، فالكود الأصلي مش متسجل عندنا ومش ممكن نرجّعه.</p>') +
         '<div style="display:flex;gap:9px;margin-top:12px">' +
           '<button class="a-btn a-btn--ghost grow" type="button" data-act="admin-toggle" data-id="' + esc(a.id) + '">' + (on ? 'إيقاف مؤقت' : 'تفعيل') + '</button>' +
           '<button class="a-btn a-btn--ghost grow" type="button" data-act="admin-del" data-id="' + esc(a.id) + '">حذف</button>' +
@@ -2790,11 +2731,29 @@
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.users + ' المشرفين' + '</div>' +
         '<p class="hint">المشرف بيدخل من نفس شاشة الدخول برقم هاتفه والكود، ومش لازم يكون عنده طالب. صلاحياته: إضافة طلاب، تسجيل الدفع، النشر في الروم، والرد على المحادثات. مش بيقدر يعيّن مشرفين ولا يعدّل الإعدادات.</p>' +
+        '<p class="hint">كود كل مشرف بيتحفظ وقت إضافته، وبيظهر هنا لك انت بس — لا المشرف ولا أولياء الأمور بيشوفوه.</p>' +
       '</div>' +
       (cards || '<div class="a-empty">' + I.users + '<b>مفيش مشرفين لسه</b><p>ابدأ بإضافة أول مشرف.</p></div>') +
       '<div style="height:86px"></div>' +
       '<button class="a-btn a-btn--gold a-btn--fixed" type="button" data-act="admin-add">' + I.plus + ' إضافة مشرف جديد</button>' +
     '</div>';
+  }
+
+  function staffCode(uid) {
+    const rec = uid ? ((state.staffCodes || {})[uid] || null) : null;
+    return rec && rec.code ? String(rec.code) : '';
+  }
+
+  function staffCodeSavedSheet(uid, name, code) {
+    return '<div class="sheet-grip"></div>' +
+      '<h2>تمت إضافة ' + esc(name) + '</h2>' +
+      '<p class="sheet-sub">ادّيه رقمه والكود. الكود محفوظ، وتقدر تشوفه في أي وقت من شاشة المشرفين.</p>' +
+      '<div class="a-card">' +
+        '<div class="a-card-h">' + I.lock + ' كود الدخول</div>' +
+        '<div class="code-big">' + esc(code) + '</div>' +
+        '<button class="btn btn--primary" type="button" style="width:100%" data-act="copy-staff-code" data-id="' + esc(uid) + '">' + I.copy + ' نسخ الكود</button>' +
+      '</div>' +
+      '<div class="sheet-actions"><button class="btn btn--primary" type="button" data-act="close-sheet">تم</button></div>';
   }
 
   function openAdminSheet() {
@@ -2813,7 +2772,7 @@
             '<input class="input input--code" name="code" value="' + esc(code) + '" maxlength="10" inputmode="numeric">' +
             '<button type="button" class="btn btn--ghost" data-act="regen-admin-code" style="flex:none">كود جديد</button>' +
           '</div>' +
-          '<p class="hint">٨ أرقام على الأقل. الكود مش بيتخزن عندنا، فادّيه للمشرف وقت ما تعمله — لو ضاع اعمل واحد جديد.</p>' +
+          '<p class="hint">٨ أرقام على الأقل. الكود بيتحفظ في حسابك انت، فتقدر تشوفه في أي وقت من شاشة المشرفين.</p>' +
         '</div>' +
         '<div class="sheet-actions">' +
           '<button class="btn btn--primary" type="submit">إضافة المشرف</button>' +
@@ -2838,9 +2797,10 @@
       if (!data.name) throw new Error('NAME_REQUIRED');
       if (!MH.normPhone(data.phone)) throw new Error('PHONE_REQUIRED');
       if (data.code.length < 8) throw new Error('ADMIN_CODE_SHORT');
-      await B.createAdmin(data);
+      const res = await B.createAdmin(data);
       closeSheet();
-      toast('تمت إضافة ' + data.name + '. ادّيه رقمه والكود.');
+      toast('تمت إضافة ' + data.name);
+      openSheet(staffCodeSavedSheet((res && res.uid) || '', data.name, data.code));
     } catch (err) {
       toast(errText(err), true);
       if (btn) { btn.disabled = false; btn.textContent = 'إضافة المشرف'; }
@@ -2874,33 +2834,6 @@
       '<p class="hint">مواعيد الرحلة وقيمة الاشتراك وبيانات الخدمة بيعدّلها المالك من حسابه.</p>' +
       '<button class="a-btn a-btn--ghost" type="button" data-act="signout">' + I.logout + ' تسجيل الخروج</button>' +
     '</div>';
-  }
-
-  function openTripSheet(sid) {
-    const st = (state.students || {})[sid];
-    if (!st) return;
-    const cur = (st.trip && st.trip.state) || 'waiting';
-    const log = sortByAtDesc(coll(st.tripLog));
-
-    openSheet(
-      '<div class="sheet-grip"></div>' +
-      '<h2>حالة رحلة ' + esc(st.name) + '</h2>' +
-      '<p class="sheet-sub">اختار الحالة الحالية. كل تغيير بيتسجل في سجل الحالات بالوقت واسم اللي سجّله، وبيوصل إشعار لولي الأمر.</p>' +
-      '<div class="trip-pick">' + TRIP.map(t =>
-        '<button type="button" class="trip-opt' + (t.id === cur ? ' on' : '') + '" data-act="trip-set" data-id="' + esc(sid) + '" data-state="' + t.id + '">' +
-        '<span class="to-dot to-dot--' + t.cls + '"></span>' + esc(t.label) + '</button>').join('') + '</div>' +
-      '<div class="card-title" style="margin-top:16px">سجل الحالات</div>' +
-      (log.length
-        ? '<ul class="tlog">' + log.slice(0, 10).map(e => {
-            const m = tripMeta(e.state);
-            return '<li><span class="tlog-dot tlog-dot--' + m.cls + '"></span>' +
-              '<span class="grow"><span class="tlog-state">' + esc(m.label) + '</span>' +
-              '<span class="tlog-by">' + esc(e.byName || 'الإدارة') + '</span></span>' +
-              '<span class="tlog-time">' + esc(fmtWhen(e.at)) + '</span></li>';
-          }).join('') + '</ul>'
-        : '<p class="hint">مفيش سجل لسه.</p>') +
-      '<div class="sheet-actions"><button class="btn btn--ghost" type="button" data-act="close-sheet">إغلاق</button></div>'
-    );
   }
 
   function openReportSheet() {
@@ -3088,30 +3021,6 @@
             ? 'الكود ده للعائلة كلها: تغييره بيغيّر دخول كل الطلاب اللي تحت نفس رقم الهاتف.'
             : '٦ أرقام. لو الرقم مسجل قبل كده، الطالب هيتضاف تحت نفس الحساب بنفس الكود.') + '</p>' +
         '</div>' +
-        (editing
-          ? '<div class="field"><label>حالة الرحلة النهاردة</label>' +
-              '<div class="trip-pick">' + TRIP.map(t =>
-                '<button type="button" class="trip-opt' + (t.id === ((st.trip && st.trip.state) || 'waiting') ? ' on' : '') +
-                '" data-act="trip-set" data-id="' + esc(sid) + '" data-state="' + t.id + '">' +
-                '<span class="to-dot to-dot--' + t.cls + '"></span>' + esc(t.label) + '</button>').join('') + '</div>' +
-              '<p class="hint">كل تغيير بيتسجل في سجل الحالات بالوقت واسم من سجّله، وبيوصل إشعار لولي الأمر.</p>' +
-            '</div>'
-          : '') +
-        (editing
-          ? '<div class="field"><label>الرحلة / خط السير</label>' +
-              '<select class="input" name="tripId">' +
-                '<option value="">بدون رحلة</option>' +
-                coll(state.trips).sort(byName).map(t => {
-                  const veh = vehicleOf(t);
-                  const cap = veh ? Number(veh.capacity || 0) : 0;
-                  const n = tripCount(t.id);
-                  const sel = st.route && st.route.id === t.id;
-                  return '<option value="' + esc(t.id) + '"' + (sel ? ' selected' : '') + '>' +
-                    esc(t.name) + ' · ' + (cap ? n + ' من ' + cap : countOf(n, 'student')) + '</option>';
-                }).join('') +
-              '</select>' +
-              '<p class="hint">لو العربية مليانة، الحفظ هيترفض وبتختار رحلة تانية.</p></div>'
-          : '') +
         '<div class="field"><label>حالة الدفع</label>' +
           '<div class="card card--flat row" style="border:1.5px solid var(--line);padding:10px 14px">' +
             '<div class="grow"><div class="name">تم دفع الاشتراك</div><div class="sub">بتقدر تغيّرها في أي وقت من تاب المدفوعات</div></div>' +
@@ -3155,11 +3064,6 @@
       if (!MH.normPhone(data.parentPhone)) throw new Error('PHONE_REQUIRED');
       if (data.code.length < 6) throw new Error('CODE_SHORT');
       if (sid) {
-        const tripSel = form.querySelector('select[name="tripId"]');
-        if (tripSel) {
-          const cur = (((state.students || {})[sid] || {}).route || {}).id || '';
-          if ((tripSel.value || '') !== cur) await B.assignTrip(sid, tripSel.value || '');
-        }
         await B.updateStudent(sid, data);
         toast('تم حفظ التعديلات');
       } else {
@@ -3242,6 +3146,8 @@
       state.auth = null;
       state.isOwner = false;
       state.admins = null;
+      state.staffCodes = null;
+      state.families = null;
       try { await B.signOut(); } catch (err) {}
       render();
       return;
@@ -3327,7 +3233,6 @@
       toast(ok ? 'تم نسخ الكود' : 'مش قادر أنسخ', !ok);
       return;
     }
-    if (act === 'trip-open') { openTripSheet(id); return; }
     if (act === 'admin-settings') { state.tab = 'settings'; render(); return; }
     if (act === 'admin-add') { openAdminSheet(); return; }
     if (act === 'regen-req-code') {
@@ -3352,6 +3257,23 @@
         await B.setAdminActive(id, a.active === false);
         toast(a.active === false ? 'تم تفعيل المشرف' : 'تم إيقاف المشرف');
       } catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (act === 'copy-fam-code') {
+      const s = (state.students || {})[id] || {};
+      const key = MH.normPhone(s.family || s.parentPhone || '');
+      const fam = key ? ((state.families || {})[key] || null) : null;
+      const c = String((fam && fam.code) || s.code || '');
+      if (!c) { toast('مفيش كود متسجل للعائلة دي', true); return; }
+      const ok = await copyText(c);
+      toast(ok ? 'اتنسخ الكود' : 'مش قادر أنسخ', !ok);
+      return;
+    }
+    if (act === 'copy-staff-code') {
+      const c = staffCode(id);
+      if (!c) { toast('مفيش كود محفوظ للمشرف ده', true); return; }
+      const ok = await copyText(c);
+      toast(ok ? 'اتنسخ الكود' : 'مش قادر أنسخ', !ok);
       return;
     }
     if (act === 'admin-del') {
@@ -3684,19 +3606,6 @@
     }
     if (act === 'backdrop' && e.target === el) { closeSheet(); return; }
     if (act === 'close-sheet') { closeSheet(); return; }
-    if (act === 'trip-set') {
-      const sid = id;
-      const nextState = el.dataset.state;
-      try {
-        await state.backend.setTripState(sid, nextState, adminName());
-        modalRoot.querySelectorAll('.trip-opt').forEach(b => {
-          b.classList.toggle('on', b.dataset.state === nextState);
-        });
-        toast('اتسجلت الحالة: ' + tripMeta(nextState).label);
-        if (!modalRoot.querySelector('#studentForm')) openTripSheet(sid);
-      } catch (err) { toast(errText(err), true); }
-      return;
-    }
     if (act === 'regen-code') {
       const sid = modalRoot.querySelector('#studentForm').dataset.sid;
       const phone = (modalRoot.querySelector('#famPhone') || {}).value || '';
@@ -3797,45 +3706,12 @@
     const id = el.dataset.id;
     const B = state.backend;
 
-    if (act === 'trip-quick') {
-      /* أزرار الحالة السريعة في ملف الطالب */
-      const nextState = el.dataset.state;
-      if (el.disabled) return;
-      el.disabled = true;
-      try {
-        await B.setTripState(id, nextState, adminName());
-        toast('اتسجلت الحالة: ' + tripMeta(nextState).label);
-        render();
-      } catch (err) {
-        el.disabled = false;
-        toast(errText(err), true);
-      }
-      return;
-    }
     if (act === 'student-view') { state.studentView = id; state.assignView = null; render(); return; }
-    if (act === 'assign-open') { state.assignView = id; state.studentView = null; state.assignPick = null; state.assignScope = 'all'; render(); return; }
-    if (act === 'assign-back') { state.assignView = null; state.studentView = null; render(); return; }
     if (act === 'stu-filter') { state.stuFilter = id; render(); return; }
     if (act === 'notif-seg') { state.notifSeg = id; render(); return; }
     if (act === 'ann-seg') { state.annSeg = id; state.openChat = null; render(); return; }
     if (act === 'veh-detail') { openVehicleDetail(id); return; }
     if (act === 'report-detail') { openReportDetail(); return; }
-    if (act === 'assign-save') {
-      const tid = (state.assignPick === null || state.assignPick === undefined) ? '' : state.assignPick;
-      const scope = state.assignScope || 'all';
-      el.disabled = true;
-      try {
-        await B.assignTrip(id, tid, scope);
-        toast(scope === 'day' ? 'اتحفظ: التغيير للنهاردة بس' : 'اتحفظ: رحلة الطالب اتغيرت');
-        state.assignView = null;
-        state.studentView = id;
-        render();
-      } catch (err) {
-        el.disabled = false;
-        toast(errText(err), true);
-      }
-      return;
-    }
     if (act === 'pw-reset') {
       if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
       el.disabled = true;
@@ -3852,8 +3728,6 @@
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const act = el.dataset.act;
-    if (act === 'assign-pick') { state.assignPick = el.value; render(); return; }
-    if (act === 'assign-scope') { state.assignScope = el.value; return; }
     if (act === 'parent-light') {
       state.parentLight = !!el.checked;
       try { localStorage.setItem('madrasati.parentLight', state.parentLight ? '1' : '0'); } catch (err) {}

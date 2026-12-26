@@ -1368,6 +1368,23 @@ body{ background:var(--mint-2); }
 .admin button.a-tile:active { filter: brightness(.97); transform: scale(.99); }
 .admin button.a-tile:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
+/* كود المشرف: بيتعرض للمالك بس */
+.admin .a-line--code { align-items: center; }
+.admin .a-line--code .a-line-v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 1.5px; font-weight: 800; }
+.admin .a-muted { color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.admin .a-copy {
+  flex: none; width: 34px; height: 34px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--card2); color: var(--gold);
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+}
+.admin .a-copy svg { width: 16px; height: 16px; }
+.admin .a-copy:active { transform: scale(.96); }
+.code-big {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 30px; font-weight: 800; letter-spacing: 6px; text-align: center;
+  color: var(--gold2); padding: 10px 0 14px; direction: ltr;
+}
+
 .admin .a-status {
   display: flex; align-items: center; gap: 10px;
   padding: 12px 14px;

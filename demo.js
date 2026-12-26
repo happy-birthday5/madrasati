@@ -207,6 +207,9 @@
       addRequests: {
         q1: { name: 'يوسف أحمد فتحي', phone: '01055512345', grade: 'الثاني الابتدائي', uid: 'demo-new-uid-q1', by: 'demo-staff', byName: 'أ. محمود سيد', at: NOW - 40 * MIN, status: 'pending' }
       },
+      staffCodes: {
+        'demo-staff': { code: '73625491', phone: '01055500011', name: 'أ. محمود سيد', at: NOW - 6 * 24 * HOUR, by: 'demo-admin' }
+      },
       admins: {
         'demo-staff': { name: 'أ. محمود سيد', phone: '01055500011', active: true, at: NOW - 6 * 24 * HOUR, by: 'demo-admin' },
         'demo-staff2': { name: 'أ. سارة إبراهيم', phone: '01112345678', active: false, at: NOW - 20 * 24 * HOUR, by: 'demo-admin' }
@@ -446,6 +449,8 @@
       return { sid: sid };
     }
     watchAdmins(cb) { return this._watch('admins', cb); }
+    watchStaffCodes(cb) { return this._watch('staffCodes', cb); }
+    watchFamilies(cb) { return this._watch('families', cb); }
     isOwner() { return this.level === 'owner'; }
 
     async createAdmin(input) {
@@ -459,6 +464,8 @@
       if (Object.keys(admins).some(k => global.MH.normPhone(admins[k].phone) === key)) throw new Error('PHONE_TAKEN');
       const id = 'demo-staff-' + Date.now().toString(36);
       admins[id] = { name: name.slice(0, 60), phone: key, active: true, at: Date.now(), by: 'demo-admin' };
+      const codes = this.store.staffCodes = this.store.staffCodes || {};
+      codes[id] = { code: code, phone: key, name: name.slice(0, 60), at: Date.now(), by: 'demo-admin' };
       this._emit();
       return { uid: id, name: name, phone: key };
     }
@@ -474,6 +481,7 @@
       const admins = this.store.admins || {};
       if (!admins[uid]) throw new Error('NOT_FOUND');
       delete admins[uid];
+      if (this.store.staffCodes) delete this.store.staffCodes[uid];
       this._emit();
     }
     watchTrips(cb) { return this._watch('trips', cb); }

@@ -462,6 +462,10 @@
     isOwner() { return this.level === 'owner'; }
 
     watchAdmins(cb) { return this._watch('admins', cb); }
+    /* أكواد المشرفين: المالك بس اللي بيقراها (القواعد بتمنع غير كده) */
+    watchStaffCodes(cb) { return this._watch('staffCodes', cb); }
+    /* سجلات العائلات: الكود الحقيقي بيتقرا من هنا (المالك بس) */
+    watchFamilies(cb) { return this._watch('families', cb); }
 
     async _adminByPhone(key) {
       try {
@@ -504,13 +508,25 @@
       }
 
       const now = Date.now();
-      await this.db.ref('admins/' + uid).set({
+      /* الكود بيتكتب مع السجل في نفس التحديث: admins للمشرف نفسه،
+         وstaffCodes للمالك بس — عشان يقدر يشوف الكود في أي وقت.
+         الاتنين في update واحد على الجذر، فلو أي واحد فشل مفيش نص سجل. */
+      const updates = {};
+      updates['admins/' + uid] = {
         name: name.slice(0, 60),
         phone: key,
         active: true,
         at: now,
         by: this._uid()
-      });
+      };
+      updates['staffCodes/' + uid] = {
+        code: code,
+        phone: key,
+        name: name.slice(0, 60),
+        at: now,
+        by: this._uid()
+      };
+      await this.db.ref().update(updates);
       return { uid: uid, name: name, phone: key };
     }
 
@@ -649,7 +665,10 @@
 
     async removeAdmin(uid) {
       if (!uid) throw new Error('NOT_FOUND');
-      await this.db.ref('admins/' + uid).remove();
+      const updates = {};
+      updates['admins/' + uid] = null;
+      updates['staffCodes/' + uid] = null;
+      await this.db.ref().update(updates);
     }
 
     /* ---------- admin writes ---------- */

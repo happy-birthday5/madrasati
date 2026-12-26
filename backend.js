@@ -984,17 +984,16 @@
         read: false,
         img: img
       };
-      if (msg.from === 'admin') {
-        /* الهوية مربوطة بالجلسة مش بنص حر */
-        msg.byUid = this._uid();
-        msg.byName = String(byName || '').slice(0, 80);
-      }
+      /* الهوية مربوطة بالجلسة في الاتجاهين — المرسل بيفضل معروف للطرف التاني */
+      msg.byUid = this._uid();
+      if (msg.from === 'admin') msg.byName = String(byName || '').slice(0, 80);
       await this.db.ref('chats/' + sid + '/messages/' + mid).set(msg);
       if (from === 'admin') {
         /* قرار المستخدم: ردود الطاقم كمان لازم توصل إشعار لولي الأمر */
         await this.notifyStudent(sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
-        this._notifyPush('chat', sid + '/' + mid);
       }
+      /* الاتجاهين: رد الإدارة بيروح لولي الأمر، ورسالة ولي الأمر بتروح للمالك (في الـWorker) */
+      this._notifyPush('chat', sid + '/' + mid);
       return mid;
     }
 

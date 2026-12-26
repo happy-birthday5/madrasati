@@ -521,6 +521,7 @@
     ledger: null,
     myLedger: null,
     paySeg: 'subs',
+    ledgerFam: null,
     adminGroup: null,
     openGroup: false,
     pendingProof: null,
@@ -1730,42 +1731,132 @@
     return reqList((state.ledger || {})[sid] || {});
   }
 
-  function viewPayLedger() {
-    const list = [];
-    /* حركة ناقصة (من غير طالب أو بمبلغ مش موجب) مش حركة — متتعرضش */
+  /* ---------------- دفتر الإضافات والخصومات: كل ولي أمر لوحده ----------------
+     الحركة بتتخزن باسم الطالب (ledger/<sid>)، وولي الأمر هو العائلة — رقم واحد
+     لكل ولاده. فالحركة تفضل مربوطة بالطالب زي ما هي، والتجميع هنا على ولي الأمر. */
+  function ledgerFamKey(st) {
+    const phone = MH.normPhone((st && (st.family || st.parentPhone)) || '');
+    return phone ? 'p:' + phone : 's:' + String((st && st.id) || '');
+  }
+
+  function ledgerFamName(st) {
+    const p = String((st && st.parentName) || '').trim();
+    return p || String((st && st.name) || 'ولي أمر');
+  }
+
+  /* نفس حارس الدفتر: حركة من غير طالب أو بمبلغ مش موجب مش حركة */
+  function ledgerOk(e) {
+    return !!(e && e.sid && Number(e.amount) > 0);
+  }
+
+  function ledgerParents() {
+    const students = state.students || {};
+    const map = {};
     coll(state.ledger).forEach(box => reqList(box).forEach(e => {
-      if (!e || !e.sid || !(Number(e.amount) > 0)) return;
-      list.push(e);
+      if (!ledgerOk(e)) return;
+      const st = students[e.sid] || { id: e.sid };
+      const key = ledgerFamKey(st);
+      let g = map[key];
+      if (!g) {
+        g = map[key] = {
+          key: key,
+          name: ledgerFamName(st),
+          phone: MH.normPhone((st.family || st.parentPhone) || ''),
+          kids: [],
+          list: []
+        };
+      }
+      if (!g.kids.filter(k => k.sid === e.sid).length) {
+        g.kids.push({ sid: e.sid, name: String(st.name || '') });
+      }
+      g.list.push(e);
     }));
-    list.sort((a, b) => (b.at || 0) - (a.at || 0));
-    const tot = ledgerTotals(list);
-    const adds = tot.adds, deducts = tot.deducts, net = tot.net;
+    const out = Object.keys(map).map(k => map[k]);
+    /* كل ولاد ولي الأمر من سجل الطلاب — مش بس اللي عليهم حركات */
+    const famKids = {};
+    coll(students).forEach(s => {
+      const k = ledgerFamKey(s);
+      (famKids[k] = famKids[k] || []).push(String(s.name || '').trim());
+    });
+    out.forEach(g => {
+      g.list.sort((a, b) => (b.at || 0) - (a.at || 0));
+      g.tot = ledgerTotals(g.list);
+      g.last = (g.list[0] && g.list[0].at) || 0;
+      g.kidNames = (famKids[g.key] || []).filter(Boolean);
+      if (!g.kidNames.length) g.kidNames = g.kids.map(k => k.name).filter(Boolean);
+    });
+    out.sort((a, b) => (b.last || 0) - (a.last || 0) || String(a.name).localeCompare(String(b.name), 'ar'));
+    return out;
+  }
+
+  /* تلات خانات: المضاف، المخصوم، والصافي — نفس شكل إحصائيات المدفوعات */
+  function ledgerTiles(tot) {
+    return '<div class="stats">' +
+      '<div class="stat card stat--ok"><b>+' + tot.adds + '</b><span>إجمالي المضاف</span></div>' +
+      '<div class="stat card stat--warn"><b>−' + tot.deducts + '</b><span>إجمالي المخصوم</span></div>' +
+      '<div class="stat card' + (tot.net < 0 ? ' stat--warn' : ' stat--ok') + '" data-ledger-net>' +
+        '<b>' + esc(signedMoney(tot.net)) + '</b><span>الصافي</span></div>' +
+    '</div>';
+  }
+
+  function ledgerEntryRow(e) {
+    const st = (state.students || {})[e.sid] || {};
+    const by = String(e.byName || '').trim();
+    return '<li class="card row">' +
+      '<div class="grow"><div class="name nowrap">' + esc(e.reason || 'حركة') + '</div>' +
+        '<div class="sub nowrap">' + esc(st.name || e.sid) + (by ? ' · ' + esc(by) : '') + '</div>' +
+        '<div class="sub nowrap">' + esc(fmtWhen(e.at)) + '</div></div>' +
+      '<span class="chip ' + (e.kind === 'add' ? 'chip--ok' : 'chip--warn') + '">' +
+        esc(ledgerSigned(e)) + ' ج.م</span>' +
+    '</li>';
+  }
+
+  function viewPayLedger() {
+    const parents = ledgerParents();
+    const open = state.ledgerFam ? parents.filter(g => g.key === state.ledgerFam)[0] : null;
+    if (open) return viewLedgerParent(open);
+    state.ledgerFam = null;
+
+    const all = [];
+    parents.forEach(g => g.list.forEach(e => all.push(e)));
+    const tot = ledgerTotals(all);
+    const rows = parents.map(g => {
+      const kids = g.kidNames;
+      return '<li class="a-row" data-act="ledger-fam" data-id="' + esc(g.key) + '">' +
+        '<div class="a-ava">' + esc(initial(g.name)) + '</div>' +
+        '<div class="a-row-t"><div class="a-name">' + esc(g.name) + '</div>' +
+          '<div class="a-sub-t">' + esc(kids.length ? kids.join(' · ') : 'من غير طالب') + '</div>' +
+          '<div class="a-sub-t">' + g.list.length + (g.list.length === 1 ? ' حركة' : ' حركات') +
+            (g.phone ? ' · ' + esc(g.phone) : '') + '</div></div>' +
+        '<span class="chip ' + (g.tot.net < 0 ? 'chip--warn' : 'chip--ok') + '">' + esc(signedMoney(g.tot.net)) + ' ج.م</span>' +
+      '</li>';
+    }).join('');
+
     return '<div class="stack">' +
-      '<div class="stats">' +
-        '<div class="stat card stat--ok"><b>+' + adds + '</b><span>إجمالي المضاف</span></div>' +
-        '<div class="stat card stat--warn"><b>−' + deducts + '</b><span>إجمالي المخصوم</span></div>' +
-      '</div>' +
-      '<p class="hint">الإضافات والخصومات منفصلة تماماً عن الاشتراك الشهري، ومش بتغيّر حالة دفع الاشتراك.</p>' +
-      (list.length
-        ? '<ul class="list">' + list.map(e => {
-            const st = (state.students || {})[e.sid] || {};
-            return '<li class="card row">' +
-              '<div class="grow"><div class="name nowrap">' + esc(st.name || e.sid) + '</div>' +
-                '<div class="sub nowrap">' + esc(e.reason || '') + ' · ' + esc(e.byName || '') + '</div>' +
-                '<div class="sub nowrap">' + esc(fmtWhen(e.at)) + '</div></div>' +
-              '<span class="chip ' + (e.kind === 'add' ? 'chip--ok' : 'chip--warn') + '">' +
-                esc(ledgerSigned(e)) + ' ج.م</span>' +
-            '</li>';
-          }).join('') + '</ul>'
-        : '<div class="a-empty">' + I.cash + '<b>مفيش حركات لسه</b><p>أي إضافة أو خصم هيتسجل هنا باسم اللي عمله.</p></div>') +
-      '<div class="card" data-ledger-net style="margin-bottom:84px;padding:12px 16px">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
-          '<span style="color:#9aa8a2;font-size:12.5px">الصافي بعد الإضافات والخصومات</span>' +
-          '<b style="color:#e6c67a;font-weight:800;white-space:nowrap;font-size:14px">' + esc(signedMoney(net)) + ' ج.م</b></div>' +
-        '<p class="hint" style="margin:8px 0 0">الصافي منفصل تماماً عن الاشتراك الشهري، ومش بيغيّر حالة دفع أي طالب.</p>' +
-      '</div>' +
+      ledgerTiles(tot) +
+      '<p class="hint">الإضافات والخصومات منفصلة تماماً عن الاشتراك الشهري، ومش بتغيّر حالة دفع الاشتراك. دوس على ولي الأمر تشوف حركاته لوحده.</p>' +
+      (parents.length
+        ? '<ul class="a-list">' + rows + '</ul>'
+        : '<div class="a-empty">' + I.cash + '<b>مفيش حركات لسه</b><p>أي إضافة أو خصم هيتسجل هنا تحت اسم ولي الأمر.</p></div>') +
       '<button class="a-btn a-btn--gold a-btn--fixed" type="button" data-act="ledger-new">+ إضافة أو خصم</button>' +
     '</div>';
+  }
+
+  function viewLedgerParent(g) {
+    const kids = g.kidNames;
+    return adminBack(g.name, 'ledger-back') +
+      '<div class="stack">' +
+        '<div class="a-profile">' +
+          '<div class="a-ava a-ava--lg">' + esc(initial(g.name)) + '</div>' +
+          '<div class="a-name a-name--lg">' + esc(g.name) + '</div>' +
+          '<div class="a-sub-t">' + esc(g.phone || 'من غير رقم') + '</div>' +
+          '<div class="a-sub-t">' + esc(kids.join(' · ') || 'من غير طالب') + '</div>' +
+        '</div>' +
+        ledgerTiles(g.tot) +
+        '<ul class="list">' + g.list.map(ledgerEntryRow).join('') + '</ul>' +
+        '<p class="hint">الصافي ده بتاع ولي الأمر ده لوحده، ومنفصل عن الاشتراك الشهري — مش بيغيّر حالة دفع أي طالب.</p>' +
+        '<button class="a-btn a-btn--gold a-btn--fixed" type="button" data-act="ledger-new">+ إضافة أو خصم</button>' +
+      '</div>';
   }
 
   function viewPayStats() {
@@ -1891,7 +1982,16 @@
   }
 
   function openLedgerSheet() {
-    const list = coll(state.students).sort(byName);
+    let list = coll(state.students).sort(byName);
+    /* لو فاتح ولي أمر معيّن: ولاده أول القائمة، وأولهم مختار */
+    let pick = list.length ? list[0].id : '';
+    if (state.ledgerFam) {
+      const mine = list.filter(s => ledgerFamKey(s) === state.ledgerFam);
+      if (mine.length) {
+        list = mine.concat(list.filter(s => ledgerFamKey(s) !== state.ledgerFam));
+        pick = mine[0].id;
+      }
+    }
     openSheet(
       '<div class="sheet-grip"></div>' +
       '<h2>إضافة أو خصم</h2>' +
@@ -1899,10 +1999,10 @@
       '<form id="ledgerForm" novalidate>' +
         '<div class="field"><label>الطالب</label>' +
           '<select class="input" name="sid">' +
-            list.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + (s.grade ? ' · ' + esc(s.grade) : '') + '</option>').join('') +
+            list.map(s => '<option value="' + esc(s.id) + '"' + (s.id === pick ? ' selected' : '') + '>' + esc(s.name) + (s.grade ? ' · ' + esc(s.grade) : '') + '</option>').join('') +
           '</select></div>' +
         '<div class="field"><label>نوع الحركة</label>' +
-          '<div class="a-chips" id="ledgerKind">' +
+          '<div class="a-chips a-chips--kind" id="ledgerKind">' +
             '<button class="a-chip' + ((state.ledgerKind || 'add') === 'add' ? ' on' : '') + '" type="button" data-act="ledger-kind" data-id="add">إضافة</button>' +
             '<button class="a-chip' + ((state.ledgerKind || 'add') === 'deduct' ? ' on' : '') + '" type="button" data-act="ledger-kind" data-id="deduct">خصم</button>' +
           '</div></div>' +
@@ -2065,7 +2165,7 @@
 
     return '<div class="stack">' +
       alertsHtml +
-      '<div class="notice">' + I.chat + '<span>كل ولي أمر ليه محادثة لوحده، ومحادثة ولي أمر تانية مش بتظهر له. فريق الإدارة، يعني المالك والمشرفين اللي هو عيّنهم، بيشوفوا كل المحادثات من صندوق الإدارة.</span></div>' +
+      '<div class="notice">' + I.chat + '<span>كل ولي أمر ليه محادثة لوحده، ومحادثة ولي أمر تانية مش بتظهر له. فريق الإدارة، يعني المالك والمشرفين اللي معاهم صلاحية، بيشوفوا كل المحادثات من صندوق الإدارة.</span></div>' +
       (rows.length ? '<ul class="list">' + adminGroupRow + groupRow + items + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.chat + '</div><b>مفيش أولياء أمور لسه</b><p>ضيف طالب الأول.</p></div>') +
       '</div>';
@@ -3305,7 +3405,9 @@
     }
     if (act === 'group-open') { state.openGroup = true; state.openChat = null; render(); return; }
     if (act === 'group-back') { state.openGroup = false; render(); return; }
-    if (act === 'pay-seg') { state.paySeg = id; render(); return; }
+    if (act === 'pay-seg') { state.paySeg = id; state.ledgerFam = null; render(); return; }
+    if (act === 'ledger-fam') { state.ledgerFam = id || null; render(); return; }
+    if (act === 'ledger-back') { state.ledgerFam = null; render(); return; }
     if (act === 'pay-new') { state.pendingProof = null; openPaySheet(); return; }
     if (act === 'clear-proof') { state.pendingProof = null; render(); return; }
     if (act === 'pay-approve') {
@@ -3855,6 +3957,8 @@
       }
       try {
         await state.backend.addLedgerEntry(f.sid.value, state.ledgerKind || 'add', amt, f.reason.value, adminName());
+        /* لو كنا جوه ولي أمر، نفضل عليه — حتى لو الحركة اتسجلت لطالب تاني */
+        if (state.ledgerFam) state.ledgerFam = ledgerFamKey((state.students || {})[f.sid.value] || { id: f.sid.value });
         closeSheet();
         toast('اتسجلت الحركة');
         render();

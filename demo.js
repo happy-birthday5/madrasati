@@ -832,11 +832,14 @@
         this.store.media.group[gid] = opts.img.data;
         img = { path: 'media/group/' + gid, w: opts.img.w || 0, h: opts.img.h || 0, size: opts.img.size || 0 };
       }
-      this.store.announcements[id] = {
+      const entry = {
         text: t.slice(0, 2000), at: Date.now(), by: 'admin', byUid: this.uid || 'demo-admin',
-        byName: String((opts && opts.byName) || 'الإدارة').slice(0, 80),
         important: !!opts.important, img: img
       };
+      /* زي السيرفر: مفيش byName فاضي — المفتاح بيتشال خالص */
+      const byName = String((opts && opts.byName) || '').trim().slice(0, 80);
+      if (byName) entry.byName = byName;
+      this.store.announcements[id] = entry;
       this._emit();
       return id;
     }

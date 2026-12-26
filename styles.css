@@ -526,6 +526,28 @@ main{ padding-bottom:8px; }
 .sheet .sheet-sub{ font-size:13px; color:var(--muted); margin-bottom:16px; }
 .sheet-actions{ display:flex; flex-direction:column; gap:9px; margin-top:16px; }
 .sheet-actions .btn{ width:100%; }
+
+/* شيبس جوه الشيت (الشيت بره .admin، فلازم نسخته الخاصة) —
+   المختار بيتعرّف من غير ما تقرأ: دهبي + علامة صح */
+.sheet .a-chips{ display:flex; gap:8px; flex-wrap:wrap; }
+.sheet .a-chip{
+  padding:10px 18px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:var(--surface-2);
+  color:var(--muted);
+  font-family:inherit;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
+}
+.sheet .a-chip.on{
+  background:linear-gradient(180deg, #f3dfae, #c9a45c);
+  color:#17130a;
+  border-color:transparent;
+  box-shadow:0 0 0 2px rgba(230,198,122,.45);
+}
+.sheet .a-chips--kind .a-chip.on::before{ content:'✓'; font-weight:900; margin-inline-end:6px; }
 .divider{ height:1px; background:var(--line-2); margin:16px 0; }
 
 @media (min-width:560px){
@@ -689,6 +711,8 @@ main{ padding-bottom:8px; }
 .plain-list{ list-style:none; margin:0; padding:0; }
 .plain-list li{ display:flex; align-items:center; gap:10px; padding:9px 0; font-size:13.5px; }
 .plain-list li + li{ border-top:1px solid var(--line-2); }
+/* السطر اللي جوه النص (زي تاريخ الحركة) بيتنزل تحت النص، مش بيلزق فيه */
+.plain-list .sub{ display:block; font-size:11.5px; color:var(--muted); margin-top:3px; }
 .note-card{ display:flex; gap:10px; padding:12px 14px; background:var(--warn-soft); color:#8a4b07; font-size:13px; }
 .note-card svg{ width:17px; height:17px; flex:none; margin-top:2px; }
 

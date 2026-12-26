@@ -1075,17 +1075,21 @@
           size: Number(opts.img.size) || 0
         };
       }
-      await this.db.ref('announcements/' + aid).set({
+      const entry = {
         text: t.slice(0, 2000),
         at: Date.now(),
         by: 'admin',
         byUid: this._uid(),
-        /* الاسم وقت النشر — عشان ولي الأمر يشوف مين كتب الإعلان
-           (القراءة من admins ممنوعة على أولياء الأمور، فبنكتب الاسم مع الإعلان) */
-        byName: String(opts.byName || '').slice(0, 80),
         important: !!opts.important,
         img: img
-      });
+      };
+      /* الاسم وقت النشر — عشان ولي الأمر يشوف مين كتب الإعلان
+         (القراءة من admins ممنوعة على أولياء الأمور، فبنكتب الاسم مع الإعلان).
+         لو الاسم فاضي، المفتاح بيتشال خالص بدل ما يتخزن نص فاضي —
+         والقارئ بيرجع لسجل المشرف أو «الإدارة» بعد كده. */
+      const byName = String(opts.byName || '').trim().slice(0, 80);
+      if (byName) entry.byName = byName;
+      await this.db.ref('announcements/' + aid).set(entry);
       this._notifyPush('announcement', aid);
       return aid;
     }

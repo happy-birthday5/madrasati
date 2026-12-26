@@ -298,19 +298,8 @@
   }
 
   /* حالات الرحلة — بالترتيب المعتمد */
-  const TRIP = [
-    { id: 'waiting', label: 'في انتظار التوصيل', short: 'انتظار', cls: 'mute' },
-    { id: 'picked', label: 'تم استلام الطالب من المنزل', short: 'من المنزل', cls: 'info' },
-    { id: 'enroute', label: 'في الطريق الآن', short: 'في الطريق', cls: 'info' },
-    { id: 'arrived', label: 'وصل المدرسة', short: 'وصل', cls: 'ok' },
-    { id: 'picked_after', label: 'تم استلام الطالب بعد المدرسة', short: 'بعد المدرسة', cls: 'ok' }
-  ];
   const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
-  function tripMeta(id) {
-    for (let i = 0; i < TRIP.length; i++) if (TRIP[i].id === id) return TRIP[i];
-    return TRIP[0];
-  }
   function monthKey(ts) { return MH.monthKey(ts || Date.now()); }
   function monthLabel(key) {
     const parts = String(key || '').split('-');
@@ -405,15 +394,6 @@
     min: { zero: 'دلوقتي', one: 'دقيقة', two: 'دقيقتين', few: 'دقايق', many: 'دقيقة' },
     hour: { zero: 'دلوقتي', one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' }
   };
-
-  function seatTxt(n) {
-    n = Number(n) || 0;
-    if (n <= 0) return 'العربية مليانة';
-    if (n === 1) return 'فاضل مكان واحد';
-    if (n === 2) return 'فاضل مكانين';
-    if (n <= 10) return 'فاضل ' + n + ' أماكن';
-    return 'فاضل ' + n + ' مكان';
-  }
 
   function countOf(n, key) {
     const f = AR_NOUN[key] || AR_NOUN.student;
@@ -542,6 +522,12 @@
     isOwner: false,
     admins: null,
     staffCodes: null,
+    payReq: null,
+    myPayReq: null,
+    ledger: null,
+    myLedger: null,
+    paySeg: 'subs',
+    pendingProof: null,
     families: null,
     requests: null,
     loginMode: 'parent',
@@ -780,6 +766,8 @@
     if (B.watchAdmins && state.auth && state.auth.level === 'owner') {
       B.watchAdmins(v => { state.admins = v || {}; render(); });
     }
+    if (B.watchPayRequests) B.watchPayRequests(v => { state.payReq = v || {}; render(); });
+    if (B.watchLedger) B.watchLedger(v => { state.ledger = v || {}; render(); });
   }
 
   function attachParent(res) {
@@ -798,6 +786,8 @@
 
     state.auth.sid = sid;
     state.auth.student = state.studentsMap[sid] || {};
+    if (B.watchMyPayRequests) B.watchMyPayRequests(sid, v => { state.myPayReq = v || {}; render(); });
+    if (B.watchMyLedger) B.watchMyLedger(sid, v => { state.myLedger = v || {}; render(); });
 
     B.watchAnnouncements(v => {
       const prev = state.anns;
@@ -1097,7 +1087,6 @@
 
   function adminTitle() {
     const t = state.tab;
-    if (t === 'trips') return 'الرحلات';
     if (t === 'students') return 'إدارة الطلاب';
     if (t === 'more') return 'المزيد';
     if (t === 'admins') return 'المشرفين';
@@ -1140,32 +1129,6 @@
   }
 
   /* الرحلة السارية على الطالب النهاردة: تعديل اليوم بيسبق التعديل الدايم */
-  function effRoute(s) {
-    if (!s) return null;
-    const d = s.routeDay;
-    if (d && d.id && d.date === todayKey()) return d;
-    return s.route || null;
-  }
-
-  function tripById(tid) { return ((state.trips || {})[tid]) || null; }
-
-  /* اسم العربية اللي بيتعرض للأدمن: عربية واحدة بس في الشاشة.
-     أي رحلة على سجل عربية قديم بتتعرض «عربية قديمة» — بياناتها
-     وسعتها زي ما هي، بس مش بنعرض عربيات متعددة. */
-  function vehLabel(t) {
-    const v = vehicleOf(t);
-    if (!v) return 'من غير عربية';
-    return v.id === mainVehicleId() ? (v.name || 'العربية') : 'عربية قديمة';
-  }
-  function vehPlate(t) {
-    const v = vehicleOf(t);
-    return v && v.id === mainVehicleId() && v.plate ? v.plate : '';
-  }
-  function vehicleNameOfRoute(r) {
-    const t = r && tripById(r.id);
-    return t ? vehLabel(t) : '';
-  }
-
   function paidMonth() {
     const amount = Number((((state.settings || {}).subscription) || {}).amount || 0);
     const mk = monthKey();
@@ -1182,18 +1145,6 @@
       n = paid; sum = paid * amount;
     }
     return { count: n, sum: sum };
-  }
-
-  function activeVehicles() {
-    return mainVehicle() ? 1 : 0;
-  }
-
-  function tripsToday() {
-    const wd = new Date().getDay();
-    return coll(state.trips).filter(t => {
-      const days = t.days || [];
-      return !days.length || days.indexOf(wd) >= 0;
-    });
   }
 
   function renderAdmin() {
@@ -1350,6 +1301,7 @@
             '<div class="grow"><div class="a-name">' + (on ? 'مدفوع' : 'لم يُدفع') + '</div>' +
             '<div class="a-sub-t">' + (s.paidAt ? 'اتسجل ' + esc(relTime(s.paidAt)) : 'لسه متسجلش') + '</div></div>' +
           '</div>' +
+          feeRow(sid, s) +
           '<button class="a-btn a-btn--gold" type="button" data-act="staff-pay" data-id="' + esc(sid) + '">' +
             (on ? 'إلغاء تسجيل الدفع' : 'تسجيل إن الطالب دفع') + '</button>' +
         '</div>' +
@@ -1396,6 +1348,7 @@
           '<div class="a-card-h">' + I.user + ' بيانات الطالب</div>' +
           codeLine +
           line(I.phone, 'رقم ولي الأمر', famKey || s.parentPhone || '—') +
+          feeRow(sid, s) +
         '</div>' +
         '<div class="a-card">' +
           '<div class="a-card-h">' + I.cash + ' حالة الاشتراك</div>' +
@@ -1522,23 +1475,10 @@
   }
 
   function openReportDetail() {
-    const trips = coll(state.trips).sort(byName);
-    const students = coll(state.students);
-    const rows = trips.map(t => {
-      const v = vehicleOf(t);
-      const cap = v && v.capacity ? Number(v.capacity) : 0;
-      const list = students.filter(s => { const r = effRoute(s); return r && r.id === t.id; });
-      const paidN = list.filter(s => currentMonthPaid(s)).length;
-      return '<div class="a-line">' +
-        '<span class="a-line-l">' + esc(t.name) + '</span>' +
-        '<span class="a-line-v">' + list.length + (cap ? ' من ' + cap : '') + ' · ' + paidN + ' دافع</span>' +
-      '</div>';
-    }).join('');
     const pm = paidMonth();
     openSheet(
       '<h2>التقرير التفصيلي</h2>' +
-      '<p class="sheet-sub">أرقام الشهر الحالي من بيانات الطلاب والرحلات.</p>' +
-      '<div class="a-card a-card--flat">' + (rows || '<div class="a-hint">مفيش رحلات لسه.</div>') + '</div>' +
+      '<p class="sheet-sub">أرقام الشهر الحالي من بيانات الطلاب والمدفوعات.</p>' +
       '<div class="a-stats">' +
         '<div class="a-mini-stat"><b>' + pm.count + '</b><span>دفعة الشهر</span></div>' +
         '<div class="a-mini-stat"><b>' + (pm.sum ? pm.sum.toLocaleString('en-US') : '0') + '</b><span>إجمالي التحصيل</span></div>' +
@@ -1630,219 +1570,313 @@
   }
 
   /* ---------------- الرحلات والعربيات ---------------- */
-  function tripCount(tid) {
-    return coll(state.students).filter(x => {
-      const r = effRoute(x);
-      return !!(r && r.id === tid);
-    }).length;
+  const PAY_LAST_DAY = 5;
+  const PAY_METHODS = [
+    { id: 'vodafone', label: 'فودافون كاش' },
+    { id: 'cash', label: 'دفع نقداً' },
+    { id: 'driver', label: 'عن طريق السائق' },
+    { id: 'other', label: 'طريقة أخرى' }
+  ];
+  const SUB_STATES = {
+    paid: { label: 'تم الدفع', cls: 'chip--ok' },
+    pending: { label: 'في انتظار مراجعة الدفع', cls: 'chip--warn' },
+    unpaid: { label: 'لم يتم الدفع', cls: 'chip--mute' },
+    late: { label: 'متأخر عن السداد', cls: 'chip--bad' }
+  };
+
+  function methodLabel(id) {
+    const m = PAY_METHODS.filter(x => x.id === id)[0];
+    return m ? m.label : 'طريقة أخرى';
   }
 
-  function vehicleOf(t) {
-    const id = (t && t.vehicleId) || '';
-    const rec = (state.vehicles || {})[id];
-    return rec ? Object.assign({ id: id }, rec) : null;
+  /* قيمة الاشتراك: قيمة الطالب لو متسجلة، وإلا القيمة الافتراضية من الإعدادات */
+  function feeOf(st) {
+    if (st && st.fee != null && isFinite(Number(st.fee))) return Number(st.fee);
+    const d = Number((((state.settings || {}).subscription || {}).amount) || 0);
+    return isFinite(d) ? d : 0;
+  }
+  function hasOwnFee(st) {
+    return !!(st && st.fee != null && isFinite(Number(st.fee)));
   }
 
-  /* العربية الواحدة: التطبيق بيشتغل بعربية واحدة. لو فيه أكتر من سجل
-     في القاعدة، بنختار واحد بس (المحدد في الإعدادات، وإلا الأقدم)
-     والباقي بيفضل زي ما هو في القاعدة من غير أي مسح. */
-  function mainVehicleId() {
-    const map = state.vehicles || {};
-    const pref = ((state.settings || {}).vehicleId) || '';
-    if (pref && map[pref]) return pref;
-    const list = coll(state.vehicles).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || byName(a, b));
-    return list.length ? list[0].id : '';
+  function reqList(box) {
+    return sortByAtDesc(coll(box || {}));
   }
-  function mainVehicle() {
-    const id = mainVehicleId();
-    const rec = id ? (state.vehicles || {})[id] : null;
-    return rec ? Object.assign({ id: id }, rec) : null;
+  function pendingReq(sid) {
+    return reqList((state.payReq || {})[sid] || {}).filter(r => r.status === 'pending')[0] || null;
   }
-  function extraVehicles() {
-    const id = mainVehicleId();
-    return coll(state.vehicles).filter(v => v.id !== id);
+  function myPendingReq() {
+    return reqList(state.myPayReq || {}).filter(r => r.status === 'pending')[0] || null;
   }
 
-  function tripDayText(t) {
-    const days = (t && t.days) || [];
-    if (!days.length) return 'كل الأيام';
-    return days.slice().sort((a, b) => a - b).map(d => DAYS[d] || '').join(' · ');
+  /* حالة الشهر: مدفوع / قيد المراجعة / لم يُدفع / متأخر بعد يوم 5 */
+  function subStateOf(st, pending) {
+    if (currentMonthPaid(st)) return 'paid';
+    if (pending) return 'pending';
+    return new Date().getDate() > PAY_LAST_DAY ? 'late' : 'unpaid';
   }
 
-  function viewTrips() {
-    const trips = coll(state.trips).sort(byName);
-    const vehicles = coll(state.vehicles);
-    const seg = state.tripSeg || 'today';
-    const today = new Date().getDay();
-    const todayList = trips.filter(t => ((t.days || []).indexOf(today) >= 0));
-    const list = seg === 'today' ? todayList : trips;
-
-    const card = t => {
-      const veh = vehicleOf(t);
-      const n = tripCount(t.id);
-      const cap = veh ? Number(veh.capacity || 0) : 0;
-      const full = cap && n >= cap;
-      return '<div class="card trip-row">' +
-        '<div class="tr-top">' +
-          '<span class="chip ' + (full ? 'chip--warn' : 'chip--ok') + '">' + (full ? 'مليانة' : 'نشطة') + '</span>' +
-          '<div class="grow"><div class="tr-name">' + esc(t.name || '') + '</div>' +
-            '<div class="tr-sub">' + esc(vehLabel(t)) + (vehPlate(t) ? ' · ' + esc(vehPlate(t)) : '') + '</div></div>' +
-          '<div class="tr-van">' + I.van + '</div>' +
-        '</div>' +
-        '<div class="tr-meta">' +
-          '<span>' + I.users + ' عدد الطلاب: <b>' + n + (cap ? ' من ' + cap : '') + '</b></span>' +
-          '<span>' + I.clock + ' ' + esc(t.depart || '—') + ' - ' + esc(t.back || '—') + '</span>' +
-        '</div>' +
-        '<div class="tr-days">' + esc(tripDayText(t)) + '</div>' +
-        '<div class="tr-actions">' +
-          '<button class="btn btn--ghost grow" data-act="trip-detail" data-id="' + esc(t.id) + '">عرض التفاصيل</button>' +
-          '<button class="btn btn--ghost" data-act="trip-edit" data-id="' + esc(t.id) + '">' + I.edit + '</button>' +
-        '</div>' +
-      '</div>';
-    };
-
-    const week = DAYS.map((d, i) => {
-      const dayTrips = trips.filter(t => ((t.days || []).indexOf(i) >= 0));
-      if (!dayTrips.length) return '';
-      return '<div class="card week-day">' +
-        '<div class="wd-head">' + esc(d) + '</div>' +
-        dayTrips.map(t => {
-          const veh = vehicleOf(t);
-          return '<button class="wd-row" data-act="trip-detail" data-id="' + esc(t.id) + '">' +
-            '<span class="wd-dot"></span>' +
-            '<span class="grow"><span class="wd-name">' + esc(t.name || '') + '</span>' +
-            '<span class="wd-sub">' + esc(vehLabel(t)) + ' · ' + countOf(tripCount(t.id), 'student') + '</span></span>' +
-            '<span class="wd-time">' + esc(t.depart || '') + '</span></button>';
-        }).join('') +
-      '</div>';
-    }).join('');
-
-    return '<div class="stack">' +
-      '<div class="seg seg--pill">' +
-        '<button class="' + (seg === 'today' ? 'on' : '') + '" data-act="trips-seg" data-id="today">رحلات اليوم</button>' +
-        '<button class="' + (seg === 'week' ? 'on' : '') + '" data-act="trips-seg" data-id="week">جدول الأسبوع</button>' +
-      '</div>' +
-      (seg === 'today'
-        ? (list.length ? list.map(card).join('') : '<div class="card empty"><div class="ico">' + I.van + '</div><b>مفيش رحلات النهاردة</b><p>ضيف رحلة أو راجع جدول الأسبوع.</p></div>')
-        : (week || '<div class="card empty"><div class="ico">' + I.cal + '</div><b>مفيش رحلات متسجلة</b><p>ابدأ بإنشاء رحلة.</p></div>')) +
-      '<button class="btn btn--primary btn--block" data-act="trip-new">' + I.plus + ' إنشاء رحلة جديدة</button>' +
-      '<button class="btn btn--ghost btn--block" data-act="vehicles-open">' + I.van + ' إدارة العربيات</button>' +
+  function feeRow(sid, st) {
+    return '<div class="a-line a-line--fee">' +
+      '<span class="a-line-i">' + I.cash + '</span>' +
+      '<span class="a-line-l">قيمة الاشتراك</span>' +
+      '<span class="a-line-v">' + esc(feeOf(st)) + ' ج.م' +
+        (hasOwnFee(st) ? '' : ' <span class="a-chip a-chip--mini">افتراضي</span>') + '</span>' +
+      '<button class="a-copy" type="button" data-act="fee-edit" data-id="' + esc(sid) + '" title="تعديل قيمة الاشتراك">' + I.edit + '</button>' +
     '</div>';
-  }
-
-  function viewTripDetail(tid) {
-    const t = (state.trips || {})[tid];
-    if (!t) {
-      return '<div class="stack">' + adminBack('الرحلات') + '<div class="card empty"><b>الرحلة مش موجودة</b></div></div>';
-    }
-    const veh = vehicleOf(t);
-    const cap = veh ? Number(veh.capacity || 0) : 0;
-    const list = coll(state.students).filter(x => { const r = effRoute(x); return !!(r && r.id === tid); }).sort(byName);
-    const free = cap ? Math.max(0, cap - list.length) : null;
-
-    const rows = list.length
-      ? list.map(x => {
-          const m = tripMeta(stuState(x));
-          const at = stuStateAt(x);
-          return '<li class="card row">' +
-            '<div class="avatar">' + esc(initial(x.name)) + '</div>' +
-            '<div class="grow"><div class="name nowrap">' + esc(x.name) + '</div>' +
-              '<button class="st-btn st-btn--' + m.cls + '" data-act="trip-open" data-id="' + esc(x.id) + '">' +
-                '<span class="st-dot st-dot--' + m.cls + '"></span>' + esc(m.short) +
-                (at ? ' · ' + esc(relTime(at)) : '') + '</button></div>' +
-            '<button class="icon-btn" data-act="trip-unassign" data-id="' + esc(x.id) + '" title="إزالة من الرحلة">' + I.close + '</button>' +
-          '</li>';
-        }).join('')
-      : '<div class="card empty"><div class="ico">' + I.users + '</div><b>مفيش طلاب على الرحلة دي</b><p>ضيف طلاب من الزرار اللي تحت.</p></div>';
-
-    return '<div class="stack">' +
-      '<div class="subhead">' +
-        '<button class="icon-btn" data-act="trip-back" title="رجوع">' + I.back + '</button>' +
-        '<h2>' + esc(t.name || '') + '</h2>' +
-        '<button class="icon-btn" data-act="trip-edit" data-id="' + esc(tid) + '" title="تعديل">' + I.edit + '</button>' +
-      '</div>' +
-      '<div class="card trip-sum">' +
-        '<div class="ts-row"><span class="ts-ico">' + I.van + '</span>' +
-          '<span class="grow"><span class="ts-name">' + esc(vehLabel(t)) + '</span>' +
-          '<span class="ts-sub">' + esc(vehPlate(t)) + '</span></span>' +
-          '<span class="chip chip--mute">' + (cap ? 'سعة ' + cap : 'من غير سعة') + '</span></div>' +
-        '<div class="ts-row"><span class="ts-ico">' + I.users + '</span>' +
-          '<span class="grow"><span class="ts-name">' + countOf(list.length, 'student') + '</span>' +
-          '<span class="ts-sub">' + (free == null ? 'من غير حد أقصى' : seatTxt(free)) + '</span></span></div>' +
-        '<div class="ts-row"><span class="ts-ico">' + I.clock + '</span>' +
-          '<span class="grow"><span class="ts-name">' + esc(t.depart || '—') + ' - ' + esc(t.back || '—') + '</span>' +
-          '<span class="ts-sub">' + esc(tripDayText(t)) + '</span></span></div>' +
-      '</div>' +
-      '<ul class="list">' + rows + '</ul>' +
-      '<button class="btn btn--primary btn--block" data-act="trip-add-student" data-id="' + esc(tid) + '">' + I.plus + ' إضافة طالب للرحلة</button>' +
-      '<button class="btn btn--ghost btn--block" data-act="trip-del" data-id="' + esc(tid) + '">' + I.trash + ' حذف الرحلة</button>' +
-    '</div>';
-  }
-
-  function viewVehicles() {
-    const v = mainVehicle();
-    const trips = coll(state.trips);
-    const extras = extraVehicles();
-
-    const card = (() => {
-      if (!v) return '';
-      const vt = trips.filter(t => t.vehicleId === v.id);
-      const seats = vt.reduce((n, t) => n + tripCount(t.id), 0);
-      const cap = Number(v.capacity || 0);
-      return '<div class="a-veh">' +
-        '<div class="a-veh-h">' +
-          '<span class="a-veh-n">' + esc(v.name) + '</span>' +
-          '<span class="a-tag a-tag--ok">نشطة</span>' +
-        '</div>' +
-        '<div class="a-veh-row"><span>عدد الطلاب</span><b>' + esc(String(seats)) + (cap ? ' من ' + esc(String(cap)) : '') + '</b></div>' +
-        '<div class="a-veh-row"><span>الرحلات</span><b>' + countOf(vt.length, 'trip') + '</b></div>' +
-        (v.plate ? '<div class="a-veh-row"><span>اللوحة</span><b>' + esc(v.plate) + '</b></div>' : '') +
-        '<button class="a-btn a-btn--gold a-btn--sm" data-act="veh-detail" data-id="' + esc(v.id) + '">عرض التفاصيل' + I.back + '</button>' +
-      '</div>';
-    })();
-
-    const empty = '<div class="a-empty">' + I.van + '<b>مفيش عربية متسجلة</b>' +
-      '<p>سجّل عربية الخدمة الأول عشان تقدر تعمل رحلات.</p>' +
-      '<button class="a-btn a-btn--gold a-btn--sm" data-act="vehicle-new">إعداد العربية</button></div>';
-
-    /* لو القاعدة فيها أكتر من عربية من نسخة قديمة، مش بنمسح حاجة —
-       بنعرض العربية الواحدة ونقول إن فيه بيانات قديمة. */
-    const note = extras.length
-      ? '<div class="a-note">فيه عربية تانية متسجلة من نسخة قديمة ومش ظاهرة هنا. الرحلات اللي عليها شغالة زي ما هي.</div>'
-      : '';
-
-    return adminBack('إدارة العربيات', 'tab', 'trips') +
-      '<div class="stack">' +
-        (v ? card : empty) +
-        note +
-        '<button class="a-btn a-btn--gold" data-act="tab" data-id="trips">' + I.cal + ' جدول الرحلات اليومي</button>' +
-      '</div>';
-  }
-
-  function openVehicleDetail(vid) {
-    const v = (state.vehicles || {})[vid];
-    if (!v) return;
-    const trips = coll(state.trips).filter(t => t.vehicleId === vid);
-    const seats = trips.reduce((n, t) => n + tripCount(t.id), 0);
-    const cap = Number(v.capacity || 0);
-    const free = cap ? Math.max(0, cap - seats) : null;
-    openSheet(
-      '<h2>' + esc(v.name) + '</h2>' +
-      '<p class="sheet-sub">' + (v.plate ? esc(v.plate) + ' · ' : '') + 'سعة ' + esc(String(cap)) + '</p>' +
-      '<div class="a-card a-card--flat">' +
-        '<div class="a-line"><span class="a-line-l">الطلاب على العربية</span><span class="a-line-v">' + esc(String(seats)) + '</span></div>' +
-        '<div class="a-line"><span class="a-line-l">الأماكن الفاضية</span><span class="a-line-v">' + (free == null ? '—' : esc(String(free))) + '</span></div>' +
-        trips.map(t => '<div class="a-line"><span class="a-line-l">' + esc(t.name) + '</span><span class="a-line-v">' +
-          countOf(tripCount(t.id), 'student') + '</span></div>').join('') +
-      '</div>' +
-      '<div class="sheet-actions">' +
-        '<button class="a-btn a-btn--gold a-btn--sm" type="button" data-act="vehicle-edit" data-id="' + esc(vid) + '">' + I.edit + ' تعديل العربية</button>' +
-        '<button class="a-btn a-btn--ghost a-btn--sm" type="button" data-act="close-sheet">إغلاق</button>' +
-      '</div>'
-    );
   }
 
   function viewPayments() {
+    const seg = state.paySeg || 'subs';
+    const pendingCount = coll(state.payReq).reduce((n, box) => n + reqList(box).filter(r => r.status === 'pending').length, 0);
+    const chip = (id, label) =>
+      '<button class="a-chip' + (seg === id ? ' on' : '') + '" data-act="pay-seg" data-id="' + id + '">' + label + '</button>';
+    const body = seg === 'req' ? viewPayReqQueue()
+      : seg === 'ledger' ? viewPayLedger()
+      : seg === 'stats' ? viewPayStats()
+      : viewPaySubs();
+    return '<div class="stack">' +
+      '<div class="a-chips">' +
+        chip('subs', 'الاشتراكات') +
+        chip('req', 'طلبات الدفع' + (pendingCount ? ' (' + pendingCount + ')' : '')) +
+        chip('ledger', 'إضافات وخصومات') +
+        chip('stats', 'الإحصائيات') +
+      '</div>' +
+      body +
+    '</div>';
+  }
+
+  function viewPayReqQueue() {
+    const rows = [];
+    coll(state.payReq).forEach(box => reqList(box).forEach(r => rows.push(r)));
+    rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || (b.at || 0) - (a.at || 0));
+    if (!rows.length) {
+      return '<div class="a-empty">' + I.cash + '<b>مفيش طلبات دفع</b><p>أي دفعة يبعتها ولي الأمر هتظهر هنا للمراجعة.</p></div>';
+    }
+    const card = r => {
+      const st = (state.students || {})[r.sid] || {};
+      return '<div class="a-card pay-req' + (r.status === 'pending' ? ' pay-req--new' : '') + '">' +
+        '<div class="a-sub-row">' +
+          '<span class="a-ava">' + esc(initial(r.name || st.name || '؟')) + '</span>' +
+          '<div class="grow">' +
+            '<div class="a-name">' + esc(r.name || st.name || 'طالب') + '</div>' +
+            '<div class="a-sub-t">' + esc(r.parentName || st.parentName || 'ولي أمر') + ' · ' + esc(r.family || '') + '</div>' +
+          '</div>' +
+          '<span class="a-tag ' + (r.status === 'rejected' ? 'a-tag--off' : 'a-tag--ok') + '">' +
+            (r.status === 'pending' ? 'قيد المراجعة' : (r.status === 'approved' ? 'تم التأكيد' : 'مرفوض')) + '</span>' +
+        '</div>' +
+        '<div class="a-line"><span class="a-line-l">المبلغ</span><span class="a-line-v">' + esc(r.amount) + ' ج.م</span></div>' +
+        '<div class="a-line"><span class="a-line-l">طريقة الدفع</span><span class="a-line-v">' + esc(methodLabel(r.method)) + '</span></div>' +
+        (r.driverName ? '<div class="a-line"><span class="a-line-l">السائق</span><span class="a-line-v">' + esc(r.driverName) + '</span></div>' : '') +
+        '<div class="a-line"><span class="a-line-l">تاريخ الدفع</span><span class="a-line-v">' + esc(fmtDay(r.paidAt || r.at)) + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">وقت الإرسال</span><span class="a-line-v">' + esc(fmtWhen(r.at)) + '</span></div>' +
+        (r.proof ? '<div class="a-line"><span class="a-line-l">إثبات الدفع</span><span class="a-line-v">' + imgChip(r.proof) + '</span></div>' : '') +
+        (r.reason ? '<p class="hint">سبب الرفض: ' + esc(r.reason) + '</p>' : '') +
+        (r.status === 'pending'
+          ? '<div style="display:flex;gap:9px;margin-top:12px">' +
+              '<button class="a-btn a-btn--gold grow" type="button" data-act="pay-approve" data-id="' + esc(r.sid) + '" data-rid="' + esc(r.id) + '">تأكيد الدفع</button>' +
+              '<button class="a-btn a-btn--ghost grow" type="button" data-act="pay-reject" data-id="' + esc(r.sid) + '" data-rid="' + esc(r.id) + '">رفض الدفع</button>' +
+            '</div>'
+          : '') +
+      '</div>';
+    };
+    return '<div class="stack">' + rows.map(card).join('') + '</div>';
+  }
+
+  function viewPayLedger() {
+    const list = [];
+    coll(state.ledger).forEach(box => reqList(box).forEach(e => list.push(e)));
+    list.sort((a, b) => (b.at || 0) - (a.at || 0));
+    const adds = list.filter(e => e.kind === 'add').reduce((n, e) => n + Number(e.amount || 0), 0);
+    const deducts = list.filter(e => e.kind === 'deduct').reduce((n, e) => n + Number(e.amount || 0), 0);
+    return '<div class="stack">' +
+      '<div class="stats">' +
+        '<div class="stat card stat--ok"><b>' + adds + '</b><span>إجمالي المضاف</span></div>' +
+        '<div class="stat card stat--warn"><b>' + deducts + '</b><span>إجمالي المخصوم</span></div>' +
+      '</div>' +
+      '<p class="hint">الإضافات والخصومات منفصلة تماماً عن الاشتراك الشهري، ومش بتغيّر حالة دفع الاشتراك.</p>' +
+      (list.length
+        ? '<ul class="list">' + list.map(e => {
+            const st = (state.students || {})[e.sid] || {};
+            return '<li class="card row">' +
+              '<div class="grow"><div class="name nowrap">' + esc(st.name || e.sid) + '</div>' +
+                '<div class="sub nowrap">' + esc(e.reason || '') + ' · ' + esc(e.byName || '') + '</div>' +
+                '<div class="sub nowrap">' + esc(fmtWhen(e.at)) + '</div></div>' +
+              '<span class="chip ' + (e.kind === 'add' ? 'chip--ok' : 'chip--warn') + '">' +
+                (e.kind === 'add' ? '+' : '−') + esc(e.amount) + ' ج.م</span>' +
+            '</li>';
+          }).join('') + '</ul>'
+        : '<div class="a-empty">' + I.cash + '<b>مفيش حركات لسه</b><p>أي إضافة أو خصم هيتسجل هنا باسم اللي عمله.</p></div>') +
+      '<button class="a-btn a-btn--gold a-btn--fixed" type="button" data-act="ledger-new">+ إضافة أو خصم</button>' +
+    '</div>';
+  }
+
+  function viewPayStats() {
+    const all = coll(state.students);
+    const cur = monthKey();
+    const total = all.reduce((n, st) => n + feeOf(st), 0);
+    let collected = 0, paidCount = 0, lateCount = 0, pendCount = 0;
+    all.forEach(st => {
+      const pay = (st.payments || {})[cur];
+      if (currentMonthPaid(st)) { paidCount++; collected += Number((pay && pay.amount) || feeOf(st)); }
+      else if (pendingReq(st.id)) pendCount++;
+      else if (new Date().getDate() > PAY_LAST_DAY) lateCount++;
+    });
+    let adds = 0, deducts = 0;
+    coll(state.ledger).forEach(box => reqList(box).forEach(e => {
+      if (e.kind === 'add') adds += Number(e.amount || 0); else deducts += Number(e.amount || 0);
+    }));
+    const stat = (icon, value, label, tone) =>
+      '<div class="a-tile' + (tone ? ' a-tile--' + tone : '') + '">' +
+        '<span class="a-tile-i">' + icon + '</span>' +
+        '<span class="a-tile-v">' + esc(String(value)) + '</span>' +
+        '<span class="a-tile-l">' + esc(label) + '</span>' +
+      '</div>';
+    return '<div class="stack">' +
+      '<div class="a-tiles">' +
+        stat(I.cash, total + ' ج.م', 'إجمالي الاشتراكات الشهرية', 'gold') +
+        stat(I.cash, collected + ' ج.م', 'المبالغ المحصلة') +
+        stat(I.cash, Math.max(0, total - collected) + ' ج.م', 'المبالغ المستحقة') +
+        stat(I.plus, adds + ' ج.م', 'المبالغ المضافة') +
+        stat(I.alert, deducts + ' ج.م', 'المبالغ المخصومة') +
+        stat(I.check, paidCount, 'طلاب دفعوا') +
+        stat(I.clock, lateCount, 'متأخرين عن الدفع') +
+      '</div>' +
+      (pendCount ? '<p class="hint">' + pendCount + ' طالب عندهم دفعة قيد المراجعة، ومش محسوبين متأخرين.</p>' : '') +
+    '</div>';
+  }
+
+  /* ---------------- نماذج المدفوعات ---------------- */
+  function openPaySheet() {
+    const st = (state.auth && state.auth.student) || {};
+    const sid = state.auth && state.auth.sid;
+    const fee = feeOf(st);
+    const today = new Date();
+    const iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>إرسال دفعة جديدة</h2>' +
+      '<p class="sheet-sub">الدفعة بتوصل الإدارة كطلب، وبتتحسب في حساب الطالب بعد ما تتأكد.</p>' +
+      '<form id="payForm" novalidate>' +
+        '<div class="field"><label>اسم الطالب</label>' +
+          '<input class="input" value="' + esc(st.name || '') + '" readonly></div>' +
+        '<div class="field"><label>المبلغ المدفوع (ج.م)</label>' +
+          '<input class="input" name="amount" inputmode="decimal" dir="ltr" value="' + esc(fee || '') + '"></div>' +
+        '<div class="field"><label>طريقة الدفع</label>' +
+          '<select class="input" name="method">' +
+            PAY_METHODS.map(m => '<option value="' + m.id + '">' + esc(m.label) + '</option>').join('') +
+          '</select></div>' +
+        '<div class="field" id="driverField" hidden><label>اسم السائق اللي استلم المبلغ</label>' +
+          '<input class="input" name="driverName" placeholder="اسم السائق"></div>' +
+        '<div class="field"><label>تاريخ الدفع</label>' +
+          '<input class="input" type="date" name="paidAt" dir="ltr" value="' + iso + '"></div>' +
+        '<div class="field"><label>ملاحظة <span class="muted">(اختياري)</span></label>' +
+          '<input class="input" name="note" maxlength="200" placeholder="أي تفاصيل تحب تضيفها"></div>' +
+        '<div class="field"><label>صورة إثبات الدفع <span class="muted">(اختياري)</span></label>' +
+          '<label class="btn btn--ghost btn--sm attach-btn">' + I.image + ' اختار صورة' +
+            '<input type="file" accept="image/*" id="payImg" hidden></label>' +
+          (state.pendingProof
+            ? '<div class="attach-pill">' + I.image + ' صورة مرفقة · ' + Math.max(1, Math.round(state.pendingProof.size / 1024)) + ' ك.ب' +
+              '<button type="button" class="attach-x" data-act="clear-proof" title="شيل الصورة">' + I.close + '</button></div>'
+            : '') +
+        '</div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">إرسال الدفعة</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  async function submitPayForm(e) {
+    e.preventDefault();
+    const form = e.target;
+    const B = state.backend;
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
+    const method = form.method.value;
+    const dateVal = form.paidAt.value ? new Date(form.paidAt.value + 'T12:00:00').getTime() : Date.now();
+    try {
+      await B.submitPaymentRequest({
+        sid: state.auth.sid,
+        amount: Number(form.amount.value || 0),
+        method: method,
+        driverName: method === 'driver' ? form.driverName.value : '',
+        paidAt: dateVal,
+        note: form.note.value,
+        proof: state.pendingProof
+      });
+      state.pendingProof = null;
+      closeSheet();
+      toast('تم إرسال الدفعة، في انتظار مراجعة الإدارة');
+    } catch (err) {
+      toast(errText(err), true);
+      if (btn) { btn.disabled = false; btn.textContent = 'إرسال الدفعة'; }
+    }
+  }
+
+  function openRejectSheet(sid, rid) {
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>رفض الدفعة</h2>' +
+      '<p class="sheet-sub">اكتب سبب الرفض — هيوصل لولي الأمر في الإشعارات.</p>' +
+      '<form id="rejectForm" data-sid="' + esc(sid) + '" data-rid="' + esc(rid) + '" novalidate>' +
+        '<div class="field"><label>سبب الرفض</label>' +
+          '<textarea class="textarea" name="reason" maxlength="200" placeholder="مثال: الصورة مش واضحة، أو المبلغ مش مطابق"></textarea></div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--danger" type="submit">رفض وإبلاغ ولي الأمر</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  function openLedgerSheet() {
+    const list = coll(state.students).sort(byName);
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>إضافة أو خصم</h2>' +
+      '<p class="sheet-sub">حركة على حساب الطالب، منفصلة عن الاشتراك الشهري.</p>' +
+      '<form id="ledgerForm" novalidate>' +
+        '<div class="field"><label>الطالب</label>' +
+          '<select class="input" name="sid">' +
+            list.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + (s.grade ? ' · ' + esc(s.grade) : '') + '</option>').join('') +
+          '</select></div>' +
+        '<div class="field"><label>نوع الحركة</label>' +
+          '<div class="a-chips" id="ledgerKind">' +
+            '<button class="a-chip on" type="button" data-act="ledger-kind" data-id="add">إضافة</button>' +
+            '<button class="a-chip" type="button" data-act="ledger-kind" data-id="deduct">خصم</button>' +
+          '</div></div>' +
+        '<div class="field"><label>المبلغ (ج.م)</label>' +
+          '<input class="input" name="amount" inputmode="decimal" dir="ltr" placeholder="50"></div>' +
+        '<div class="field"><label>السبب</label>' +
+          '<input class="input" name="reason" maxlength="200" placeholder="مثال: مصروفات رحلة"></div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">حفظ الحركة</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  function openFeeSheet(sid) {
+    const st = (state.students || {})[sid] || {};
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>قيمة اشتراك ' + esc(st.name || '') + '</h2>' +
+      '<p class="sheet-sub">القيمة دي خاصة بالطالب. لو سيبتها فاضية، هياخد القيمة الافتراضية ' + esc(feeOf({})) + ' ج.م.</p>' +
+      '<form id="feeForm" data-sid="' + esc(sid) + '" novalidate>' +
+        '<div class="field"><label>قيمة الاشتراك الشهري (ج.م)</label>' +
+          '<input class="input" name="fee" inputmode="decimal" dir="ltr" value="' + esc(hasOwnFee(st) ? st.fee : '') + '" placeholder="' + esc(feeOf({})) + '"></div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">حفظ</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  function viewPaySubs() {
     if (!state.students) return '<div class="skeleton"></div>';
     const all = coll(state.students);
     const paid = all.filter(s => s.paid);
@@ -1855,14 +1889,19 @@
       const at = p && p.at ? fmtDay(p.at) : '';
       return (amount ? amount.toLocaleString('en-US') + ' ج.م' : '') + (at ? ' · ' + at : '');
     };
-    const rows = unpaid.concat(paid).sort((a, b) => 0).map(s =>
-      '<li class="card row">' +
+    const rows = unpaid.concat(paid).sort((a, b) => 0).map(s => {
+      const k = subStateOf(s, !!pendingReq(s.id));
+      const meta = SUB_STATES[k];
+      return '<li class="card row row--pay">' +
         '<div class="avatar avatar--sm">' + esc(initial(s.name)) + '</div>' +
         '<div class="grow"><div class="name nowrap">' + esc(s.name) + '</div>' +
-          '<div class="sub nowrap">' + esc(payInfo(s) || (s.parentName || '—')) + '</div></div>' +
-        '<span class="chip ' + (s.paid ? 'chip--ok' : 'chip--warn') + '">' + (s.paid ? 'مدفوع' : 'لم يُدفع') + '</span>' +
+          '<div class="sub nowrap">' + esc(payInfo(s) || (s.parentName || '—')) + '</div>' +
+          '<div class="sub nowrap">' + esc(feeOf(s)) + ' ج.م' +
+            (hasOwnFee(s) ? '' : ' · افتراضي') + '</div></div>' +
+        '<span class="chip ' + meta.cls + '">' + esc(meta.label) + '</span>' +
         '<label class="switch"><input type="checkbox" data-act="pay-toggle" data-id="' + s.id + '"' + (s.paid ? ' checked' : '') + '><span></span></label>' +
-      '</li>').join('');
+      '</li>';
+    }).join('');
 
     return '<div class="stack">' +
       '<div class="stats">' +
@@ -2161,13 +2200,6 @@
       '<h2>' + esc(title) + '</h2></div>';
   }
 
-  const TRIP_LINE = {
-    waiting: 'الطالب مستني الباص في الميعاد.',
-    picked: 'تم استلام الطالب من البيت.',
-    enroute: 'الباص في الطريق للمدرسة.',
-    arrived: 'تم وصول الطالب للمدرسة بنجاح.',
-    picked_after: 'تم استلام الطالب بعد المدرسة.'
-  };
 
   function viewParentHome(st) {
     /* الرئيسية لولي الأمر: الإعلانات، حالة دفع الشهر، ودخول مباشر للمحادثة. */
@@ -2353,17 +2385,6 @@
     const hol = Object.keys(holidays).sort();
 
     return '<div class="stack">' + backRow('مواعيدي') +
-      '<div class="time-grid">' +
-        '<div class="card time-card"><span class="tc-lbl">الذهاب للمدرسة</span>' +
-          '<span class="tc-val">' + esc(timeHM(sc.depart || '06:45')) + '</span></div>' +
-        '<div class="card time-card"><span class="tc-lbl">العودة من المدرسة</span>' +
-          '<span class="tc-val">' + esc(timeHM(sc.back || '14:30')) + '</span></div>' +
-      '</div>' +
-      '<div class="card">' +
-        '<div class="card-title">أيام الرحلة</div>' +
-        '<div class="day-chips">' + DAYS.map((d, i) =>
-          '<span class="chip ' + (days.indexOf(i) >= 0 ? 'chip--ok' : 'chip--mute') + '">' + d + '</span>').join('') + '</div>' +
-      '</div>' +
       '<div class="card">' +
         '<div class="card-title">أيام الإجازة</div>' +
         (hol.length
@@ -2383,6 +2404,11 @@
     const cur = monthKey();
     const pay = (st.payments && st.payments[cur]) || null;
     const paidNow = currentMonthPaid(st);
+    const myReqs = reqList(state.myPayReq || {});
+    const myPend = myPendingReq();
+    const stateKey = subStateOf(st, !!myPend);
+    const stMeta = SUB_STATES[stateKey];
+    const myLedger = reqList(state.myLedger || {});
     const active = st.active !== false;
     const renew = nextRenewal(sub.renewalDay || 1);
     const history = Object.keys(st.payments || {}).map(k => Object.assign({ key: k }, st.payments[k]))
@@ -2399,10 +2425,36 @@
           '<div class="sub">' + (pay && pay.paid
             ? 'اتسجل الدفع ' + esc(fmtWhen(pay.at)) + (pay.by ? ' · ' + esc(pay.by) : '')
             : (paidNow ? 'مدفوع' + (st.paidAt ? ' · ' + esc(fmtWhen(st.paidAt)) : '') : 'لسه متسجلش')) + '</div></div>' +
-          '<span class="chip ' + (paidNow ? 'chip--ok' : 'chip--warn') + '">' + (paidNow ? 'مدفوع' : 'غير مدفوع') + '</span></div>' +
-        (sub.amount ? '<div class="sub-line">قيمة الاشتراك: <b>' + esc(sub.amount) + ' ج.م</b></div>' : '') +
+          '<span class="chip ' + stMeta.cls + '">' + esc(stMeta.label) + '</span></div>' +
+        '<div class="sub-line">قيمة الاشتراك: <b>' + esc(feeOf(st)) + ' ج.م</b></div>' +
+        '<div class="sub-line">السداد من يوم ١ إلى يوم ' + esc(PAY_LAST_DAY) + ' من الشهر</div>' +
         '<div class="sub-line">التجديد: <b>' + esc(fmtDay(renew.getTime())) + '</b></div>' +
+        (stateKey === 'pending' ? '<p class="hint">دفعتك وصلت وفي انتظار مراجعة الإدارة.</p>' : '') +
+        (stateKey === 'late' ? '<p class="hint">فات آخر ميعاد للسداد. ابعت الدفعة من الزرار تحت.</p>' : '') +
+        '<button class="btn btn--primary btn--block" type="button" data-act="pay-new" style="margin-top:12px">' + I.cash + ' إرسال دفعة جديدة</button>' +
       '</div>' +
+      (myReqs.length
+        ? '<div class="card">' +
+            '<div class="card-title">طلبات الدفع</div>' +
+            '<ul class="plain-list">' + myReqs.map(r => {
+              const rMeta = r.status === 'pending' ? SUB_STATES.pending : (r.status === 'approved' ? SUB_STATES.paid : { label: 'لم يتم تأكيد الدفع', cls: 'chip--bad' });
+              return '<li><span class="grow">' + esc(r.amount) + ' ج.م · ' + esc(methodLabel(r.method)) +
+                '<span class="sub">' + esc(fmtDay(r.paidAt || r.at)) + (r.driverName ? ' · ' + esc(r.driverName) : '') + '</span>' +
+                (r.reason ? '<span class="sub">' + esc(r.reason) + '</span>' : '') + '</span>' +
+                '<span class="chip ' + rMeta.cls + '">' + esc(rMeta.label) + '</span></li>';
+            }).join('') + '</ul>' +
+          '</div>'
+        : '') +
+      (myLedger.length
+        ? '<div class="card">' +
+            '<div class="card-title">إضافات وخصومات</div>' +
+            '<ul class="plain-list">' + myLedger.map(e =>
+              '<li><span class="grow">' + esc(e.reason || '') + '<span class="sub">' + esc(fmtWhen(e.at)) + '</span></span>' +
+              '<span class="chip ' + (e.kind === 'add' ? 'chip--ok' : 'chip--warn') + '">' +
+                (e.kind === 'add' ? '+' : '−') + esc(e.amount) + ' ج.م</span></li>').join('') + '</ul>' +
+            '<p class="hint">الإضافات والخصومات منفصلة عن الاشتراك الشهري.</p>' +
+          '</div>'
+        : '') +
       '<div class="card">' +
         '<div class="card-title">سجل المدفوعات</div>' +
         (history.length
@@ -2412,7 +2464,7 @@
                 '<span class="chip ' + (h.paid ? 'chip--ok' : 'chip--warn') + '">' + (h.paid ? 'مدفوع' : 'غير مدفوع') + '</span></li>').join('') + '</ul>'
           : '<p class="hint">مفيش سجل مدفوعات لسه.</p>') +
       '</div>' +
-      '<p class="hint">لو دفعت وحالتك لسه «غير مدفوع»، ابعت للإدارة في المحادثات.</p>' +
+      '<p class="hint">لو دفعت، ابعت الدفعة من الزرار فوق وأرفق صورة الإثبات لو عندك.</p>' +
     '</div>';
   }
 
@@ -2863,136 +2915,6 @@
   function closeSheet() { modalRoot.innerHTML = ''; }
 
   /* ---------------- نماذج الرحلات والعربيات ---------------- */
-  function openTripForm(tid) {
-    const t = tid ? (state.trips || {})[tid] : null;
-    const veh = mainVehicle();
-    if (!veh) { toast('ضيف عربية الأول من «العربيات»', true); return; }
-    const sc = (state.settings && state.settings.schedule) || {};
-    const days = (t && t.days) || [0, 1, 2, 3, 4];
-
-    openSheet(
-      '<div class="sheet-grip"></div>' +
-      '<h2>' + (tid ? 'تعديل الرحلة' : 'إنشاء رحلة جديدة') + '</h2>' +
-      '<p class="sheet-sub">الرحلة ليها عربية بسعة محددة، ومش هتقبل طلاب أكتر من السعة.</p>' +
-      '<form id="tripForm" data-tid="' + (tid ? esc(tid) : '') + '" novalidate>' +
-        '<div class="field"><label>اسم الرحلة / خط السير</label>' +
-          '<input class="input" name="name" value="' + esc(t ? t.name : '') + '" placeholder="مثال: خط سير رقم 4"></div>' +
-        '<div class="field"><label>العربية</label>' +
-          '<div class="input input--static">' + esc(veh.name) + ' · سعة ' + esc(String(veh.capacity || 0)) + '</div></div>' +
-        '<div class="field"><label>أيام الرحلة</label>' +
-          '<div class="day-grid">' + DAYS.map((d, i) =>
-            '<label class="day-opt"><input type="checkbox" name="day" value="' + i + '"' +
-            (days.indexOf(i) >= 0 ? ' checked' : '') + '><span>' + d + '</span></label>').join('') +
-          '</div></div>' +
-        '<div class="two-col">' +
-          '<div class="field"><label>الذهاب</label>' +
-            '<input class="input" type="time" dir="ltr" name="depart" value="' + esc(t ? t.depart : (sc.depart || '06:45')) + '"></div>' +
-          '<div class="field"><label>العودة</label>' +
-            '<input class="input" type="time" dir="ltr" name="back" value="' + esc(t ? t.back : (sc.back || '14:30')) + '"></div>' +
-        '</div>' +
-        '<div class="sheet-actions">' +
-          '<button class="btn btn--primary" type="submit">' + (tid ? 'حفظ' : 'إنشاء الرحلة') + '</button>' +
-          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
-        '</div>' +
-      '</form>'
-    );
-  }
-
-  async function submitTrip(e) {
-    e.preventDefault();
-    const f = e.target;
-    const tid = f.dataset.tid;
-    const btn = f.querySelector('button[type="submit"]');
-    const days = Array.prototype.slice.call(f.querySelectorAll('input[name="day"]:checked')).map(x => Number(x.value));
-    const data = {
-      name: String(f.name.value || '').trim(),
-      vehicleId: mainVehicleId(),
-      days: days,
-      depart: String(f.depart.value || ''),
-      back: String(f.back.value || '')
-    };
-    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
-    try {
-      await state.backend.saveTrip(data, tid || null);
-      closeSheet();
-      state.tripView = '';
-      toast(tid ? 'تم حفظ الرحلة' : 'اتعملت رحلة جديدة');
-      render();
-    } catch (err) {
-      toast(errText(err), true);
-      if (btn) { btn.disabled = false; btn.textContent = tid ? 'حفظ' : 'إنشاء الرحلة'; }
-    }
-  }
-
-  function openVehicleForm(vid) {
-    const v = vid ? (state.vehicles || {})[vid] : null;
-    openSheet(
-      '<div class="sheet-grip"></div>' +
-      '<h2>' + (vid ? 'تعديل العربية' : 'إضافة عربية') + '</h2>' +
-      '<p class="sheet-sub">الاسم والسعة هما اللي بيحددوا كام طالب يقدروا يركبوا الرحلة.</p>' +
-      '<form id="vehicleForm" data-vid="' + (vid ? esc(vid) : '') + '" novalidate>' +
-        '<div class="field"><label>اسم العربية</label>' +
-          '<input class="input" name="name" value="' + esc(v ? v.name : '') + '" placeholder="مثال: العربية الرابعة"></div>' +
-        '<div class="field"><label>اللوحة أو رقم خط السير <span class="muted">(اختياري)</span></label>' +
-          '<input class="input" name="plate" value="' + esc(v ? v.plate || '' : '') + '" placeholder="مثال: خط سير رقم 4"></div>' +
-        '<div class="field"><label>السعة (عدد الطلاب)</label>' +
-          '<input class="input" name="capacity" inputmode="numeric" type="number" min="1" max="60" value="' + esc(v ? v.capacity : '') + '" placeholder="14"></div>' +
-        '<div class="sheet-actions">' +
-          '<button class="btn btn--primary" type="submit">' + (vid ? 'حفظ' : 'إضافة العربية') + '</button>' +
-          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
-        '</div>' +
-      '</form>'
-    );
-  }
-
-  async function submitVehicle(e) {
-    e.preventDefault();
-    const f = e.target;
-    const vid = f.dataset.vid;
-    const btn = f.querySelector('button[type="submit"]');
-    const data = {
-      name: String(f.name.value || '').trim(),
-      plate: String(f.plate.value || '').trim(),
-      capacity: f.capacity.value
-    };
-    if (!vid && mainVehicle()) { toast('فيه عربية متسجلة بالفعل', true); return; }
-    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
-    try {
-      await state.backend.saveVehicle(data, vid || null);
-      closeSheet();
-      toast(vid ? 'تم حفظ العربية' : 'اتضافت عربية جديدة');
-      render();
-    } catch (err) {
-      toast(errText(err), true);
-      if (btn) { btn.disabled = false; btn.textContent = vid ? 'حفظ' : 'إضافة العربية'; }
-    }
-  }
-
-  function openTripAddStudent(tid) {
-    const t = (state.trips || {})[tid];
-    const veh = vehicleOf(t);
-    const cap = veh ? Number(veh.capacity || 0) : 0;
-    const free = cap ? Math.max(0, cap - tripCount(tid)) : null;
-    const list = coll(state.students).filter(x => { const r = effRoute(x); return !(r && r.id === tid); }).sort(byName);
-
-    openSheet(
-      '<div class="sheet-grip"></div>' +
-      '<h2>إضافة طالب للرحلة</h2>' +
-      '<p class="sheet-sub">' + esc(t ? t.name : '') +
-        (free == null ? '' : ' · ' + seatTxt(free)) + '</p>' +
-      (list.length
-        ? '<ul class="pick-list">' + list.map(x =>
-            '<li><span class="avatar">' + esc(initial(x.name)) + '</span>' +
-              '<span class="grow"><span class="pl-name">' + esc(x.name) + '</span>' +
-                '<span class="pl-sub">' + esc(x.grade || '') +
-                (x.route ? ' · على ' + esc(x.route.name) : '') + '</span></span>' +
-              '<button class="btn btn--ghost btn--sm" data-act="trip-assign" data-id="' + esc(x.id) + '" data-tid="' + esc(tid) + '">إضافة</button>' +
-            '</li>').join('') + '</ul>'
-        : '<p class="hint">كل الطلاب على الرحلة دي خلاص.</p>') +
-      '<div class="sheet-actions"><button class="btn btn--ghost" type="button" data-act="close-sheet">إغلاق</button></div>'
-    );
-  }
-
   function openStudentSheet(sid) {
     const st = sid ? (state.students || {})[sid] : null;
     const editing = !!st;
@@ -3121,16 +3043,11 @@
     if (act === 'trip-back') { state.tripView = ''; render(); return; }
     if (act === 'vehicles-open') { state.vehiclesOpen = true; render(); return; }
     if (act === 'vehicles-back') { state.vehiclesOpen = false; render(); return; }
-    if (act === 'trip-new') { openTripForm(''); return; }
-    if (act === 'trip-edit') { openTripForm(id); return; }
-    if (act === 'trip-add-student') { openTripAddStudent(id); return; }
     if (act === 'trip-unassign') {
       try { await B.assignTrip(id, ''); toast('اتشال من الرحلة'); }
       catch (err) { toast(errText(err), true); }
       return;
     }
-    if (act === 'vehicle-new') { openVehicleForm(''); return; }
-    if (act === 'vehicle-edit') { openVehicleForm(id); return; }
     if (act === 'install-prompt') { await doInstallPrompt(); return; }
     if (act === 'install-later') { INSTALL.snooze(); refreshInstallUI(); return; }
     if (act === 'install-open') { openInstallSheet(); return; }
@@ -3147,6 +3064,10 @@
       state.isOwner = false;
       state.admins = null;
       state.staffCodes = null;
+      state.payReq = null;
+      state.myPayReq = null;
+      state.ledger = null;
+      state.myLedger = null;
       state.families = null;
       try { await B.signOut(); } catch (err) {}
       render();
@@ -3259,6 +3180,28 @@
       } catch (err) { toast(errText(err), true); }
       return;
     }
+    if (act === 'pay-seg') { state.paySeg = id; render(); return; }
+    if (act === 'pay-new') { state.pendingProof = null; openPaySheet(); return; }
+    if (act === 'clear-proof') { state.pendingProof = null; render(); return; }
+    if (act === 'pay-approve') {
+      const rid = el.dataset.rid;
+      el.disabled = true;
+      try {
+        await B.decidePaymentRequest(id, rid, 'approved', '', adminName());
+        toast('تم تأكيد الدفع وتسجيله');
+        render();
+      } catch (err) { el.disabled = false; toast(errText(err), true); }
+      return;
+    }
+    if (act === 'pay-reject') { openRejectSheet(id, el.dataset.rid); return; }
+    if (act === 'ledger-new') { state.ledgerKind = 'add'; openLedgerSheet(); return; }
+    if (act === 'ledger-kind') {
+      state.ledgerKind = id;
+      const box = document.getElementById('ledgerKind');
+      if (box) box.querySelectorAll('.a-chip').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+      return;
+    }
+    if (act === 'fee-edit') { openFeeSheet(id); return; }
     if (act === 'copy-fam-code') {
       const s = (state.students || {})[id] || {};
       const key = MH.normPhone(s.family || s.parentPhone || '');
@@ -3479,6 +3422,11 @@
   });
 
   modalRoot.addEventListener('input', e => {
+    if (e.target.name === 'method' && e.target.closest('#payForm')) {
+      const box = document.getElementById('driverField');
+      if (box) box.hidden = e.target.value !== 'driver';
+      return;
+    }
     if (e.target.id === 'famPhone') {
       clearTimeout(famTimer);
       const v = e.target.value;
@@ -3523,6 +3471,18 @@
 
   appEl.addEventListener('change', async e => {
     const el = e.target;
+    if (el.id === 'payImg') {
+      const pf = el.files && el.files[0];
+      if (!pf) return;
+      try {
+        const res = await compressImage(pf);
+        state.pendingProof = res;
+        render();
+        toast('صورة الإثبات اتجهزت · ' + Math.max(1, Math.round(res.size / 1024)) + ' ك.ب');
+      } catch (err) { toast(errText(err), true); }
+      el.value = '';
+      return;
+    }
     if (el.id === 'annImg' || el.id === 'chatImg') {
       const file = el.files && el.files[0];
       if (!file) return;
@@ -3554,6 +3514,31 @@
   });
 
   /* أحداث المودال */
+  /* النماذج جوه الشيت: تغيير طريقة الدفع وصورة إثبات الدفع */
+  modalRoot.addEventListener('change', async e => {
+    const el = e.target;
+    if (!el) return;
+    if (el.name === 'method' && el.closest && el.closest('#payForm')) {
+      const box = document.getElementById('driverField');
+      if (box) box.hidden = el.value !== 'driver';
+      return;
+    }
+    if (el.id === 'payImg' || el.id === 'annImg' || el.id === 'chatImg') {
+      const file = el.files && el.files[0];
+      if (!file) return;
+      try {
+        const res = await compressImage(file);
+        if (el.id === 'payImg') state.pendingProof = res;
+        else if (el.id === 'annImg') state.pendingAnn = res;
+        else state.pendingChat = res;
+        render();
+        toast('الصورة اتجهزت · ' + Math.max(1, Math.round(res.size / 1024)) + ' ك.ب');
+      } catch (err) { toast(errText(err), true); }
+      el.value = '';
+      return;
+    }
+  });
+
   modalRoot.addEventListener('click', async e => {
     const el = e.target.closest('[data-act]');
     if (!el) return;
@@ -3561,15 +3546,6 @@
     const id = el.dataset.id;
     if (act === 'del-student' && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
-    if (act === 'trip-assign') {
-      const tid = el.dataset.tid;
-      try {
-        await state.backend.assignTrip(id, tid);
-        toast('اتضاف للرحلة');
-        openTripAddStudent(tid);
-      } catch (err) { toast(errText(err), true); }
-      return;
-    }
     if (act === 'trip-del') {
       confirmSheet({
         title: 'حذف الرحلة',
@@ -3670,11 +3646,49 @@
   });
 
   modalRoot.addEventListener('submit', async e => {
+    if (e.target.id === 'payForm') { submitPayForm(e); return; }
+    if (e.target.id === 'rejectForm') {
+      e.preventDefault();
+      const f = e.target;
+      const btn = f.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        await state.backend.decidePaymentRequest(f.dataset.sid, f.dataset.rid, 'rejected', f.reason.value, adminName());
+        closeSheet();
+        toast('تم رفض الدفعة وإبلاغ ولي الأمر');
+        render();
+      } catch (err) { if (btn) btn.disabled = false; toast(errText(err), true); }
+      return;
+    }
+    if (e.target.id === 'ledgerForm') {
+      e.preventDefault();
+      const f = e.target;
+      const btn = f.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        await state.backend.addLedgerEntry(f.sid.value, state.ledgerKind || 'add', Number(f.amount.value || 0), f.reason.value, adminName());
+        closeSheet();
+        toast('اتسجلت الحركة');
+        render();
+      } catch (err) { if (btn) btn.disabled = false; toast(errText(err), true); }
+      return;
+    }
+    if (e.target.id === 'feeForm') {
+      e.preventDefault();
+      const f = e.target;
+      const btn = f.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        await state.backend.setStudentFee(f.dataset.sid, f.fee.value.trim());
+        closeSheet();
+        toast('اتحفظت قيمة الاشتراك');
+        render();
+      } catch (err) { if (btn) btn.disabled = false; toast(errText(err), true); }
+      return;
+    }
     if (e.target.id === 'studentForm') { submitStudent(e); return; }
     if (e.target.id === 'adminForm') { submitAdmin(e); return; }
     if (e.target.id === 'reqForm') { submitAddRequest(e); return; }
-    if (e.target.id === 'tripForm') { submitTrip(e); return; }
-    if (e.target.id === 'vehicleForm') { submitVehicle(e); return; }
     if (e.target.id === 'reportForm') {
       e.preventDefault();
       const f = e.target;
@@ -3710,7 +3724,6 @@
     if (act === 'stu-filter') { state.stuFilter = id; render(); return; }
     if (act === 'notif-seg') { state.notifSeg = id; render(); return; }
     if (act === 'ann-seg') { state.annSeg = id; state.openChat = null; render(); return; }
-    if (act === 'veh-detail') { openVehicleDetail(id); return; }
     if (act === 'report-detail') { openReportDetail(); return; }
     if (act === 'pw-reset') {
       if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }

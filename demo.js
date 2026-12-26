@@ -207,6 +207,15 @@
       addRequests: {
         q1: { name: 'يوسف أحمد فتحي', phone: '01055512345', grade: 'الثاني الابتدائي', uid: 'demo-new-uid-q1', by: 'demo-staff', byName: 'أ. محمود سيد', at: NOW - 40 * MIN, status: 'pending' }
       },
+      payRequests: {
+        s2: {
+          r1: { sid: 's2', name: 'خالد عبد الله', parentName: 'عبد الله محمود', family: '01098765432', amount: 300, method: 'driver', driverName: 'عم صابر', paidAt: NOW - 2 * HOUR, note: '', proof: '', status: 'pending', at: NOW - 2 * HOUR, byUid: 'demo-parent' }
+        }
+      },
+      ledger: {
+        s2: { e1: { sid: 's2', kind: 'add', amount: 50, reason: 'مصروفات رحلة', at: NOW - 3 * 24 * HOUR, byUid: 'demo-admin', byName: 'أحمد' } }
+      },
+      mediaPay: {},
       staffCodes: {
         'demo-staff': { code: '73625491', phone: '01055500011', name: 'أ. محمود سيد', at: NOW - 6 * 24 * HOUR, by: 'demo-admin' }
       },
@@ -681,6 +690,103 @@
         if (!left.length && this.store.families) delete this.store.families[st.family];
       }
       this._emit();
+    }
+
+    /* ---------- المدفوعات (نسخة المعاينة) ---------- */
+    async submitPaymentRequest(input) {
+      input = input || {};
+      const sid = String(input.sid || '');
+      const st = (this.store.students || {})[sid];
+      if (!st) throw new Error('NOT_FOUND');
+      const amount = Number(input.amount || 0);
+      if (!(amount > 0) || amount > 100000) throw new Error('AMOUNT_BAD');
+      const method = String(input.method || '');
+      if (['vodafone', 'cash', 'driver', 'other'].indexOf(method) < 0) throw new Error('METHOD_BAD');
+      let proof = '';
+      if (input.proof && input.proof.data) {
+        this.store.mediaPay = this.store.mediaPay || {};
+        this.store.mediaPay[sid] = this.store.mediaPay[sid] || {};
+        const mid = 'p' + Date.now();
+        this.store.mediaPay[sid][mid] = input.proof.data;
+        proof = 'mediaPay/' + sid + '/' + mid;
+      }
+      const rid = 'r' + Date.now();
+      this.store.payRequests = this.store.payRequests || {};
+      this.store.payRequests[sid] = this.store.payRequests[sid] || {};
+      this.store.payRequests[sid][rid] = {
+        sid: sid, name: st.name || '', parentName: st.parentName || '',
+        family: st.family || '', amount: amount, method: method,
+        driverName: method === 'driver' ? String(input.driverName || '') : '',
+        paidAt: Number(input.paidAt) || Date.now(), note: String(input.note || ''),
+        proof: proof, status: 'pending', at: Date.now(), byUid: this.uid || 'demo-parent'
+      };
+      this._emit();
+      return { rid: rid, proof: proof };
+    }
+    watchPayRequests(cb) { return this._watch('payRequests', cb); }
+    watchMyPayRequests(sid, cb) { return this._watch('payRequests/' + sid, cb); }
+    watchLedger(cb) { return this._watch('ledger', cb); }
+    watchMyLedger(sid, cb) { return this._watch('ledger/' + sid, cb); }
+
+    async decidePaymentRequest(sid, rid, decision, reason, byName) {
+      const req = (((this.store.payRequests || {})[sid] || {})[rid]);
+      if (!req) throw new Error('NOT_FOUND');
+      if (req.status !== 'pending') throw new Error('ALREADY_DECIDED');
+      const now = Date.now();
+      const name = String(byName || 'الإدارة');
+      req.status = decision;
+      req.decidedAt = now;
+      req.decidedByUid = this.uid || 'demo-admin';
+      req.decidedByName = name;
+      if (decision === 'rejected') {
+        const why = String(reason || '').trim();
+        if (why.length < 2) throw new Error('REASON_REQUIRED');
+        req.reason = why;
+      } else {
+        const mk = global.MH.monthKey(Number(req.paidAt) || now);
+        const st = this.store.students[sid];
+        st.payments = st.payments || {};
+        st.payments[mk] = { month: mk, paid: true, amount: Number(req.amount) || 0, at: Number(req.paidAt) || now, by: name, byUid: this.uid || 'demo-admin', requestId: rid };
+        st.paid = true;
+        st.paidAt = Number(req.paidAt) || now;
+        this.store.dir = this.store.dir || {};
+        if (this.store.dir[sid]) { this.store.dir[sid].paid = true; this.store.dir[sid].paidAt = st.paidAt; }
+      }
+      this.store.notifications = this.store.notifications || {};
+      this.store.notifications[sid] = this.store.notifications[sid] || {};
+      const nid = 'n' + Date.now();
+      this.store.notifications[sid][nid] = decision === 'rejected'
+        ? { type: 'payment', text: 'لم يتم تأكيد الدفعة: ' + String(req.reason || ''), at: now, read: false, target: 'sub' }
+        : { type: 'payment', text: 'تم تأكيد دفعتك ' + (Number(req.amount) || 0) + ' ج.م. شكراً.', at: now, read: false, target: 'sub' };
+      this._emit();
+      return { status: decision };
+    }
+
+    async addLedgerEntry(sid, kind, amount, reason, byName) {
+      const k = kind === 'deduct' ? 'deduct' : 'add';
+      const v = Number(amount || 0);
+      if (!(v > 0) || v > 100000) throw new Error('AMOUNT_BAD');
+      const why = String(reason || '').trim();
+      if (why.length < 2) throw new Error('REASON_REQUIRED');
+      this.store.ledger = this.store.ledger || {};
+      this.store.ledger[sid] = this.store.ledger[sid] || {};
+      const eid = 'e' + Date.now();
+      this.store.ledger[sid][eid] = {
+        sid: sid, kind: k, amount: v, reason: why, at: Date.now(),
+        byUid: this.uid || 'demo-admin', byName: String(byName || 'الإدارة')
+      };
+      this._emit();
+      return Object.assign({ id: eid }, this.store.ledger[sid][eid]);
+    }
+
+    async setStudentFee(sid, fee) {
+      const st = (this.store.students || {})[sid];
+      if (!st) throw new Error('NOT_FOUND');
+      const v = fee === '' || fee === null || fee === undefined ? null : Number(fee);
+      if (v !== null && (!isFinite(v) || v < 0 || v > 100000)) throw new Error('AMOUNT_BAD');
+      st.fee = v;
+      this._emit();
+      return v;
     }
 
     async setPaid(sid, paid) {

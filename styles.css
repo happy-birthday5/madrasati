@@ -2209,3 +2209,11 @@ body.theme-light .trip-van{
 
 /* اسم اللي كتب الرسالة في محادثة الإدارة المشتركة */
 .bubble-name { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+
+/* ---------------- المدفوعات ---------------- */
+.chip--bad { background: rgba(214, 106, 106, .16); color: #e08a8a; border-color: rgba(214, 106, 106, .35); }
+.chip--mute { background: rgba(255, 255, 255, .06); color: var(--muted); }
+.admin .a-chip--mini { font-size: 10px; padding: 1px 7px; border-radius: 8px; background: rgba(214, 178, 106, .16); color: var(--gold); border: 1px solid var(--line2); margin-inline-start: 4px; }
+.admin .pay-req--new { border-color: rgba(214, 178, 106, .55); box-shadow: 0 0 0 1px rgba(214, 178, 106, .18); }
+.admin .row--pay { align-items: flex-start; }
+.admin .a-line--fee .a-line-v { font-weight: 800; }

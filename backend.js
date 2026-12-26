@@ -915,6 +915,124 @@
       return { code: code, uid: uid, count: sids.length };
     }
 
+    /* ---------- المدفوعات: طلب من ولي الأمر، مراجعة، دفتر إضافات وخصومات ---------- */
+
+    /* ولي الأمر بيبعت دفعة: بتتحفظ كطلب «قيد المراجعة» وبس.
+       المبلغ مبيتحسبش في حساب الطالب غير لما الإدارة تأكّد. */
+    async submitPaymentRequest(input) {
+      input = input || {};
+      const sid = String(input.sid || '');
+      if (!sid) throw new Error('NOT_FOUND');
+      const amount = Number(input.amount || 0);
+      if (!isFinite(amount) || amount <= 0 || amount > 100000) throw new Error('AMOUNT_BAD');
+      const method = String(input.method || '');
+      if (['vodafone', 'cash', 'driver', 'other'].indexOf(method) < 0) throw new Error('METHOD_BAD');
+      const snap = await this.db.ref('students/' + sid).get();
+      if (!snap.exists()) throw new Error('NOT_FOUND');
+      const student = snap.val() || {};
+
+      let proof = '';
+      if (input.proof && input.proof.data) {
+        const mid = this.db.ref('mediaPay/' + sid).push().key;
+        await this.db.ref('mediaPay/' + sid + '/' + mid).set(input.proof.data);
+        proof = 'mediaPay/' + sid + '/' + mid;
+      }
+
+      const rid = this.db.ref('payRequests/' + sid).push().key;
+      await this.db.ref('payRequests/' + sid + '/' + rid).set({
+        sid: sid,
+        name: String(student.name || '').slice(0, 80),
+        parentName: String(student.parentName || '').slice(0, 80),
+        family: String(student.family || student.parentPhone || ''),
+        amount: amount,
+        method: method,
+        driverName: method === 'driver' ? String(input.driverName || '').slice(0, 60) : '',
+        paidAt: Number(input.paidAt) || Date.now(),
+        note: String(input.note || '').slice(0, 200),
+        proof: proof,
+        status: 'pending',
+        at: Date.now(),
+        byUid: this._uid()
+      });
+      this._notifyPush('payreq', sid + '/' + rid);
+      return { rid: rid, proof: proof };
+    }
+
+    watchPayRequests(cb) { return this._watch('payRequests', cb); }
+    watchMyPayRequests(sid, cb) { return this._watch('payRequests/' + sid, cb); }
+    watchLedger(cb) { return this._watch('ledger', cb); }
+    watchMyLedger(sid, cb) { return this._watch('ledger/' + sid, cb); }
+
+    /* قرار الإدارة على الطلب: تأكيد بيسجل المبلغ في سجل مدفوعات الشهر،
+       ورفض لازم يكون معاه سبب وبيوصل لولي الأمر */
+    async decidePaymentRequest(sid, rid, decision, reason, byName) {
+      if (['approved', 'rejected'].indexOf(decision) < 0) throw new Error('BAD_STATE');
+      const path = 'payRequests/' + sid + '/' + rid;
+      const snap = await this.db.ref(path).get();
+      if (!snap.exists()) throw new Error('NOT_FOUND');
+      const req = snap.val() || {};
+      if (req.status !== 'pending') throw new Error('ALREADY_DECIDED');
+
+      const now = Date.now();
+      const name = String(byName || 'الإدارة').slice(0, 60);
+      const updates = {};
+      updates[path + '/status'] = decision;
+      updates[path + '/decidedAt'] = now;
+      updates[path + '/decidedByUid'] = this._uid();
+      updates[path + '/decidedByName'] = name;
+
+      const nid = this.db.ref('notifications/' + sid).push().key;
+      if (decision === 'rejected') {
+        const why = String(reason || '').trim();
+        if (why.length < 2) throw new Error('REASON_REQUIRED');
+        updates[path + '/reason'] = why.slice(0, 200);
+        updates['notifications/' + sid + '/' + nid] = {
+          type: 'payment', text: 'لم يتم تأكيد الدفعة: ' + why.slice(0, 160), at: now, read: false, target: 'sub'
+        };
+      } else {
+        const mk = monthKey(Number(req.paidAt) || now);
+        const amount = Number(req.amount) || 0;
+        updates['students/' + sid + '/payments/' + mk] = {
+          month: mk, paid: true, amount: amount, at: Number(req.paidAt) || now,
+          by: name, byUid: this._uid(), requestId: rid
+        };
+        updates['students/' + sid + '/paid'] = true;
+        updates['students/' + sid + '/paidAt'] = Number(req.paidAt) || now;
+        updates['students/' + sid + '/updatedAt'] = now;
+        updates['dir/' + sid + '/paid'] = true;
+        updates['dir/' + sid + '/paidAt'] = Number(req.paidAt) || now;
+        updates['notifications/' + sid + '/' + nid] = {
+          type: 'payment', text: 'تم تأكيد دفعتك ' + amount + ' ج.م. شكراً.', at: now, read: false, target: 'sub'
+        };
+      }
+      await this.db.ref().update(updates);
+      return { status: decision };
+    }
+
+    /* دفتر مستقل تماماً عن الاشتراك: إضافة أو خصم على حساب الطالب */
+    async addLedgerEntry(sid, kind, amount, reason, byName) {
+      const k = kind === 'deduct' ? 'deduct' : 'add';
+      const v = Number(amount || 0);
+      if (!(v > 0) || v > 100000) throw new Error('AMOUNT_BAD');
+      const why = String(reason || '').trim();
+      if (why.length < 2) throw new Error('REASON_REQUIRED');
+      const eid = this.db.ref('ledger/' + sid).push().key;
+      const entry = {
+        sid: sid, kind: k, amount: v, reason: why.slice(0, 200),
+        at: Date.now(), byUid: this._uid(), byName: String(byName || 'الإدارة').slice(0, 60)
+      };
+      await this.db.ref('ledger/' + sid + '/' + eid).set(entry);
+      return Object.assign({ id: eid }, entry);
+    }
+
+    /* قيمة اشتراك الطالب: بتتخزن على سجله، ومفيش قيمة ثابتة هنا */
+    async setStudentFee(sid, fee) {
+      const v = fee === '' || fee === null || fee === undefined ? null : Number(fee);
+      if (v !== null && (!isFinite(v) || v < 0 || v > 100000)) throw new Error('AMOUNT_BAD');
+      await this.db.ref('students/' + sid + '/fee').set(v);
+      return v;
+    }
+
     async setPaid(sid, paid) {
       await this.db.ref('students/' + sid).update({
         paid: !!paid,

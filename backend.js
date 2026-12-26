@@ -1035,9 +1035,19 @@
         const why = String(reason || '').trim();
         if (why.length < 2) throw new Error('REASON_REQUIRED');
         updates[path + '/reason'] = why.slice(0, 200);
-        updates['notifications/' + sid + '/' + nid] = {
-          type: 'payment', text: 'لم يتم تأكيد الدفعة: ' + why.slice(0, 160), at: now, read: false, target: 'sub'
-        };
+        /* الإشعار لكل ولاد العائلة: ولي الأمر بيشوف إشعارات الطالب المختار بس،
+           فإشعار واحد على طالب واحد بيضيع لو كان فاتح أخوه. */
+        const kids = await this._familyKids(req);
+        const multi = kids.length > 1;
+        kids.forEach(k => {
+          const kidNid = this.db.ref('notifications/' + k.sid).push().key;
+          const head = (multi && k.name) ? ('لم يتم تأكيد دفعة ' + k.name) : 'لم يتم تأكيد الدفعة';
+          updates['notifications/' + k.sid + '/' + kidNid] = {
+            type: 'payment',
+            text: (head + ': ' + why.slice(0, 150)).slice(0, 300),
+            at: now, read: false, target: 'sub'
+          };
+        });
       } else {
         const mk = monthKey(Number(req.paidAt) || now);
         const amount = Number(req.amount) || 0;
@@ -1056,6 +1066,28 @@
       }
       await this.db.ref().update(updates);
       return { status: decision };
+    }
+
+    /* ولاد العائلة اللي الطلب متسجل عليها، من سجل الطلاب.
+       لو مفيش ولاد متطابقين (رقم مش متطابق، عائلة اتحذفت، أو القراءة فشلت)
+       بنرجع للطالب اللي الطلب متسجل باسمه — نفس سلوك ما قبل التغيير. */
+    async _familyKids(req) {
+      const fam = String((req && req.family) || '');
+      const out = [];
+      try {
+        const snap = await this.db.ref('students').get();
+        const all = snap.exists() ? (snap.val() || {}) : {};
+        Object.keys(all).forEach(k => {
+          const st = all[k] || {};
+          if (fam && normPhone(st.family || st.parentPhone || '') === fam) {
+            out.push({ sid: k, name: String(st.name || '').slice(0, 80) });
+          }
+        });
+      } catch (e) { /* القراءة فشلت: بنكمل بالطالب اللي في الطلب */ }
+      if (!out.length && req && req.sid) {
+        out.push({ sid: String(req.sid), name: String(req.name || '').slice(0, 80) });
+      }
+      return out;
     }
 
     /* دفتر مستقل تماماً عن الاشتراك: إضافة أو خصم على حساب الطالب */

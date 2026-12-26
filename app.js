@@ -1638,11 +1638,18 @@
       .filter(k => box[k] && typeof box[k] === 'object' && !Array.isArray(box[k]))
       .map(k => Object.assign({ id: k }, box[k])));
   }
+  /* الطلب بيخص طالب لسه موجود. طالب اتحذف = طلبه مبيتعرضش في أي مكان */
+  function reqLive(r) {
+    if (!r || !r.sid) return false;
+    const known = state.students || state.studentsMap || {};
+    return !!known[r.sid];
+  }
+
   function pendingReq(sid) {
-    return reqList((state.payReq || {})[sid] || {}).filter(r => r.status === 'pending')[0] || null;
+    return reqList((state.payReq || {})[sid] || {}).filter(r => r.status === 'pending' && reqLive(r))[0] || null;
   }
   function myPendingReq() {
-    return reqList(state.myPayReq || {}).filter(r => r.status === 'pending')[0] || null;
+    return reqList(state.myPayReq || {}).filter(r => r.status === 'pending' && reqLive(r))[0] || null;
   }
 
   /* حالة الشهر: مدفوع / قيد المراجعة / لم يُدفع / متأخر بعد يوم 5 */
@@ -1664,7 +1671,7 @@
 
   function viewPayments() {
     const seg = state.paySeg || 'subs';
-    const pendingCount = coll(state.payReq).reduce((n, box) => n + reqList(box).filter(r => r.status === 'pending').length, 0);
+    const pendingCount = coll(state.payReq).reduce((n, box) => n + reqList(box).filter(r => r.status === 'pending' && reqLive(r)).length, 0);
     const chip = (id, label) =>
       '<button class="a-chip' + (seg === id ? ' on' : '') + '" data-act="pay-seg" data-id="' + id + '">' + label + '</button>';
     const body = seg === 'req' ? viewPayReqQueue()
@@ -1686,7 +1693,7 @@
     const rows = [];
     /* سجل ناقص (بدون طالب أو مبلغ) مش طلب — مبيتعرضش */
     coll(state.payReq).forEach(box => reqList(box).forEach(r => {
-      if (!r || !r.sid || !(Number(r.amount) > 0)) return;
+      if (!r || !r.sid || !(Number(r.amount) > 0) || !reqLive(r)) return;
       rows.push(r);
     }));
     rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || (b.at || 0) - (a.at || 0));
@@ -2722,7 +2729,7 @@
     const cur = monthKey();
     const pay = (st.payments && st.payments[cur]) || null;
     const paidNow = currentMonthPaid(st);
-    const myReqs = reqList(state.myPayReq || {});
+    const myReqs = reqList(state.myPayReq || {}).filter(reqLive);
     const myPend = myPendingReq();
     const stateKey = subStateOf(st, !!myPend);
     const stMeta = SUB_STATES[stateKey];

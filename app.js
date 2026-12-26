@@ -372,11 +372,7 @@
     SDK_MISSING: 'التطبيق مش قادر يوصل للخدمة. اتأكد من النت وحمّل الصفحة تاني.',
     IMG_BIG: 'الصورة كبيرة. اختار صورة أصغر (تحت ١٢٠ كيلوبايت بعد الضغط).',
     IMG_BAD: 'مش قادر أقرا الصورة دي. جرب صورة تانية.',
-    TRIP_FULL: 'العربية وصلت لآخر عدد طلاب مسموح. اختار رحلة تانية أو كبّر سعة العربية.',
-    TRIP_NOT_FOUND: 'الرحلة دي مش موجودة. حدّث الصفحة وحاول تاني.',
     CAPACITY_BAD: 'سعة العربية لازم تكون رقم من ١ لـ ٦٠.',
-    VEHICLE_REQUIRED: 'اختار العربية الأول.',
-    VEHICLE_IN_USE: 'العربية دي عليها رحلات. انقل الرحلات لعربية تانية الأول.'
   };
 
   /* ---------------- العدّ بالعربي ---------------- */
@@ -428,8 +424,6 @@
   }
 
   /* حالة الطالب الحالية في الرحلة */
-  function stuState(s) { return (s && s.trip && s.trip.state) || 'waiting'; }
-  function stuStateAt(s) { return (s && s.trip && s.trip.at) || 0; }
   /* ---------- الصور: ضغط على الجهاز قبل الحفظ ---------- */
   const IMG_MAX_SIDE = 1000;
   const IMG_LIMIT = 120 * 1024;
@@ -1584,6 +1578,11 @@
     late: { label: 'متأخر عن السداد', cls: 'chip--bad' }
   };
 
+  function dayFirst(iso) {
+    const p = String(iso || '').split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || '');
+  }
+
   function methodLabel(id) {
     const m = PAY_METHODS.filter(x => x.id === id)[0];
     return m ? m.label : 'طريقة أخرى';
@@ -1648,7 +1647,11 @@
 
   function viewPayReqQueue() {
     const rows = [];
-    coll(state.payReq).forEach(box => reqList(box).forEach(r => rows.push(r)));
+    /* سجل ناقص (بدون طالب أو مبلغ) مش طلب — مبيتعرضش */
+    coll(state.payReq).forEach(box => reqList(box).forEach(r => {
+      if (!r || !r.sid || !(Number(r.amount) > 0)) return;
+      rows.push(r);
+    }));
     rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || (b.at || 0) - (a.at || 0));
     if (!rows.length) {
       return '<div class="a-empty">' + I.cash + '<b>مفيش طلبات دفع</b><p>أي دفعة يبعتها ولي الأمر هتظهر هنا للمراجعة.</p></div>';
@@ -1769,7 +1772,8 @@
         '<div class="field" id="driverField" hidden><label>اسم السائق اللي استلم المبلغ</label>' +
           '<input class="input" name="driverName" placeholder="اسم السائق"></div>' +
         '<div class="field"><label>تاريخ الدفع</label>' +
-          '<input class="input" type="date" name="paidAt" dir="ltr" value="' + iso + '"></div>' +
+          '<input class="input" type="date" name="paidAt" dir="ltr" value="' + iso + '">' +
+          '<p class="hint" id="paidAtHint">' + esc(dayFirst(iso)) + '</p></div>' +
         '<div class="field"><label>ملاحظة <span class="muted">(اختياري)</span></label>' +
           '<input class="input" name="note" maxlength="200" placeholder="أي تفاصيل تحب تضيفها"></div>' +
         '<div class="field"><label>صورة إثبات الدفع <span class="muted">(اختياري)</span></label>' +
@@ -3038,16 +3042,6 @@
       renderLogin();
       return;
     }
-    if (act === 'trips-seg') { state.tripSeg = id; render(); return; }
-    if (act === 'trip-detail') { state.tripView = id; state.vehiclesOpen = false; render(); return; }
-    if (act === 'trip-back') { state.tripView = ''; render(); return; }
-    if (act === 'vehicles-open') { state.vehiclesOpen = true; render(); return; }
-    if (act === 'vehicles-back') { state.vehiclesOpen = false; render(); return; }
-    if (act === 'trip-unassign') {
-      try { await B.assignTrip(id, ''); toast('اتشال من الرحلة'); }
-      catch (err) { toast(errText(err), true); }
-      return;
-    }
     if (act === 'install-prompt') { await doInstallPrompt(); return; }
     if (act === 'install-later') { INSTALL.snooze(); refreshInstallUI(); return; }
     if (act === 'install-open') { openInstallSheet(); return; }
@@ -3518,6 +3512,11 @@
   modalRoot.addEventListener('change', async e => {
     const el = e.target;
     if (!el) return;
+    if (el.name === 'paidAt' && el.closest && el.closest('#payForm')) {
+      const h = document.getElementById('paidAtHint');
+      if (h) h.textContent = dayFirst(el.value);
+      return;
+    }
     if (el.name === 'method' && el.closest && el.closest('#payForm')) {
       const box = document.getElementById('driverField');
       if (box) box.hidden = el.value !== 'driver';

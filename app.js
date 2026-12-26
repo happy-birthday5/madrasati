@@ -756,8 +756,10 @@
     B.watchSettings(v => { state.settings = v || {}; render(); });
     /* المحادثات مشتركة بين كل المشرفين النشطين زي المالك؛ البلاغات للمالك بس */
     B.watchChats(v => { state.chats = v || {}; render(); });
+    /* علامة «قريت» بتتقرا للمشرف كمان: من غيرها عداد الرسائل بيفضل واقف على رقم واحد
+       ومش بينزل أبداً، والقواعد بتسمح للمشرف النشط يقراها ويكتبها. */
+    if (B.watchChatSeen) B.watchChatSeen(v => { state.chatSeen = v || {}; render(); });
     if (state.isOwner) {
-      B.watchChatSeen(v => { state.chatSeen = v || {}; render(); });
       B.watchAlerts(v => { state.alerts = v || {}; render(); });
       if (B.watchRequests) B.watchRequests(v => { state.requests = v || {}; render(); });
     }
@@ -1232,7 +1234,9 @@
   }
 
   function adminBody() {
-    if (!state.isOwner && ['notifs', 'reports'].indexOf(state.tab) >= 0) return viewAdminHome();
+    /* التقارير للمالك بس (بتحسب من الأقساط والمدفوعات، والمشرف بيقرا «دليل» مفيهوش الأرقام دي).
+       مركز الإشعارات مفتوح للمشرف: بيقرا المحادثات وعلامة «قريت» زي المالك. */
+    if (!state.isOwner && state.tab === 'reports') return viewAdminHome();
     if (!state.isOwner && state.tab === 'ann') return viewAnnAdmin();
     if (state.studentView) return viewStudentDetail(state.studentView);
     if (state.tab === 'settings') return viewSettings();
@@ -1592,7 +1596,7 @@
         quick('tab', 'students', I.users, 'إدارة الطلاب') +
         quick('tab', 'chats', I.chat, 'المحادثات') +
         quick('tab', 'payments', I.cash, 'الاشتراكات') +
-        quick('tab', 'reports', I.chart, 'التقارير') +
+        (state.isOwner ? quick('tab', 'reports', I.chart, 'التقارير') : '') +
       '</div>' +
     '</div>';
   }
@@ -2242,14 +2246,13 @@
             : 'بينك وبين المشرفين بس — أولياء الأمور مش بيشوفوه') + '</div></div>' +
       '</li>';
 
-    /* الجروب في أول القائمة عند المالك: نفس شاشة الإعلانات الموجودة، مش نسخة تانية */
-    const groupRow = state.isOwner
-      ? '<li class="card row row--tap" data-act="tab" data-id="ann">' +
-          '<div class="avatar">' + I.megaphone + '</div>' +
-          '<div class="grow"><div class="row-top"><div class="name">الجروب</div></div>' +
-            '<div class="sub nowrap">إعلانات المدرسة لكل أولياء الأمور</div></div>' +
-        '</li>'
-      : '';
+    /* الجروب في أول القائمة للمالك والمشرف: نفس شاشة الإعلانات الموجودة، مش نسخة تانية.
+       المشرف بيدخل على viewAnnAdmin من adminBody، والقراءة متاحة له في القواعد. */
+    const groupRow = '<li class="card row row--tap" data-act="tab" data-id="ann">' +
+        '<div class="avatar">' + I.megaphone + '</div>' +
+        '<div class="grow"><div class="row-top"><div class="name">الجروب</div></div>' +
+          '<div class="sub nowrap">إعلانات المدرسة لكل أولياء الأمور</div></div>' +
+      '</li>';
 
     const alertsHtml = '';
 

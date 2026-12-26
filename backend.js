@@ -1068,6 +1068,146 @@
       return { status: decision };
     }
 
+    /* ولي الأمر بيدفع لكل ولاده مرة واحدة: طلب لكل طالب بمبلغه، كلهم بنفس gid ونفس at.
+       المفاتيح محسوبة من gid + sid، فإعادة الإرسال بتصطدم بنفس المفاتيح ومبتعملش مجموعة تانية. */
+    async submitPaymentBatch(input) {
+      input = input || {};
+      const items = Array.isArray(input.items) ? input.items : [];
+      if (!items.length) throw new Error('NOT_FOUND');
+      const method = String(input.method || '');
+      if (['vodafone', 'cash', 'driver', 'other'].indexOf(method) < 0) throw new Error('METHOD_BAD');
+      const gid = String(input.gid || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+      if (gid.length < 6) throw new Error('BAD_GROUP');
+      const at = Number(input.at) || Date.now();
+      const paidAt = Number(input.paidAt) || at;
+      const mk = monthKey(paidAt);
+      const note = String(input.note || '').slice(0, 200);
+      const driverName = method === 'driver' ? String(input.driverName || '').slice(0, 60) : '';
+
+      /* 1) كل طالب موجود في السجل، وبمبلغه هو */
+      const rows = [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i] || {};
+        const sid = String(it.sid || '');
+        if (!sid) throw new Error('NOT_FOUND');
+        const amount = Number(it.amount || 0);
+        if (!isFinite(amount) || amount <= 0 || amount > 100000) throw new Error('AMOUNT_BAD');
+        const snap = await this.db.ref('students/' + sid).get();
+        if (!snap.exists()) throw new Error('NOT_FOUND');
+        rows.push({ sid: sid, amount: amount, student: snap.val() || {} });
+      }
+
+      /* 2) نفس الدفعة اتبعتت قبل كده؟ نفس الشهر ونفس المبلغ ولسه قيد المراجعة = مش مجموعة جديدة */
+      for (let i = 0; i < rows.length; i++) {
+        const box = await this.db.ref('payRequests/' + rows[i].sid).get();
+        const all = box.exists() ? (box.val() || {}) : {};
+        const dup = Object.keys(all).filter(k => {
+          const r = all[k] || {};
+          return r.status === 'pending' && Number(r.amount) === rows[i].amount && monthKey(Number(r.paidAt) || 0) === mk;
+        })[0];
+        if (dup) return { gid: String(all[dup].gid || ('one:' + rows[i].sid + '/' + dup)), duplicate: true, count: rows.length };
+      }
+
+      /* 3) الصورة مرة واحدة، بس مسارها لكل طالب بمفتاحه */
+      const updates = {};
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i], st = row.student;
+        let proof = '';
+        if (input.proof && input.proof.data) {
+          const mid = this.db.ref('mediaPay/' + row.sid).push().key;
+          await this.db.ref('mediaPay/' + row.sid + '/' + mid).set(input.proof.data);
+          proof = 'mediaPay/' + row.sid + '/' + mid;
+        }
+        const rid = gid + '_' + row.sid;
+        updates['payRequests/' + row.sid + '/' + rid] = {
+          sid: row.sid,
+          name: String(st.name || '').slice(0, 80),
+          parentName: String(st.parentName || '').slice(0, 80),
+          family: String(st.family || st.parentPhone || ''),
+          amount: row.amount, method: method, driverName: driverName,
+          paidAt: paidAt, note: note, proof: proof,
+          status: 'pending', at: at, byUid: this._uid(), gid: gid
+        };
+      }
+      await this.db.ref().update(updates);
+      rows.forEach(row => this._notifyPush('payreq', row.sid + '/' + gid + '_' + row.sid));
+      return { gid: gid, count: rows.length, at: at };
+    }
+
+    /* قرار الإدارة على المجموعة كلها: تأكيد أو رفض لكل طلبات نفس الـgid.
+       الطالب اللي اتشال من السجل بينزل في skipped ومبيتكتبلهش أي حاجة. */
+    async decidePaymentGroup(gid, decision, reason, byName) {
+      const g = String(gid || '');
+      if (!g) throw new Error('NOT_FOUND');
+      if (['approved', 'rejected'].indexOf(decision) < 0) throw new Error('BAD_STATE');
+      const why = String(reason || '').trim();
+      if (decision === 'rejected' && why.length < 2) throw new Error('REASON_REQUIRED');
+
+      const snap = await this.db.ref('payRequests').get();
+      const all = snap.exists() ? (snap.val() || {}) : {};
+      const reqs = [];
+      Object.keys(all).forEach(sid => {
+        const box = all[sid] || {};
+        Object.keys(box).forEach(rid => {
+          const r = box[rid] || {};
+          const key = r.gid ? String(r.gid) : ('one:' + sid + '/' + rid);
+          if (key === g) reqs.push({ sid: sid, rid: rid, req: r });
+        });
+      });
+      if (!reqs.length) throw new Error('NOT_FOUND');
+      const pending = reqs.filter(x => x.req.status === 'pending');
+      if (!pending.length) throw new Error('ALREADY_DECIDED');
+
+      /* الطلاب اللي لسه موجودين: دليل المشرفين مقروء للمالك والمشرف الاتنين */
+      let live = {};
+      try {
+        const d = await this.db.ref('dir').get();
+        live = d.exists() ? (d.val() || {}) : {};
+      } catch (e) { live = null; }
+      const isLive = sid => (live === null ? true : !!live[sid]);
+
+      const now = Date.now();
+      const name = String(byName || 'الإدارة').slice(0, 60);
+      const updates = {};
+      const liveOnes = pending.filter(x => isLive(x.sid));
+      const skipped = pending.filter(x => !isLive(x.sid)).map(x => String((x.req && x.req.name) || '')).filter(Boolean);
+      if (!liveOnes.length) throw new Error('NOT_FOUND');
+      const multi = liveOnes.length > 1;
+      liveOnes.forEach(x => {
+        const path = 'payRequests/' + x.sid + '/' + x.rid;
+        updates[path + '/status'] = decision;
+        updates[path + '/decidedAt'] = now;
+        updates[path + '/decidedByUid'] = this._uid();
+        updates[path + '/decidedByName'] = name;
+        if (skipped.length) updates[path + '/skipped'] = skipped.join(' · ').slice(0, 200);
+        const nid = this.db.ref('notifications/' + x.sid).push().key;
+        if (decision === 'rejected') {
+          updates[path + '/reason'] = why.slice(0, 200);
+          const head = (multi && x.req.name) ? ('لم يتم تأكيد دفعة ' + String(x.req.name).slice(0, 40)) : 'لم يتم تأكيد الدفعة';
+          updates['notifications/' + x.sid + '/' + nid] = {
+            type: 'payment', text: (head + ': ' + why.slice(0, 150)).slice(0, 300), at: now, read: false, target: 'sub'
+          };
+        } else {
+          const mk = monthKey(Number(x.req.paidAt) || now);
+          const amount = Number(x.req.amount) || 0;
+          updates['students/' + x.sid + '/payments/' + mk] = {
+            month: mk, paid: true, amount: amount, at: Number(x.req.paidAt) || now,
+            by: name, byUid: this._uid(), requestId: x.rid
+          };
+          updates['students/' + x.sid + '/paid'] = true;
+          updates['students/' + x.sid + '/paidAt'] = Number(x.req.paidAt) || now;
+          updates['students/' + x.sid + '/updatedAt'] = now;
+          updates['dir/' + x.sid + '/paid'] = true;
+          updates['dir/' + x.sid + '/paidAt'] = Number(x.req.paidAt) || now;
+          updates['notifications/' + x.sid + '/' + nid] = {
+            type: 'payment', text: 'تم تأكيد دفعتك ' + amount + ' ج.م. شكراً.', at: now, read: false, target: 'sub'
+          };
+        }
+      });
+      await this.db.ref().update(updates);
+      return { status: decision, count: liveOnes.length, skipped: skipped };
+    }
+
     /* ولاد العائلة اللي الطلب متسجل عليها، من سجل الطلاب.
        لو مفيش ولاد متطابقين (رقم مش متطابق، عائلة اتحذفت، أو القراءة فشلت)
        بنرجع للطالب اللي الطلب متسجل باسمه — نفس سلوك ما قبل التغيير. */

@@ -525,6 +525,7 @@
     adminGroup: null,
     openGroup: false,
     pendingProof: null,
+    payGid: null,
     families: null,
     requests: null,
     loginMode: 'parent',
@@ -1689,45 +1690,73 @@
     '</div>';
   }
 
-  function viewPayReqQueue() {
+  /* كارت واحد لكل مجموعة: الطلبات اللي بنفس gid دفعة واحدة.
+     الطلب القديم اللي من غير gid هو مجموعة لوحده، وبيتعرض زي ما هو. */
+  function payGroups() {
     const rows = [];
-    /* سجل ناقص (بدون طالب أو مبلغ) مش طلب — مبيتعرضش */
     coll(state.payReq).forEach(box => reqList(box).forEach(r => {
       if (!r || !r.sid || !(Number(r.amount) > 0) || !reqLive(r)) return;
       rows.push(r);
     }));
-    rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || (b.at || 0) - (a.at || 0));
-    if (!rows.length) {
+    const map = {};
+    rows.forEach(r => {
+      const key = r.gid ? String(r.gid) : ('one:' + r.sid + '/' + r.id);
+      (map[key] = map[key] || { gid: key, list: [] }).list.push(r);
+    });
+    const list = Object.keys(map).map(k => {
+      const g = map[k];
+      g.list.sort((x, y) => String(x.name || '').localeCompare(String(y.name || '')));
+      g.head = g.list[0];
+      g.total = g.list.reduce((n, r) => n + Number(r.amount || 0), 0);
+      g.pending = g.list.filter(r => r.status === 'pending').length;
+      g.status = g.pending ? 'pending' : (g.list.filter(r => r.status === 'rejected').length ? 'rejected' : 'approved');
+      g.skipped = (g.list.filter(r => r.skipped)[0] || {}).skipped || '';
+      g.at = Math.max.apply(null, g.list.map(r => Number(r.at) || 0));
+      return g;
+    });
+    list.sort((x, y) => (y.pending ? 1 : 0) - (x.pending ? 1 : 0) || (y.at || 0) - (x.at || 0));
+    return list;
+  }
+
+  function viewPayReqQueue() {
+    const list = payGroups();
+    if (!list.length) {
       return '<div class="a-empty">' + I.cash + '<b>مفيش طلبات دفع</b><p>أي دفعة يبعتها ولي الأمر هتظهر هنا للمراجعة.</p></div>';
     }
-    const card = r => {
+    const card = g => {
+      const r = g.head;
       const st = (state.students || {})[r.sid] || {};
-      return '<div class="a-card pay-req' + (r.status === 'pending' ? ' pay-req--new' : '') + '">' +
+      const tag = g.status === 'pending' ? 'قيد المراجعة' : (g.status === 'approved' ? 'تم التأكيد' : 'مرفوض');
+      const kidRows = g.list.map(x =>
+        '<div class="a-line"><span class="a-line-l">' + esc(x.name || st.name || 'طالب') + '</span>' +
+          '<span class="a-line-v">' + esc(x.amount) + ' ج.م</span></div>').join('');
+      return '<div class="a-card pay-req' + (g.pending ? ' pay-req--new' : '') + '">' +
         '<div class="a-sub-row">' +
-          '<span class="a-ava">' + esc(initial(r.name || st.name || '؟')) + '</span>' +
+          '<span class="a-ava">' + esc(initial(r.parentName || r.name || '؟')) + '</span>' +
           '<div class="grow">' +
-            '<div class="a-name">' + esc(r.name || st.name || 'طالب') + '</div>' +
-            '<div class="a-sub-t">' + esc(r.parentName || st.parentName || 'ولي أمر') + ' · ' + esc(r.family || '') + '</div>' +
+            '<div class="a-name">' + esc(r.parentName || st.parentName || 'ولي أمر') + '</div>' +
+            '<div class="a-sub-t">' + esc(r.family || '') + (g.list.length > 1 ? ' · ' + g.list.length + ' طلاب' : '') + '</div>' +
           '</div>' +
-          '<span class="a-tag ' + (r.status === 'rejected' ? 'a-tag--off' : 'a-tag--ok') + '">' +
-            (r.status === 'pending' ? 'قيد المراجعة' : (r.status === 'approved' ? 'تم التأكيد' : 'مرفوض')) + '</span>' +
+          '<span class="a-tag ' + (g.status === 'rejected' ? 'a-tag--off' : 'a-tag--ok') + '">' + tag + '</span>' +
         '</div>' +
-        '<div class="a-line"><span class="a-line-l">المبلغ</span><span class="a-line-v">' + esc(r.amount) + ' ج.م</span></div>' +
+        kidRows +
+        '<div class="a-line"><span class="a-line-l">الإجمالي</span><span class="a-line-v"><b>' + esc(g.total) + ' ج.م</b></span></div>' +
         '<div class="a-line"><span class="a-line-l">طريقة الدفع</span><span class="a-line-v">' + esc(methodLabel(r.method)) + '</span></div>' +
         (r.driverName ? '<div class="a-line"><span class="a-line-l">السائق</span><span class="a-line-v">' + esc(r.driverName) + '</span></div>' : '') +
         '<div class="a-line"><span class="a-line-l">تاريخ الدفع</span><span class="a-line-v">' + esc(fmtDay(r.paidAt || r.at)) + '</span></div>' +
         '<div class="a-line"><span class="a-line-l">وقت الإرسال</span><span class="a-line-v">' + esc(fmtWhen(r.at)) + '</span></div>' +
         (r.proof ? '<div class="a-line"><span class="a-line-l">إثبات الدفع</span><span class="a-line-v">' + imgChip(r.proof) + '</span></div>' : '') +
+        (g.skipped ? '<p class="hint">اتأكد لـ ' + esc(g.list.length - (g.skipped.split(' · ').length)) + ' من ' + esc(g.list.length) + ' — ' + esc(g.skipped) + ' مش موجودين في السجل.</p>' : '') +
         (r.reason ? '<p class="hint">سبب الرفض: ' + esc(r.reason) + '</p>' : '') +
-        (r.status === 'pending'
+        (g.pending
           ? '<div style="display:flex;gap:9px;margin-top:12px">' +
-              '<button class="a-btn a-btn--gold grow" type="button" data-act="pay-approve" data-id="' + esc(r.sid) + '" data-rid="' + esc(r.id) + '">تأكيد الدفع</button>' +
-              '<button class="a-btn a-btn--ghost grow" type="button" data-act="pay-reject" data-id="' + esc(r.sid) + '" data-rid="' + esc(r.id) + '">رفض الدفع</button>' +
+              '<button class="a-btn a-btn--gold grow" type="button" data-act="pay-approve" data-gid="' + esc(g.gid) + '">تأكيد الدفعة' + (g.list.length > 1 ? ' (' + g.list.length + ' طلاب)' : '') + '</button>' +
+              '<button class="a-btn a-btn--ghost grow" type="button" data-act="pay-reject" data-gid="' + esc(g.gid) + '">رفض</button>' +
             '</div>'
           : '') +
       '</div>';
     };
-    return '<div class="stack">' + rows.map(card).join('') + '</div>';
+    return '<div class="stack">' + list.map(card).join('') + '</div>';
   }
 
   /* الإشارة من نوع الحركة، مش من إشارة الرقم: الإضافة + والخصم − دايماً */
@@ -1922,21 +1951,38 @@
   }
 
   /* ---------------- نماذج المدفوعات ---------------- */
+  /* مفتاح المجموعة: بيتولد مرة واحدة لما الشيت يفتح، فإعادة الإرسال بتصطدم بنفس المفاتيح */
+  function payGidOf(fam, ts) {
+    const rnd = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    return String(fam || 'fam').replace(/[^0-9A-Za-z]/g, '') + '-' + monthKey(ts) + '-' + rnd;
+  }
+
+  /* ولي الأمر بيدفع لكل ولاده مرة واحدة: كل طالب بمبلغه، والمجموع تحت، وضغطة واحدة */
   function openPaySheet() {
-    const st = (state.auth && state.auth.student) || {};
-    const sid = state.auth && state.auth.sid;
-    const fee = feeOf(st);
+    const kids = coll(state.studentsMap).sort(byName);
+    const open = kids.filter(k => !currentMonthPaid(k));
     const today = new Date();
     const iso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    state.payGid = payGidOf(famOf((state.auth && state.auth.student) || {}), Date.now());
+    const rows = kids.map(k => {
+      const paid = currentMonthPaid(k);
+      return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(0,0,0,.06)">' +
+        '<div class="grow"><div class="name">' + esc(k.name || '') + '</div>' +
+          '<div class="sub">قيمة الاشتراك ' + esc(feeOf(k)) + ' ج.م' + (k.grade ? ' · ' + esc(k.grade) : '') + '</div></div>' +
+        (paid
+          ? '<span class="chip chip--ok">مدفوع الشهر ده</span>'
+          : '<input class="input" style="width:96px;text-align:center" dir="ltr" inputmode="decimal" data-amt="' + esc(k.id) + '" value="' + esc(feeOf(k)) + '">') +
+      '</div>';
+    }).join('');
+    const total0 = open.reduce((n, k) => n + feeOf(k), 0);
     openSheet(
       '<div class="sheet-grip"></div>' +
-      '<h2>إرسال دفعة جديدة</h2>' +
-      '<p class="sheet-sub">الدفعة بتوصل الإدارة كطلب، وبتتحسب في حساب الطالب بعد ما تتأكد.</p>' +
+      '<h2>إرسال دفعة</h2>' +
+      '<p class="sheet-sub">دفعة واحدة لكل أولادك: كل طالب بيتسجل بمبلغه، والإدارة بتأكد المجموعة مرة واحدة.</p>' +
       '<form id="payForm" novalidate>' +
-        '<div class="field"><label>اسم الطالب</label>' +
-          '<input class="input" value="' + esc(st.name || '') + '" readonly></div>' +
-        '<div class="field"><label>المبلغ المدفوع (ج.م)</label>' +
-          '<input class="input" name="amount" inputmode="decimal" dir="ltr" value="' + esc(fee || '') + '"></div>' +
+        '<div class="field"><label>الطلاب والمبالغ</label>' + rows +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,0,0,.12);font-weight:700">' +
+            '<span>الإجمالي</span><span id="payTotal" dir="ltr">' + esc(total0) + ' ج.م</span></div></div>' +
         '<div class="field"><label>طريقة الدفع</label>' +
           '<select class="input" name="method">' +
             PAY_METHODS.map(m => '<option value="' + m.id + '">' + esc(m.label) + '</option>').join('') +
@@ -1957,7 +2003,9 @@
             : '') +
         '</div>' +
         '<div class="sheet-actions">' +
-          '<button class="btn btn--primary" type="submit">إرسال الدفعة</button>' +
+          (open.length
+            ? '<button class="btn btn--primary" type="submit">إرسال الدفعة</button>'
+            : '<button class="btn btn--primary" type="button" disabled>كل الأولاد دفعوا الشهر ده</button>') +
           '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
         '</div>' +
       '</form>'
@@ -1969,13 +2017,19 @@
     const form = e.target;
     const B = state.backend;
     const btn = form.querySelector('button[type="submit"]');
+    const items = [];
+    Array.prototype.slice.call(form.querySelectorAll('input[data-amt]')).forEach(inp => {
+      const v = Number(String(inp.value || '').trim());
+      if (isFinite(v) && v > 0) items.push({ sid: inp.dataset.amt, amount: v });
+    });
+    if (!items.length) { toast('اكتب مبلغ واحد على الأقل', true); return; }
     if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
     const method = form.method.value;
     const dateVal = form.paidAt.value ? new Date(form.paidAt.value + 'T12:00:00').getTime() : Date.now();
     try {
-      await B.submitPaymentRequest({
-        sid: state.auth.sid,
-        amount: Number(form.amount.value || 0),
+      const res = await B.submitPaymentBatch({
+        gid: state.payGid,
+        items: items,
         method: method,
         driverName: method === 'driver' ? form.driverName.value : '',
         paidAt: dateVal,
@@ -1983,20 +2037,23 @@
         proof: state.pendingProof
       });
       state.pendingProof = null;
+      state.payGid = null;
       closeSheet();
-      toast('تم إرسال الدفعة، في انتظار مراجعة الإدارة');
+      toast(res && res.duplicate
+        ? 'الدفعة دي اتبعتت خلاص وفي انتظار مراجعة الإدارة'
+        : ('تم إرسال الدفعة' + (items.length > 1 ? ' لـ ' + items.length + ' طلاب' : '') + '، في انتظار مراجعة الإدارة'));
     } catch (err) {
       toast(errText(err), true);
       if (btn) { btn.disabled = false; btn.textContent = 'إرسال الدفعة'; }
     }
   }
 
-  function openRejectSheet(sid, rid) {
+  function openRejectSheet(gid) {
     openSheet(
       '<div class="sheet-grip"></div>' +
       '<h2>رفض الدفعة</h2>' +
-      '<p class="sheet-sub">اكتب سبب الرفض — هيوصل لولي الأمر في الإشعارات.</p>' +
-      '<form id="rejectForm" data-sid="' + esc(sid) + '" data-rid="' + esc(rid) + '" novalidate>' +
+      '<p class="sheet-sub">الرفض بيمشي على كل طلبات الدفعة دي، والسبب هيوصل لولي الأمر في الإشعارات.</p>' +
+      '<form id="rejectForm" data-gid="' + esc(gid) + '" novalidate>' +
         '<div class="field"><label>سبب الرفض</label>' +
           '<textarea class="textarea" name="reason" maxlength="200" placeholder="مثال: الصورة مش واضحة، أو المبلغ مش مطابق"></textarea></div>' +
         '<div class="sheet-actions">' +
@@ -3532,16 +3589,19 @@
     if (act === 'pay-new') { state.pendingProof = null; openPaySheet(); return; }
     if (act === 'clear-proof') { state.pendingProof = null; render(); return; }
     if (act === 'pay-approve') {
-      const rid = el.dataset.rid;
+      const gid = el.dataset.gid;
       el.disabled = true;
       try {
-        await B.decidePaymentRequest(id, rid, 'approved', '', adminName());
-        toast('تم تأكيد الدفع وتسجيله');
+        const res = await B.decidePaymentGroup(gid, 'approved', '', adminName());
+        const n = (res && res.count) || 1;
+        const sk = (res && res.skipped) || [];
+        toast('تم تأكيد الدفعة' + (n > 1 ? ' لـ ' + n + ' طلاب' : '') + ' وتسجيلها' +
+          (sk.length ? ' — ' + sk.join(' و ') + ' مش موجودين في السجل' : ''));
         render();
       } catch (err) { el.disabled = false; toast(errText(err), true); }
       return;
     }
-    if (act === 'pay-reject') { openRejectSheet(id, el.dataset.rid); return; }
+    if (act === 'pay-reject') { openRejectSheet(el.dataset.gid); return; }
     if (act === 'ledger-new') { state.ledgerKind = 'add'; openLedgerSheet(); return; }
     if (act === 'fee-edit') { openFeeSheet(id); return; }
     if (act === 'copy-fam-code') {
@@ -3828,6 +3888,18 @@
   });
 
   modalRoot.addEventListener('input', e => {
+    if (e.target.dataset && e.target.dataset.amt) {
+      const box = document.getElementById('payTotal');
+      if (box) {
+        let n = 0;
+        Array.prototype.slice.call(document.querySelectorAll('#payForm input[data-amt]')).forEach(inp => {
+          const v = Number(String(inp.value || '').trim());
+          if (isFinite(v) && v > 0) n += v;
+        });
+        box.textContent = n + ' ج.م';
+      }
+      return;
+    }
     if (e.target.name === 'method' && e.target.closest('#payForm')) {
       const box = document.getElementById('driverField');
       if (box) box.hidden = e.target.value !== 'driver';
@@ -4071,7 +4143,7 @@
       const btn = f.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
       try {
-        await state.backend.decidePaymentRequest(f.dataset.sid, f.dataset.rid, 'rejected', f.reason.value, adminName());
+        await state.backend.decidePaymentGroup(f.dataset.gid, 'rejected', f.reason.value, adminName());
         closeSheet();
         toast('تم رفض الدفعة وإبلاغ ولي الأمر');
         render();

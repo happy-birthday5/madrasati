@@ -739,6 +739,116 @@
       this._emit();
       return { rid: rid, proof: proof };
     }
+    /* نفس فكرة الإنتاج: دفعة واحدة لكل الولاد، طلب لكل طالب بمبلغه، ونفس gid */
+    async submitPaymentBatch(input) {
+      input = input || {};
+      const items = Array.isArray(input.items) ? input.items : [];
+      if (!items.length) throw new Error('NOT_FOUND');
+      const method = String(input.method || '');
+      if (['vodafone', 'cash', 'driver', 'other'].indexOf(method) < 0) throw new Error('METHOD_BAD');
+      const gid = String(input.gid || '').replace(/[^A-Za-z0-9_-]/g, '');
+      if (gid.length < 6) throw new Error('BAD_GROUP');
+      const at = Number(input.at) || Date.now();
+      const paidAt = Number(input.paidAt) || at;
+      const mk = global.MH.monthKey(paidAt);
+      const note = String(input.note || '');
+      const driverName = method === 'driver' ? String(input.driverName || '') : '';
+      const rows = [];
+      items.forEach(it => {
+        const sid = String((it && it.sid) || '');
+        const st = (this.store.students || {})[sid];
+        if (!st) throw new Error('NOT_FOUND');
+        const amount = Number(it.amount || 0);
+        if (!(amount > 0) || amount > 100000) throw new Error('AMOUNT_BAD');
+        rows.push({ sid: sid, amount: amount, st: st });
+      });
+      for (let i = 0; i < rows.length; i++) {
+        const box = (this.store.payRequests || {})[rows[i].sid] || {};
+        const dup = Object.keys(box).filter(k => {
+          const r = box[k] || {};
+          return r.status === 'pending' && Number(r.amount) === rows[i].amount && global.MH.monthKey(Number(r.paidAt) || 0) === mk;
+        })[0];
+        if (dup) return { gid: String(box[dup].gid || ('one:' + rows[i].sid + '/' + dup)), duplicate: true, count: rows.length };
+      }
+      this.store.payRequests = this.store.payRequests || {};
+      this.store.mediaPay = this.store.mediaPay || {};
+      rows.forEach(row => {
+        let proof = '';
+        if (input.proof && input.proof.data) {
+          this.store.mediaPay[row.sid] = this.store.mediaPay[row.sid] || {};
+          const mid = 'p' + Date.now() + row.sid;
+          this.store.mediaPay[row.sid][mid] = input.proof.data;
+          proof = 'mediaPay/' + row.sid + '/' + mid;
+        }
+        this.store.payRequests[row.sid] = this.store.payRequests[row.sid] || {};
+        this.store.payRequests[row.sid][gid + '_' + row.sid] = {
+          sid: row.sid, name: row.st.name || '', parentName: row.st.parentName || '',
+          family: row.st.family || '', amount: row.amount, method: method, driverName: driverName,
+          paidAt: paidAt, note: note, proof: proof, status: 'pending', at: at,
+          byUid: this.uid || 'demo-parent', gid: gid
+        };
+      });
+      this._emit();
+      return { gid: gid, count: rows.length, at: at };
+    }
+
+    /* قرار واحد على المجموعة كلها */
+    async decidePaymentGroup(gid, decision, reason, byName) {
+      const g = String(gid || '');
+      if (!g) throw new Error('NOT_FOUND');
+      if (['approved', 'rejected'].indexOf(decision) < 0) throw new Error('BAD_STATE');
+      const why = String(reason || '').trim();
+      if (decision === 'rejected' && why.length < 2) throw new Error('REASON_REQUIRED');
+      const box = this.store.payRequests || {};
+      const reqs = [];
+      Object.keys(box).forEach(sid => {
+        Object.keys(box[sid] || {}).forEach(rid => {
+          const r = box[sid][rid] || {};
+          const key = r.gid ? String(r.gid) : ('one:' + sid + '/' + rid);
+          if (key === g) reqs.push({ sid: sid, rid: rid, req: r });
+        });
+      });
+      if (!reqs.length) throw new Error('NOT_FOUND');
+      const pending = reqs.filter(x => x.req.status === 'pending');
+      if (!pending.length) throw new Error('ALREADY_DECIDED');
+      const live = this.store.dir || {};
+      const now = Date.now();
+      const name = String(byName || 'الإدارة');
+      const liveOnes = pending.filter(x => !!live[x.sid]);
+      const skipped = pending.filter(x => !live[x.sid]).map(x => String(x.req.name || '')).filter(Boolean);
+      if (!liveOnes.length) throw new Error('NOT_FOUND');
+      const multi = liveOnes.length > 1;
+      this.store.notifications = this.store.notifications || {};
+      liveOnes.forEach(x => {
+        const req = x.req;
+        req.status = decision;
+        req.decidedAt = now;
+        req.decidedByUid = this.uid || 'demo-admin';
+        req.decidedByName = name;
+        if (skipped.length) req.skipped = skipped.join(' · ');
+        this.store.notifications[x.sid] = this.store.notifications[x.sid] || {};
+        const nid = 'n' + now + x.sid;
+        if (decision === 'rejected') {
+          req.reason = why;
+          const head = (multi && req.name) ? ('لم يتم تأكيد دفعة ' + String(req.name).slice(0, 40)) : 'لم يتم تأكيد الدفعة';
+          this.store.notifications[x.sid][nid] = { type: 'payment', text: (head + ': ' + why.slice(0, 150)).slice(0, 300), at: now, read: false, target: 'sub' };
+        } else {
+          const mk = global.MH.monthKey(Number(req.paidAt) || now);
+          const st = this.store.students[x.sid];
+          if (st) {
+            st.payments = st.payments || {};
+            st.payments[mk] = { month: mk, paid: true, amount: Number(req.amount) || 0, at: Number(req.paidAt) || now, by: name, byUid: this.uid || 'demo-admin', requestId: x.rid };
+            st.paid = true;
+            st.paidAt = Number(req.paidAt) || now;
+          }
+          if (this.store.dir[x.sid]) { this.store.dir[x.sid].paid = true; this.store.dir[x.sid].paidAt = Number(req.paidAt) || now; }
+          this.store.notifications[x.sid][nid] = { type: 'payment', text: 'تم تأكيد دفعتك ' + (Number(req.amount) || 0) + ' ج.م. شكراً.', at: now, read: false, target: 'sub' };
+        }
+      });
+      this._emit();
+      return { status: decision, count: liveOnes.length, skipped: skipped };
+    }
+
     watchPayRequests(cb) { return this._watch('payRequests', cb); }
     watchMyPayRequests(sid, cb) { return this._watch('payRequests/' + sid, cb); }
     watchLedger(cb) { return this._watch('ledger', cb); }

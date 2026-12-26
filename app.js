@@ -3802,9 +3802,11 @@
     return { ok: true, tid: tid };
   }
 
-  /* نطاق الجهاز: المالك 'owner'، وولي الأمر sid. المشرف مالوش نطاق في القواعد. */
+  /* نطاق الجهاز: المالك 'owner'، ولي الأمر sid، والمشرف uid نفسه.
+     القواعد بتسمح للمشرف النشط يكتب توكن تحت uid بتاعه (كتابة بس، مفيش قراءة). */
   function pushScope() {
     if (state.isOwner) return 'owner';
+    if (state.auth && state.auth.level === 'staff' && state.auth.uid) return String(state.auth.uid);
     const sid = state.auth && state.auth.sid;
     return sid || '';
   }

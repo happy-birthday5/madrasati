@@ -585,6 +585,7 @@
     adminLight: false,
     parentLight: false,
     adminNotif: false,
+    pushOn: false,
     _lastAdminUnread: 0
   };
 
@@ -701,6 +702,7 @@
   function handleAuth(res) {
     state.booted = true;
     state.auth = res;
+    setTimeout(() => { refreshPushState(); }, 0);
     state.isOwner = !!(res && res.role === 'admin' && res.level === 'owner');
 
     if (res && res.role === 'admin') {
@@ -2414,9 +2416,6 @@
         : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>' +
             (nq ? 'مفيش نتايج للبحث' : 'مفيش إعلانات لسه') + '</b><p>' +
             (nq ? 'جرب كلمة تانية.' : 'أول ما الإدارة تنشر حاجة هتلاقيها هنا.') + '</p></div>') +
-      ((PUSH_UI && ('Notification' in window) && Notification.permission === 'default')
-        ? '<button class="btn btn--ghost btn--block" data-act="enable-notif">' + I.bell + ' فعّل إشعارات الإعلانات</button>'
-        : '') +
       '</div>';
   }
 
@@ -2575,7 +2574,8 @@
       '<div class="card menu">' +
         '<button class="menu-row" data-act="pview" data-id="schedule"><span>' + I.clock + '</span><span class="grow">مواعيدي</span><span class="lc-arrow">' + I.back + '</span></button>' +
         '<button class="menu-row" data-act="pview" data-id="sub"><span>' + I.cash + '</span><span class="grow">اشتراكي</span><span class="lc-arrow">' + I.back + '</span></button>' +
-        '<button class="menu-row" data-act="pview" data-id="notif"><span>' + I.bell + '</span><span class="grow">الإشعارات</span><span class="lc-arrow">' + I.back + '</span></button>' +
+        notifRowParent() +
+        '<button class="menu-row" data-act="pview" data-id="notif"><span>' + I.bell + '</span><span class="grow">الإشعارات الواردة</span><span class="lc-arrow">' + I.back + '</span></button>' +
         '<button class="menu-row" data-act="install-open"><span>' + I.install + '</span><span class="grow">تثبيت التطبيق على الموبايل' +
           (INSTALL.isInstalled() ? '<span class="sub">متثبت بالفعل</span>' : '') + '</span><span class="lc-arrow">' + I.back + '</span></button>' +
         (phone ? '<a class="menu-row" href="tel:' + esc(phone) + '"><span>' + I.phone + '</span><span class="grow">اتصل بالإدارة</span><span class="lc-arrow">' + I.back + '</span></a>' : '') +
@@ -2667,8 +2667,7 @@
       '</div>' +
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.bell + ' التنبيهات' + '</div>' +
-        (PUSH_UI ? '<label class="a-switch-row"><span>تنبيه عند وصول رسالة أو بلاغ</span>' +
-          '<input type="checkbox" data-act="admin-notif-toggle"' + (state.adminNotif ? ' checked' : '') + '><span class="a-sw"></span></label>' : '') +
+        notifRowAdmin() +
         '<label class="a-switch-row"><span>الوضع الليلي</span>' +
           '<input type="checkbox" data-act="admin-light"' + (state.adminLight ? ' checked' : '') + '><span class="a-sw"></span></label>' +
       '</div>' +
@@ -2939,8 +2938,7 @@
       '</div>' +
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.bell + ' التنبيهات</div>' +
-        (PUSH_UI ? '<label class="a-switch-row"><span>تنبيه عند وصول رسالة أو بلاغ</span>' +
-          '<input type="checkbox" data-act="admin-notif-toggle"' + (state.adminNotif ? ' checked' : '') + '><span class="a-sw"></span></label>' : '') +
+        notifRowAdmin() +
         '<label class="a-switch-row"><span>الوضع الليلي</span>' +
           '<input type="checkbox" data-act="admin-light"' + (state.adminLight ? ' checked' : '') + '><span class="a-sw"></span></label>' +
       '</div>' +
@@ -3501,15 +3499,29 @@
       });
       return;
     }
-    if (act === 'enable-notif') {
-      const scope = state.auth && state.auth.sid;
-      if (!pushSupported()) { toast(PUSH_HINT, true); render(); return; }
+    if (act === 'notif-toggle') {
+      const scope = pushScope();
+      if (!pushSupported()) { toast(PUSH_HINT, true); return; }
+      if (!scope) { toast('الإشعارات متاحة للمالك وأولياء الأمور', true); return; }
       try {
-        const r = await pushSubscribe(scope);
-        if (r.ok) toast('الإشعارات اتفعلت على الجهاز ده');
-        else if (r.reason === 'denied') toast('المتصفح رفض الإشعارات', true);
-        else if (r.reason === 'slots-full') toast('الحد الأقصى 5 أجهزة للعائلة — اقفل الإشعارات على جهاز قديم الأول', true);
-        else toast(PUSH_HINT, true);
+        if (state.pushOn) {
+          let tid = null;
+          try { tid = localStorage.getItem('madrasati.push.' + scope); } catch (err) {}
+          if (tid && state.backend) { try { await state.backend.deletePushToken(scope, tid); } catch (err) {} }
+          try { localStorage.removeItem('madrasati.push.' + scope); } catch (err) {}
+          try {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg && reg.pushManager) { const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); }
+          } catch (err) {}
+          state.pushOn = false;
+          toast('الإشعارات اتقفلت على الجهاز ده');
+        } else {
+          const r = await pushSubscribe(scope);
+          if (r.ok) { state.pushOn = true; toast('الإشعارات اتفعلت على الجهاز ده'); }
+          else if (r.reason === 'denied') toast('المتصفح رفض الإشعارات', true);
+          else if (r.reason === 'slots-full') toast('الحد الأقصى 5 أجهزة للعائلة — اقفل الإشعارات على جهاز قديم الأول', true);
+          else toast(PUSH_HINT, true);
+        }
       } catch (err) { toast('مش قادر أفعّل الإشعارات', true); }
       render();
       return;
@@ -3926,31 +3938,6 @@
       render();
       return;
     }
-    if (act === 'admin-notif-toggle') {
-      const on = !!el.checked;
-      if (on) {
-        if (!pushSupported()) { el.checked = false; toast(PUSH_HINT, true); return; }
-        try {
-          const r = await pushSubscribe('owner');
-          if (!r.ok) {
-            el.checked = false;
-            toast(r.reason === 'denied' ? 'المتصفح رفض الإشعارات' : PUSH_HINT, true);
-            return;
-          }
-        } catch (err) { el.checked = false; toast('مش قادر أفعّل الإشعارات', true); return; }
-      } else {
-        let tid = null;
-        try { tid = localStorage.getItem('madrasati.push.owner'); } catch (err) {}
-        if (tid && state.backend) {
-          try { await state.backend.deletePushToken('owner', tid); } catch (err) {}
-          try { localStorage.removeItem('madrasati.push.owner'); } catch (err) {}
-        }
-      }
-      state.adminNotif = on;
-      try { localStorage.setItem('madrasati.adminNotif', on ? '1' : '0'); } catch (err) {}
-      toast(on ? 'التنبيهات اتفعّلت' : 'التنبيهات اتقفلت');
-      return;
-    }
   });
 
   /* ---------------- إشعارات الدفع (Push) ---------------- */
@@ -3998,6 +3985,57 @@
     if (!tid) return { ok: false, reason: 'slots-full' };
     try { localStorage.setItem('madrasati.push.' + scope, tid); } catch (err) {}
     return { ok: true, tid: tid };
+  }
+
+  /* نطاق الجهاز: المالك 'owner'، وولي الأمر sid. المشرف مالوش نطاق في القواعد. */
+  function pushScope() {
+    if (state.isOwner) return 'owner';
+    const sid = state.auth && state.auth.sid;
+    return sid || '';
+  }
+
+  /* الحالة الحقيقية للجهاز: اشتراك المتصفح، وإلا التوكن المحفوظ */
+  async function refreshPushState() {
+    let on = false;
+    try {
+      if (pushSupported() && navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.pushManager) {
+          const sub = await reg.pushManager.getSubscription();
+          on = !!sub;
+        }
+      }
+    } catch (err) { on = false; }
+    if (!on) {
+      const scope = pushScope();
+      if (scope) { try { on = !!localStorage.getItem('madrasati.push.' + scope); } catch (err) {} }
+    }
+    if (state.pushOn !== on) { state.pushOn = on; render(); }
+  }
+
+  function notifSubText() {
+    if (!pushSupported()) return PUSH_HINT;
+    const scope = pushScope();
+    if (!scope) return 'الإشعارات متاحة للمالك وأولياء الأمور';
+    return state.pushOn ? 'مفعّل' : 'مش مفعّل';
+  }
+
+  /* صف واحد للإشعارات في إعدادات ولي الأمر */
+  function notifRowParent() {
+    if (!PUSH_UI) return '';
+    return '<button class="menu-row" data-act="notif-toggle"><span>' + I.bell + '</span>' +
+      '<span class="grow"><div>الإشعارات على الجهاز ده</div><div class="sub">' + esc(notifSubText()) + '</div></span>' +
+      '<span class="lc-arrow">' + I.back + '</span></button>';
+  }
+
+  /* ونفس الصف في إعدادات الإدارة */
+  function notifRowAdmin() {
+    if (!PUSH_UI) return '';
+    const on = state.pushOn && pushSupported() && !!pushScope();
+    return '<div class="a-line"><span class="a-line-l">' + I.bell + ' الإشعارات على الجهاز ده</span>' +
+      '<span class="a-line-v">' + esc(notifSubText()) + '</span></div>' +
+      '<button class="a-btn ' + (on ? 'a-btn--ghost' : '') + ' a-btn--sm" type="button" data-act="notif-toggle">' +
+      (on ? 'اقفل الإشعارات على الجهاز ده' : 'فعّل الإشعارات على الجهاز ده') + '</button>';
   }
 
   /* ---------------- إقلاع ---------------- */

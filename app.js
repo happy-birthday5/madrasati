@@ -414,13 +414,58 @@
     return 'قبل ' + countOf(Math.round(h / 24), 'day');
   }
 
-  /* الوضع الفاتح لولي الأمر — بيتحفظ على الجهاز */
-  function applyParentTheme() {
-    const on = !!state.parentLight;
-    document.body.classList.toggle('theme-light', on);
+  /* ---------- الثيمات: أربعة، على الجهاز بس ----------
+     الاختيار في localStorage، ومفيش أي كتابة في القاعدة: كل واحد بيختار شكله لوحده. */
+  const THEMES = [
+    { id: 'gold', label: 'أسود وذهبي', note: 'الافتراضي' },
+    { id: 'silver', label: 'فضي فاتح', note: '' },
+    { id: 'green', label: 'أخضر وكريمي', note: '' },
+    { id: 'blue', label: 'أبيض وأزرق', note: '' }
+  ];
+  const THEME_SWATCH = {
+    gold:   { head: 'linear-gradient(150deg,#1a1814,#0c0b09)', curve: '#d6b26a', page: '#0a0a0c', card: '#26241f' },
+    silver: { head: 'linear-gradient(150deg,#fbfbfc,#d5d8dd)', curve: '#c2c6cd', page: '#eef0f2', card: '#ffffff' },
+    green:  { head: 'linear-gradient(150deg,#2c4c40,#142a21)', curve: '#e9dab8', page: '#f2f4f1', card: '#ffffff' },
+    blue:   { head: 'linear-gradient(150deg,#ffffff,#dbe1ec)', curve: '#c3ccdc', page: '#f2f4f8', card: '#ffffff' }
+  };
+  function themeId() {
+    return THEMES.filter(t => t.id === state.theme)[0] ? state.theme : 'gold';
   }
-  function loadParentTheme() {
-    try { state.parentLight = localStorage.getItem('madrasati.parentLight') === '1'; } catch (err) { state.parentLight = false; }
+  function applyTheme() {
+    try { document.documentElement.setAttribute('data-theme', themeId()); } catch (err) {}
+  }
+  function loadTheme() {
+    let t = '';
+    try { t = localStorage.getItem('madrasati.theme') || ''; } catch (err) { t = ''; }
+    /* اللي كان مفعّل عنده الوضع الفاتح القديم بيفضل فاتح */
+    if (!t) { try { if (localStorage.getItem('madrasati.parentLight') === '1') t = 'silver'; } catch (err) {} }
+    state.theme = THEMES.filter(x => x.id === t)[0] ? t : 'gold';
+  }
+  function setTheme(id) {
+    state.theme = THEMES.filter(x => x.id === id)[0] ? id : 'gold';
+    try { localStorage.setItem('madrasati.theme', state.theme); } catch (err) {}
+    applyTheme();
+    render();
+  }
+  function themeCard(kind) {
+    const cur = themeId();
+    const opt = t => {
+      const sw = THEME_SWATCH[t.id] || THEME_SWATCH.gold;
+      const on = cur === t.id;
+      return '<button class="theme-opt' + (on ? ' on' : '') + '" type="button" data-act="theme-set" data-id="' + t.id + '">' +
+        '<span class="theme-sw" style="background:' + sw.page + '">' +
+          '<span class="theme-sw-h" style="background-image:radial-gradient(150% 120% at 50% -25%, transparent 0 56%, ' + sw.curve + ' 57%), ' + sw.head + '"></span>' +
+          '<span class="theme-sw-c" style="background:' + sw.card + '"></span>' +
+        '</span>' +
+        '<span class="theme-opt-l">' + esc(t.label) + '</span>' +
+        (on ? '<span class="theme-opt-on">✓</span>' : '') +
+      '</button>';
+    };
+    const inner = '<div class="theme-list">' + THEMES.map(opt).join('') + '</div>' +
+      '<p class="hint" style="margin-top:10px">الاختيار بيتحفظ على الجهاز ده لوحده — مش بيغيّر شكل التطبيق عند أي حد تاني.</p>';
+    return kind === 'a'
+      ? '<div class="a-card"><div class="a-card-h">' + I.sun + ' شكل التطبيق</div>' + inner + '</div>'
+      : '<div class="card"><div class="card-title">' + I.sun + ' شكل التطبيق</div>' + inner + '</div>';
   }
 
   /* حالة الطالب الحالية في الرحلة */
@@ -526,6 +571,7 @@
     openGroup: false,
     pendingProof: null,
     payGid: null,
+    theme: 'gold',
     families: null,
     requests: null,
     loginMode: 'parent',
@@ -651,7 +697,8 @@
 
   function boot() {
     if (/[?&]still=1/.test(location.search)) document.documentElement.classList.add('no-anim');
-    loadParentTheme();
+    loadTheme();
+    applyTheme();
     showSplash(/[?&]splash=1/.test(location.search));
     const demo = window.DemoBackend && /[?&]demo=1/.test(location.search);
     state.demo = demo;
@@ -1163,9 +1210,9 @@
 
   function renderAdmin() {
     document.body.classList.add('is-admin');
-    document.body.classList.remove('theme-light');
+    applyTheme();
     appEl.innerHTML =
-      '<div class="admin' + (state.adminLight ? ' admin--light' : '') + '">' +
+      '<div class="admin">' +
         adminHead() +
         '<main class="a-main" id="adminMain">' + adminBody() + '</main>' +
         adminNav() +
@@ -2521,7 +2568,7 @@
 
   function renderParent() {
     document.body.classList.remove('is-admin');
-    applyParentTheme();
+    applyTheme();
     const st = (state.auth && state.auth.student) || {};
     const sid = state.auth && state.auth.sid;
     const unread = parentUnread();
@@ -2883,9 +2930,8 @@
           (INSTALL.isInstalled() ? '<span class="sub">متثبت بالفعل</span>' : '') + '</span><span class="lc-arrow">' + I.back + '</span></button>' +
         (phone ? '<a class="menu-row" href="tel:' + esc(phone) + '"><span>' + I.phone + '</span><span class="grow">اتصل بالإدارة</span><span class="lc-arrow">' + I.back + '</span></a>' : '') +
 
-        '<div class="menu-row"><span>' + I.sun + '</span><span class="grow">الوضع الفاتح</span>' +
-          '<label class="switch"><input type="checkbox" data-act="parent-light"' + (state.parentLight ? ' checked' : '') + '><span></span></label></div>' +
       '</div>' +
+      themeCard('p') +
       '<button class="btn btn--ghost btn--block" data-act="signout">' + I.logout + ' تسجيل الخروج</button>' +
       '<p class="hint" style="text-align:center">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.1') + '</p>' +
     '</div>';
@@ -2974,8 +3020,6 @@
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.bell + ' التنبيهات' + '</div>' +
         notifRowAdmin() +
-        '<label class="a-switch-row"><span>الوضع الليلي</span>' +
-          '<input type="checkbox" data-act="admin-light"' + (state.adminLight ? ' checked' : '') + '><span class="a-sw"></span></label>' +
       '</div>' +
       '<form class="card" id="settingsForm">' +
         '<div class="card-title">' + I.clock + ' مواعيد الرحلة</div>' +
@@ -3045,6 +3089,7 @@
         '<div class="card-title">' + I.install + ' تثبيت التطبيق على الموبايل</div>' +
         '<div data-install-box>' + adminInstallBoxHTML() + '</div>' +
       '</div>' +
+      themeCard('a') +
       '<p class="hint">' + (s.updatedAt ? 'آخر تحديث: ' + esc(fmtWhen(s.updatedAt)) + ' — ' + esc(s.updatedBy || '') : '') + '</p>' +
     '</div>';
   }
@@ -3292,9 +3337,8 @@
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.bell + ' التنبيهات</div>' +
         notifRowAdmin() +
-        '<label class="a-switch-row"><span>الوضع الليلي</span>' +
-          '<input type="checkbox" data-act="admin-light"' + (state.adminLight ? ' checked' : '') + '><span class="a-sw"></span></label>' +
       '</div>' +
+      themeCard('a') +
       '<p class="hint">مواعيد الرحلة وقيمة الاشتراك وبيانات الخدمة بيعدّلها المالك من حسابه.</p>' +
       '<button class="a-btn a-btn--ghost" type="button" data-act="signout">' + I.logout + ' تسجيل الخروج</button>' +
     '</div>';
@@ -3435,6 +3479,9 @@
     const act = el.dataset.act;
     const id = el.dataset.id;
     const B = state.backend;
+
+    /* الثيم: على الجهاز بس، وبيتطبق على طول من غير إعادة تحميل */
+    if (act === 'theme-set') { setTheme(id); return; }
 
     /* أوامر المالك بس — الواجهة بس، والحماية الحقيقية في rules.json */
     const OWNER_ONLY = {
@@ -4238,24 +4285,6 @@
     }
   });
 
-  appEl.addEventListener('change', async e => {
-    const el = e.target.closest('[data-act]');
-    if (!el) return;
-    const act = el.dataset.act;
-    if (act === 'parent-light') {
-      state.parentLight = !!el.checked;
-      try { localStorage.setItem('madrasati.parentLight', state.parentLight ? '1' : '0'); } catch (err) {}
-      applyParentTheme();
-      render();
-      return;
-    }
-    if (act === 'admin-light') {
-      state.adminLight = !!el.checked;
-      try { localStorage.setItem('madrasati.adminLight', state.adminLight ? '1' : '0'); } catch (err) {}
-      render();
-      return;
-    }
-  });
 
   /* ---------------- إشعارات الدفع (Push) ---------------- */
   /* المفتاح العام مسموح يكون في الكود؛ المفتاح الخاص مكانه سيرفر الإرسال بس. */

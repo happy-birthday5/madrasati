@@ -2266,7 +2266,8 @@
   function famGroups() {
     const out = {};
     const chats = state.chats || {};
-    coll(state.students).forEach(st => {
+    /* المالك والمشرف عندهم state.students، وولي الأمر عنده state.studentsMap (ولاده) */
+    coll(state.students || state.studentsMap).forEach(st => {
       const fam = famOf(st);
       if (!fam) return;
       if (!out[fam]) out[fam] = { fam: fam, students: [], meta: (chats[fam] || {}).meta || null };
@@ -2341,9 +2342,8 @@
   }
 
   function childNameOf(fam, sid) {
-    const st = (state.students || {})[sid];
-    if (st) return String(st.name || '');
-    return '';
+    const st = (state.students || {})[sid] || (state.studentsMap || {})[sid];
+    return st ? String(st.name || '') : '';
   }
 
   function viewAdminThread(fam) {

@@ -2300,28 +2300,23 @@
   };
 
   function viewParentHome(st) {
-    const trip = st.trip || null;
-    const meta = tripMeta(trip && trip.state);
-    const log = sortByAtDesc(coll(state.tripLog)).filter(e => sameDay(e.at));
+    /* الرئيسية لولي الأمر: الإعلانات، حالة دفع الشهر، ودخول مباشر للمحادثة. */
     const anns = sortByAtDesc(coll(state.anns));
     const seen = state.annSeen || 0;
     const annUnread = anns.filter(a => (a.at || 0) > seen).length;
+    const top = anns.slice(0, 3);
     const paidNow = currentMonthPaid(st);
-    const phone = ((state.settings && state.settings.contact) || {}).phone || '';
-    const sc = (state.settings && state.settings.schedule) || {};
-    const notifUnread = coll(state.notifs).filter(n => !n.read).length;
-    const line = TRIP_LINE[(trip && trip.state) || 'waiting'] || '';
-    const curIdx = Math.max(0, TRIP.map(x => x.id).indexOf((trip && trip.state) || 'waiting'));
+    const cur = monthKey();
+    const pay = (st.payments && st.payments[cur]) || null;
+    const amount = pay && pay.amount != null ? Number(pay.amount) : null;
+    const meta = chatMeta(st.id);
+    const chatUnread = meta.unread || 0;
 
-    const logHtml = log.length
-      ? '<ul class="tlog">' + log.map(e => {
-          const m = tripMeta(e.state);
-          return '<li><span class="tlog-dot tlog-dot--' + m.cls + '"></span>' +
-            '<span class="grow"><span class="tlog-state">' + esc(m.label) + '</span>' +
-            '<span class="tlog-by">سجّلها ' + esc(e.byName || 'الإدارة') + '</span></span>' +
-            '<span class="tlog-time">' + esc(fmtTime(e.at)) + '</span></li>';
-        }).join('') + '</ul>'
-      : '<p class="hint">مفيش تحديثات مسجلة النهاردة لسه.</p>';
+    const annHtml = top.length
+      ? '<ul class="list">' + top.map(a =>
+          '<li class="card ann' + (a.important ? ' ann--imp' : '') + '">' + annInner(a) + '</li>').join('') + '</ul>'
+      : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>مفيش إعلانات لسه</b>' +
+        '<p>أول ما الإدارة تنشر حاجة هتلاقيها هنا.</p></div>';
 
     return '<div class="stack">' +
       studentSwitcher() +
@@ -2331,60 +2326,28 @@
           '<div class="hello-sub">ولي أمر الطالب ' + esc(st.name || '') + '</div></div>' +
       '</div>' +
 
-      '<div class="card trip-card trip-card--v5">' +
-        '<div class="trip-head">' +
-          '<span class="chip chip--ok">' + I.check + ' رحلة اليوم</span>' +
-          '<span class="trip-when">' + (trip && trip.at ? esc(fmtWhen(trip.at)) : 'لسه مفيش تحديث') + '</span>' +
+      '<div class="card">' +
+        '<div class="row-top">' +
+          '<div class="card-title">' + I.megaphone + ' الإعلانات' + (annUnread ? ' <span class="badge">' + annUnread + '</span>' : '') + '</div>' +
+          (anns.length > 3 ? '<button class="btn btn--ghost btn--sm" data-act="ptab" data-id="group">كل الإعلانات</button>' : '') +
         '</div>' +
-        '<div class="trip-van">' + I.van + '</div>' +
-        '<div class="trip-state"><span class="trip-check">' + I.check + '</span>' + esc(meta.label) + '</div>' +
-        '<p class="trip-sentence">' + esc(line) + '</p>' +
-        (trip && trip.at ? '<div class="trip-updated">آخر تحديث ' + esc(relTime(trip.at)) +
-          (trip.byName ? ' · ' + esc(trip.byName) : '') + '</div>' : '') +
-        '<div class="tsteps">' + TRIP.map((m, i) =>
-          '<div class="tstep' + (i < curIdx ? ' done' : '') + (i === curIdx ? ' now' : '') + '">' +
-            '<span class="tstep-d"></span><span class="tstep-l">' + esc(m.short) + '</span></div>').join('') +
-        '</div>' +
-        '<div class="trip-meta">' +
-          '<span class="tm-item">' + I.clock + (trip && trip.at ? esc(fmtTime(trip.at)) : '—') + '</span>' +
-          '<span class="tm-item">' + I.cal + (trip && trip.at ? esc(fmtDay(trip.at)) : 'النهاردة') + '</span>' +
-        '</div>' +
-        '<p class="hint">الحالة دي بتتسجل لما الإدارة تأكدها، وهي تسجيل إداري مش تأكيد استلام من السواق.</p>' +
-        '<div class="trip-log-title">سجل الحالات</div>' + logHtml +
+        annHtml +
       '</div>' +
 
-      '<div class="tiles">' +
-        '<button class="tile" data-act="pview" data-id="sub">' +
-          '<span class="tile-ico">' + I.cash + '</span>' +
-          '<span class="tile-t">الاشتراكات</span>' +
-          '<span class="tile-s ' + (paidNow ? 'ok' : 'warn') + '">' + (paidNow ? 'مدفوع' : 'غير مدفوع') + '</span>' +
-        '</button>' +
-        '<button class="tile" data-act="pview" data-id="notif">' +
-          '<span class="tile-ico">' + I.bell + '</span>' +
-          '<span class="tile-t">الإشعارات</span>' +
-          '<span class="tile-s ' + (notifUnread ? 'warn' : 'ok') + '">' + countOf(notifUnread, 'notifNew') + '</span>' +
-        '</button>' +
-        '<button class="tile" data-act="pview" data-id="schedule">' +
-          '<span class="tile-ico">' + I.clock + '</span>' +
-          '<span class="tile-t">مواعيدي</span>' +
-          '<span class="tile-s">' + esc(sc.depart || '06:45') + ' - ' + esc(sc.back || '14:30') + '</span>' +
-        '</button>' +
-        (phone
-          ? '<a class="tile" href="tel:' + esc(phone) + '">' +
-              '<span class="tile-ico">' + I.phone + '</span>' +
-              '<span class="tile-t">التواصل مع الإدارة</span>' +
-              '<span class="tile-s">اتصال مباشر</span></a>'
-          : '<button class="tile" data-act="ptab" data-id="chat">' +
-              '<span class="tile-ico">' + I.phone + '</span>' +
-              '<span class="tile-t">التواصل مع الإدارة</span>' +
-              '<span class="tile-s">رسالة</span></button>') +
+      '<div class="card">' +
+        '<div class="card-title">' + I.cash + ' اشتراك ' + esc(monthLabel(cur)) + '</div>' +
+        '<div class="row">' +
+          '<div class="grow">' +
+            '<div class="code-big" style="font-size:22px">' + (paidNow ? 'مدفوع' : 'غير مدفوع') + '</div>' +
+            '<div class="sub">' + (pay && pay.at ? 'اتسجل ' + esc(fmtWhen(pay.at)) : (paidNow ? 'الشهر ده متسجل كمدفوع' : 'لسه متسجلش دفع للشهر ده')) +
+              (amount != null ? ' · ' + esc(String(amount)) + ' جنيه' : '') + '</div>' +
+          '</div>' +
+          '<button class="btn btn--ghost" data-act="pview" data-id="sub">التفاصيل</button>' +
+        '</div>' +
       '</div>' +
 
-      '<div class="quick-row">' +
-        '<button class="btn btn--ghost grow" data-act="report-open">' + I.flag + ' بلّغ عن مشكلة</button>' +
-        '<button class="btn btn--ghost grow" data-act="ptab" data-id="group">' + I.megaphone + ' الجروب' +
-          (annUnread ? ' (' + annUnread + ')' : '') + '</button>' +
-      '</div>' +
+      '<button class="btn btn--primary btn--block" data-act="ptab" data-id="chat">' +
+        I.chat + ' كلّم الإدارة' + (chatUnread ? ' (' + chatUnread + ')' : '') + '</button>' +
     '</div>';
   }
 

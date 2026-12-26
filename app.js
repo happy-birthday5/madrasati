@@ -1231,27 +1231,33 @@
   }
 
   function adminNav() {
+    /* المحادثات في النص: أسرع وصول للمحادثات المشتركة بدل ما تكون جوه «المزيد» بس */
+    const chatDot = adminUnread() > 0;
+    const chats = { id: 'chats', label: 'المحادثات', icon: I.chat, dot: chatDot };
     const items = state.isOwner
       ? [
           { id: 'home', label: 'الرئيسية', icon: I.home },
           { id: 'trips', label: 'الرحلات', icon: I.van },
+          chats,
           { id: 'students', label: 'الطلاب', icon: I.users },
           { id: 'more', label: 'المزيد', icon: I.more }
         ]
       : [
           { id: 'home', label: 'الرئيسية', icon: I.home },
+          chats,
           { id: 'students', label: 'الطلاب', icon: I.users },
           { id: 'more', label: 'المزيد', icon: I.more }
         ];
     const on = id => {
-      if (id === 'more') return ['more', 'payments', 'ann', 'chats', 'notifs', 'reports', 'settings'].indexOf(state.tab) >= 0;
+      if (id === 'more') return ['more', 'payments', 'ann', 'notifs', 'reports', 'settings'].indexOf(state.tab) >= 0;
       if (id === 'students') return state.tab === 'students';
       if (id === 'trips') return state.tab === 'trips';
+      if (id === 'chats') return state.tab === 'chats';
       return state.tab === 'home';
     };
-    return '<nav class="a-nav">' + items.map(t =>
+    return '<nav class="a-nav' + (items.length === 5 ? ' a-nav--5' : '') + '">' + items.map(t =>
       '<button class="a-nav-b' + (on(t.id) ? ' on' : '') + '" data-act="tab" data-id="' + t.id + '">' +
-        '<span class="a-nav-i">' + t.icon + '</span>' +
+        '<span class="a-nav-i">' + t.icon + (t.dot ? '<span class="tb-dot"></span>' : '') + '</span>' +
         '<span class="a-nav-l">' + t.label + '</span>' +
       '</button>').join('') + '</nav>';
   }
@@ -2067,6 +2073,15 @@
         (r.meta.unread ? '<span class="badge">' + r.meta.unread + '</span>' : '') +
       '</li>').join('');
 
+    /* الجروب في أول القائمة عند المالك: نفس شاشة الإعلانات الموجودة، مش نسخة تانية */
+    const groupRow = state.isOwner
+      ? '<li class="card row row--tap" data-act="tab" data-id="ann">' +
+          '<div class="avatar">' + I.megaphone + '</div>' +
+          '<div class="grow"><div class="row-top"><div class="name">الجروب</div></div>' +
+            '<div class="sub nowrap">إعلانات المدرسة لكل أولياء الأمور</div></div>' +
+        '</li>'
+      : '';
+
     const alerts = sortByAtDesc(coll(state.alerts));
     const alertsHtml = alerts.length
       ? '<div class="card alerts-card">' +
@@ -2083,7 +2098,7 @@
     return '<div class="stack">' +
       alertsHtml +
       '<div class="notice">' + I.chat + '<span>كل ولي أمر ليه محادثة لوحده، ومحادثة ولي أمر تانية مش بتظهر له. فريق الإدارة، يعني المالك والمشرفين اللي هو عيّنهم، بيشوفوا كل المحادثات من صندوق الإدارة.</span></div>' +
-      (rows.length ? '<ul class="list">' + items + '</ul>'
+      (rows.length ? '<ul class="list">' + groupRow + items + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.chat + '</div><b>مفيش أولياء أمور لسه</b><p>ضيف طالب الأول.</p></div>') +
       '</div>';
   }

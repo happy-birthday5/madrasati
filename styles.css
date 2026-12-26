@@ -1300,6 +1300,11 @@ body{ background:var(--mint-2); }
   border-radius: 12px;
 }
 .admin .a-nav-i svg { width: 21px; height: 21px; }
+/* خمس خانات (المالك): عمود أضيق وخط أصغر شوية عشان كل حاجة تفضل في صف واحد */
+.admin .a-nav--5 { grid-template-columns: repeat(5, 1fr); padding-left: 4px; padding-right: 4px; }
+.admin .a-nav--5 .a-nav-b { font-size: 10.5px; padding: 6px 0; gap: 3px; }
+.admin .a-nav--5 .a-nav-i svg { width: 20px; height: 20px; }
+.admin .a-nav-l { white-space: nowrap; }
 .admin .a-nav-b.on { color: var(--gold2); }
 .admin .a-nav-b.on .a-nav-i {
   filter: drop-shadow(0 0 8px rgba(214, 178, 106, .45));

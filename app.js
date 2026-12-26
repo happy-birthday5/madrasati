@@ -1237,7 +1237,6 @@
     const items = state.isOwner
       ? [
           { id: 'home', label: 'الرئيسية', icon: I.home },
-          { id: 'trips', label: 'الرحلات', icon: I.van },
           chats,
           { id: 'students', label: 'الطلاب', icon: I.users },
           { id: 'more', label: 'المزيد', icon: I.more }
@@ -1251,7 +1250,6 @@
     const on = id => {
       if (id === 'more') return ['more', 'payments', 'ann', 'notifs', 'reports', 'settings'].indexOf(state.tab) >= 0;
       if (id === 'students') return state.tab === 'students';
-      if (id === 'trips') return state.tab === 'trips';
       if (id === 'chats') return state.tab === 'chats';
       return state.tab === 'home';
     };
@@ -1284,11 +1282,7 @@
     if (state.tab === 'notifs') return viewNotifsAdmin();
     if (state.tab === 'reports') return viewReports();
     if (state.tab === 'more') return viewMore();
-    if (state.tab === 'trips') {
-      if (state.tripView) return viewTripDetail(state.tripView);
-      if (state.vehiclesOpen) return viewVehicles();
-      return viewTrips();
-    }
+    if (state.tab === 'trips') return viewAdminHome();
     return viewAdminHome();
   }
 
@@ -1532,16 +1526,8 @@
     });
     chats.sort((a, b) => b.at - a.at);
 
-    const alertRows = alerts.map(a => {
-      const st = (state.students || {})[a.sid];
-      return '<li class="a-notif' + (a.done ? ' done' : '') + '">' +
-        '<span class="a-notif-i a-notif-i--warn">' + I.flag + '</span>' +
-        '<div class="a-row-t"><div class="a-name">بلاغ من ' + esc((st && st.name) || 'ولي أمر') + '</div>' +
-          '<div class="a-sub-t">' + esc(String(a.text || '').slice(0, 90)) + '</div>' +
-          '<div class="a-when">' + esc(fmtWhen(a.at)) + '</div></div>' +
-        '<button class="a-mini" data-act="alert-done" data-id="' + esc(a.id) + '">' + (a.done ? 'تم' : 'إنهاء') + '</button>' +
-      '</li>';
-    }).join('');
+    /* بلاغات الرحلات اتشالت من الواجهة مع الرحلات نفسها */
+    const alertRows = '';
 
     const chatRows = chats.slice(0, 25).map(m =>
       '<li class="a-notif" data-act="chat-open" data-id="' + esc(m.sid) + '">' +
@@ -1555,12 +1541,11 @@
     const chip = (id, label) =>
       '<button class="a-chip' + (seg === id ? ' on' : '') + '" data-act="notif-seg" data-id="' + id + '">' + label + '</button>';
 
-    const body = seg === 'alerts' ? (alertRows || emptyNotif('مفيش بلاغات'))
-      : seg === 'chats' ? (chatRows || emptyNotif('مفيش رسايل'))
-      : ((alertRows + chatRows) || emptyNotif('مفيش إشعارات'));
+    const body = seg === 'chats' ? (chatRows || emptyNotif('مفيش رسايل'))
+      : (chatRows || emptyNotif('مفيش إشعارات'));
 
     return '<div class="stack">' +
-      '<div class="a-chips">' + chip('all', 'الكل') + chip('alerts', 'هام') + chip('chats', 'رسائل') + '</div>' +
+      '<div class="a-chips">' + chip('all', 'الكل') + chip('chats', 'رسائل') + '</div>' +
       '<ul class="a-list">' + body + '</ul>' +
     '</div>';
   }
@@ -1596,18 +1581,12 @@
     const stat = (v, l) => '<div class="a-mini-stat"><b>' + esc(String(v)) + '</b><span>' + esc(l) + '</span></div>';
 
     return '<div class="stack">' +
-      '<div class="a-card">' +
-        '<div class="a-card-h">' + I.chart + ' الرحلات على أيام الأسبوع</div>' +
-        '<div class="a-bars">' + bars + '</div>' +
-      '</div>' +
       '<div class="a-stats">' +
         stat(students.length, 'إجمالي الطلاب') +
         stat(paid, 'مدفوع الاشتراك') +
-        stat(trips.length, 'الرحلات') +
         stat(pm.sum ? pm.sum.toLocaleString('en-US') + ' ج.م' : '—', 'تحصيل الشهر') +
+        stat(students.length - paid, 'متأخر') +
       '</div>' +
-      '<button class="a-btn a-btn--gold" data-act="report-detail">' + I.chart + ' عرض التقرير التفصيلي</button>' +
-      (amount ? '' : '') +
     '</div>';
   }
 
@@ -1677,19 +1656,11 @@
   }
 
   function viewAdminHome() {
-    if (!state.students || !state.trips || !state.vehicles) return '<div class="skeleton"></div>';
+    /* الرحلات اتشالت من الواجهة بقرار المستخدم. البيانات والقواعد زي ما هي. */
+    if (!state.students) return '<div class="skeleton"></div>';
     const students = coll(state.students);
-    const vehicles = coll(state.vehicles);
-    const trips = coll(state.trips);
     const pm = paidMonth();
     const unread = adminUnread();
-    const today = tripsToday();
-    const problems = today.filter(t => {
-      const v = vehicleOf(t);
-      if (!v) return true;
-      const cap = Number(v.capacity || 0);
-      return cap ? tripCount(t.id) > cap : false;
-    });
 
     const tile = (icon, value, label, tone) =>
       '<div class="a-tile' + (tone ? ' a-tile--' + tone : '') + '">' +
@@ -1704,30 +1675,6 @@
         '<span class="a-quick-l">' + esc(label) + '</span>' +
       '</button>';
 
-    /* الحالة بتتحسب من الرحلات اللي فعلاً موجودة النهاردة،
-       ومش بنقول «كله تمام» لو مفيش رحلات أو البيانات لسه ما وصلتش. */
-    const todayN = today.length;
-    const noVeh = today.filter(t => !vehicleOf(t)).length;
-    const over = today.filter(t => {
-      const v = vehicleOf(t);
-      const cap = Number((v || {}).capacity || 0);
-      return cap ? tripCount(t.id) > cap : false;
-    }).length;
-    let statusTone = '', statusIcon = I.check, statusTitle = '', statusSub = '';
-    if (!todayN) {
-      statusTone = ' a-status--muted'; statusIcon = I.cal;
-      statusTitle = 'مفيش رحلات مجدولة النهاردة';
-      statusSub = 'اعمل رحلة أو راجع أيام الرحلات';
-    } else if (problems.length) {
-      statusTone = ' a-status--warn'; statusIcon = I.alert;
-      statusTitle = countOf(problems.length, 'trip') + ' محتاجة مراجعة';
-      statusSub = [noVeh ? countOf(noVeh, 'trip') + ' من غير عربية' : '',
-                   over ? countOf(over, 'trip') + ' فوق السعة' : ''].filter(Boolean).join(' · ');
-    } else {
-      statusTitle = countOf(todayN, 'trip') + ' النهاردة جاهزة';
-      statusSub = 'كلها ليها عربية والطلاب في حدود السعة';
-    }
-
     return '<div class="stack">' +
       '<div class="a-hello">' +
         '<div class="a-ava a-ava--ring">' + esc(initial(adminName())) + '</div>' +
@@ -1738,25 +1685,13 @@
         tile(I.users, students.length, 'إجمالي الطلاب') +
         tile(I.cash, pm.count, 'مدفوعات هذا الشهر', 'gold') +
         tile(I.chat, unread, 'رسائل جديدة') +
-        tile(I.van, activeVehicles(), 'العربيات النشطة') +
+        tile(I.cash, students.filter(x => !currentMonthPaid(x)).length, 'متأخر هذا الشهر') +
       '</div>' +
-      '<div class="a-status' + statusTone + '">' +
-        '<span class="a-status-i">' + statusIcon + '</span>' +
-        '<div class="grow"><div class="a-status-t">' + esc(statusTitle) + '</div>' +
-        '<div class="a-status-d">' + esc(statusSub) + ' · ' + esc(weekdayAr()) + ' ' + esc(fmtDay(Date.now())) + '</div></div>' +
-      '</div>' +
-      (students.length
-        ? '<div class="a-counts">' +
-            '<span class="a-count"><b>' + esc(String(students.filter(x => stuState(x) === 'picked').length)) + '</b> من المنزل</span>' +
-            '<span class="a-count"><b>' + esc(String(students.filter(x => stuState(x) === 'enroute').length)) + '</b> في الطريق</span>' +
-            '<span class="a-count"><b>' + esc(String(students.filter(x => stuState(x) === 'arrived' || stuState(x) === 'picked_after').length)) + '</b> وصلوا</span>' +
-          '</div>'
-        : '') +
       '<div class="a-sec-t">أقسام سريعة</div>' +
       '<div class="a-quicks">' +
-        quick('tab', 'trips', I.van, 'إدارة الرحلات') +
         quick('tab', 'students', I.users, 'إدارة الطلاب') +
         quick('tab', 'chats', I.chat, 'المحادثات') +
+        quick('tab', 'payments', I.cash, 'الاشتراكات') +
         quick('tab', 'reports', I.chart, 'التقارير') +
       '</div>' +
     '</div>';
@@ -2082,18 +2017,7 @@
         '</li>'
       : '';
 
-    const alerts = sortByAtDesc(coll(state.alerts));
-    const alertsHtml = alerts.length
-      ? '<div class="card alerts-card">' +
-          '<div class="card-title">' + I.flag + ' بلاغات عاجلة</div>' +
-          alerts.map(a =>
-            '<div class="alert-row"><div class="grow"><div class="name">' + esc(a.name || 'ولي أمر') + '</div>' +
-              '<div class="sub">' + esc(a.text || '') + '</div>' +
-              '<div class="sub">' + esc(fmtWhen(a.at)) + '</div></div>' +
-              '<button class="btn btn--ghost btn--sm" data-act="chat-open" data-id="' + esc(a.sid) + '">افتح</button>' +
-              '<button class="btn btn--ghost btn--sm" data-act="alert-done" data-id="' + a.id + '">تم</button></div>').join('') +
-        '</div>'
-      : '';
+    const alertsHtml = '';
 
     return '<div class="stack">' +
       alertsHtml +
@@ -2428,7 +2352,7 @@
         '<div class="avatar avatar--sm">' + esc(initial('إدارة')) + '</div>' +
         '<div class="grow"><div class="name">الإدارة</div>' +
           '<div class="sub">محادثة بينك وبين إدارة الخدمة. فريق الإدارة هو اللي بيرد عليك.</div></div>' +
-        '<button class="icon-btn" data-act="report-open" title="بلّغ عن مشكلة">' + I.flag + '</button>' +
+
       '</div>' +
       '<div class="bubbles">' +
         (msgs.length ? msgs.map(m => bubbleHtml(m, 'parent')).join('')
@@ -2557,7 +2481,7 @@
         '<button class="menu-row" data-act="install-open"><span>' + I.install + '</span><span class="grow">تثبيت التطبيق على الموبايل' +
           (INSTALL.isInstalled() ? '<span class="sub">متثبت بالفعل</span>' : '') + '</span><span class="lc-arrow">' + I.back + '</span></button>' +
         (phone ? '<a class="menu-row" href="tel:' + esc(phone) + '"><span>' + I.phone + '</span><span class="grow">اتصل بالإدارة</span><span class="lc-arrow">' + I.back + '</span></a>' : '') +
-        '<button class="menu-row" data-act="report-open"><span>' + I.flag + '</span><span class="grow">بلّغ عن مشكلة</span><span class="lc-arrow">' + I.back + '</span></button>' +
+
         '<div class="menu-row"><span>' + I.sun + '</span><span class="grow">الوضع الفاتح</span>' +
           '<label class="switch"><input type="checkbox" data-act="parent-light"' + (state.parentLight ? ' checked' : '') + '><span></span></label></div>' +
       '</div>' +

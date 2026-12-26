@@ -207,13 +207,20 @@
       addRequests: {
         q1: { name: 'يوسف أحمد فتحي', phone: '01055512345', grade: 'الثاني الابتدائي', uid: 'demo-new-uid-q1', by: 'demo-staff', byName: 'أ. محمود سيد', at: NOW - 40 * MIN, status: 'pending' }
       },
+      adminGroup: {
+        g2: { text: 'يا جماعة، بكرة في طالب جديد هيبدأ من الصف الثالث. راجعوا المدفوعات قبل الحصة.', at: NOW - 3 * HOUR, byUid: 'demo-admin', byName: 'أحمد' },
+        g1: { text: 'تمام يا أستاذ، هتأكد من الكود وأبعته لولي الأمر.', at: NOW - 2.5 * HOUR, byUid: 'demo-staff', byName: 'أ. محمود سيد' }
+      },
       payRequests: {
         s2: {
           r1: { sid: 's2', name: 'خالد عبد الله', parentName: 'عبد الله محمود', family: '01098765432', amount: 300, method: 'driver', driverName: 'عم صابر', paidAt: NOW - 2 * HOUR, note: '', proof: '', status: 'pending', at: NOW - 2 * HOUR, byUid: 'demo-parent' }
         }
       },
       ledger: {
-        s2: { e1: { sid: 's2', kind: 'add', amount: 50, reason: 'مصروفات رحلة', at: NOW - 3 * 24 * HOUR, byUid: 'demo-admin', byName: 'أحمد' } }
+        s2: {
+          e1: { sid: 's2', kind: 'add', amount: 50, reason: 'مصروفات رحلة', at: NOW - 3 * 24 * HOUR, byUid: 'demo-admin', byName: 'أحمد' },
+          e2: { sid: 's2', kind: 'deduct', amount: 20, reason: 'خصم غياب يوم', at: NOW - 2 * 24 * HOUR, byUid: 'demo-admin', byName: 'أحمد' }
+        }
       },
       mediaPay: {},
       staffCodes: {
@@ -726,6 +733,20 @@
     watchPayRequests(cb) { return this._watch('payRequests', cb); }
     watchMyPayRequests(sid, cb) { return this._watch('payRequests/' + sid, cb); }
     watchLedger(cb) { return this._watch('ledger', cb); }
+    watchAdminGroup(cb) { return this._watch('adminGroup', cb); }
+
+    async sendAdminGroupMessage(text, byName) {
+      const t = String(text || '').trim();
+      if (!t) throw new Error('EMPTY');
+      this.store.adminGroup = this.store.adminGroup || {};
+      const mid = 'g' + Date.now();
+      this.store.adminGroup[mid] = {
+        text: t.slice(0, 2000), at: Date.now(),
+        byUid: this.uid || 'demo-admin', byName: String(byName || 'الإدارة')
+      };
+      this._emit();
+      return mid;
+    }
     watchMyLedger(sid, cb) { return this._watch('ledger/' + sid, cb); }
 
     async decidePaymentRequest(sid, rid, decision, reason, byName) {
@@ -764,7 +785,7 @@
 
     async addLedgerEntry(sid, kind, amount, reason, byName) {
       const k = kind === 'deduct' ? 'deduct' : 'add';
-      const v = Number(amount || 0);
+      const v = Math.abs(Number(amount || 0));
       if (!(v > 0) || v > 100000) throw new Error('AMOUNT_BAD');
       const why = String(reason || '').trim();
       if (why.length < 2) throw new Error('REASON_REQUIRED');
@@ -929,6 +950,22 @@
       s.updatedAt = Date.now();
       s.updatedBy = byName || 'الإدارة';
       this._emit();
+    }
+
+    async savePayReminder(obj) {
+      const o = obj || {};
+      const s = this.store.settings || (this.store.settings = {});
+      const pr = {
+        on: o.on === true,
+        fromDay: Math.min(31, Math.max(1, Math.round(Number(o.fromDay) || 1))),
+        toDay: Math.min(31, Math.max(1, Math.round(Number(o.toDay) || 1))),
+        toParent: o.toParent === true,
+        toStaff: o.toStaff === true
+      };
+      if (pr.fromDay > pr.toDay) throw new Error('BAD_RANGE');
+      s.payReminder = pr;
+      this._emit();
+      return pr;
     }
 
     async setHoliday(dateKey, label) {

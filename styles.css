@@ -1530,6 +1530,8 @@ body{ background:var(--mint-2); }
 .admin .a-line-i svg { width: 16px; height: 16px; }
 .admin .a-line-l { color: var(--muted); }
 .admin .a-line-v { margin-inline-start: auto; color: var(--txt); font-weight: 700; }
+.admin .a-line--net .a-line-l { flex: 1 1 auto; min-width: 0; }
+.admin .a-line--net .a-line-v { flex: 0 0 auto; }
 .admin .a-sub-row { display: flex; align-items: center; gap: 10px; }
 .admin .a-check {
   width: 32px; height: 32px; flex: none;

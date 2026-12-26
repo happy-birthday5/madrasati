@@ -521,6 +521,8 @@
     ledger: null,
     myLedger: null,
     paySeg: 'subs',
+    adminGroup: null,
+    openGroup: false,
     pendingProof: null,
     families: null,
     requests: null,
@@ -762,6 +764,7 @@
     }
     if (B.watchPayRequests) B.watchPayRequests(v => { state.payReq = v || {}; render(); });
     if (B.watchLedger) B.watchLedger(v => { state.ledger = v || {}; render(); });
+    if (B.watchAdminGroup) B.watchAdminGroup(v => { state.adminGroup = v || {}; render(); });
   }
 
   function attachParent(res) {
@@ -1223,7 +1226,10 @@
     if (state.tab === 'students') return viewStudents();
     if (state.tab === 'payments') return viewPayments();
     if (state.tab === 'ann') return viewAnnChats();
-    if (state.tab === 'chats') return state.openChat ? viewAdminThread(state.openChat) : viewChatList();
+    if (state.tab === 'chats') {
+      if (state.openGroup) return viewAdminGroup();
+      return state.openChat ? viewAdminThread(state.openChat) : viewChatList();
+    }
     if (state.tab === 'notifs') return viewNotifsAdmin();
     if (state.tab === 'reports') return viewReports();
     if (state.tab === 'more') return viewMore();
@@ -1353,6 +1359,13 @@
               '<div class="a-sub-t">' + (paidNow ? 'مدفوع حتى ' + renew : 'محتاج دفع قبل ' + renew) + '</div>' +
             '</div>' +
           '</div>' +
+        '</div>' +
+        '<div class="a-card" data-student-net>' +
+          '<div class="a-card-h">' + I.cash + ' إضافات وخصومات</div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+            '<span style="color:#9aa8a2;font-size:12.5px">الصافي للطالب</span>' +
+            '<b style="color:#e6c67a;font-weight:800;white-space:nowrap">' + esc(signedMoney(ledgerTotals(studentLedger(sid)).net)) + ' ج.م</b></div>' +
+          '<p class="hint">منفصل عن الاشتراك الشهري — مش بيغيّر حالة الدفع.</p>' +
         '</div>' +
         '<p class="hint">الكود ده بيغطي كل أولاده على نفس الرقم. لو محتاج تغيّره، افتح «تعديل البيانات» ودوس «كود جديد».</p>' +
         '<button class="a-btn a-btn--gold" data-act="student-open" data-id="' + esc(sid) + '">' + I.edit + ' تعديل البيانات</button>' +
@@ -1599,7 +1612,11 @@
   }
 
   function reqList(box) {
-    return sortByAtDesc(coll(box || {}));
+    if (!box) return [];
+    /* المفاتيح اللي قيمتها مش أوبجكت مش حركات — زي الـid الصناعي اللي coll بيحطه على الصندوق */
+    return sortByAtDesc(Object.keys(box)
+      .filter(k => box[k] && typeof box[k] === 'object' && !Array.isArray(box[k]))
+      .map(k => Object.assign({ id: k }, box[k])));
   }
   function pendingReq(sid) {
     return reqList((state.payReq || {})[sid] || {}).filter(r => r.status === 'pending')[0] || null;
@@ -1686,16 +1703,47 @@
     return '<div class="stack">' + rows.map(card).join('') + '</div>';
   }
 
+  /* الإشارة من نوع الحركة، مش من إشارة الرقم: الإضافة + والخصم − دايماً */
+  function ledgerSigned(e) {
+    const n = Math.abs(Number((e && e.amount) || 0));
+    return (e && e.kind === 'deduct' ? '−' : '+') + n;
+  }
+
+  function ledgerTotals(list) {
+    let adds = 0, deducts = 0;
+    (list || []).forEach(e => {
+      if (!e || !e.sid || !(Number(e.amount) > 0)) return;
+      const n = Math.abs(Number(e.amount));
+      if (e.kind === 'deduct') deducts += n; else adds += n;
+    });
+    return { adds: adds, deducts: deducts, net: adds - deducts };
+  }
+
+  /* الصافي: الإشارة من الرقم الناتج نفسه، ومفيش كسور سالبة بتتخزن */
+  function signedMoney(n) {
+    const v = Number(n) || 0;
+    if (!v) return '0';
+    return (v > 0 ? '+' : '−') + Math.abs(v);
+  }
+
+  function studentLedger(sid) {
+    return reqList((state.ledger || {})[sid] || {});
+  }
+
   function viewPayLedger() {
     const list = [];
-    coll(state.ledger).forEach(box => reqList(box).forEach(e => list.push(e)));
+    /* حركة ناقصة (من غير طالب أو بمبلغ مش موجب) مش حركة — متتعرضش */
+    coll(state.ledger).forEach(box => reqList(box).forEach(e => {
+      if (!e || !e.sid || !(Number(e.amount) > 0)) return;
+      list.push(e);
+    }));
     list.sort((a, b) => (b.at || 0) - (a.at || 0));
-    const adds = list.filter(e => e.kind === 'add').reduce((n, e) => n + Number(e.amount || 0), 0);
-    const deducts = list.filter(e => e.kind === 'deduct').reduce((n, e) => n + Number(e.amount || 0), 0);
+    const tot = ledgerTotals(list);
+    const adds = tot.adds, deducts = tot.deducts, net = tot.net;
     return '<div class="stack">' +
       '<div class="stats">' +
-        '<div class="stat card stat--ok"><b>' + adds + '</b><span>إجمالي المضاف</span></div>' +
-        '<div class="stat card stat--warn"><b>' + deducts + '</b><span>إجمالي المخصوم</span></div>' +
+        '<div class="stat card stat--ok"><b>+' + adds + '</b><span>إجمالي المضاف</span></div>' +
+        '<div class="stat card stat--warn"><b>−' + deducts + '</b><span>إجمالي المخصوم</span></div>' +
       '</div>' +
       '<p class="hint">الإضافات والخصومات منفصلة تماماً عن الاشتراك الشهري، ومش بتغيّر حالة دفع الاشتراك.</p>' +
       (list.length
@@ -1706,10 +1754,16 @@
                 '<div class="sub nowrap">' + esc(e.reason || '') + ' · ' + esc(e.byName || '') + '</div>' +
                 '<div class="sub nowrap">' + esc(fmtWhen(e.at)) + '</div></div>' +
               '<span class="chip ' + (e.kind === 'add' ? 'chip--ok' : 'chip--warn') + '">' +
-                (e.kind === 'add' ? '+' : '−') + esc(e.amount) + ' ج.م</span>' +
+                esc(ledgerSigned(e)) + ' ج.م</span>' +
             '</li>';
           }).join('') + '</ul>'
         : '<div class="a-empty">' + I.cash + '<b>مفيش حركات لسه</b><p>أي إضافة أو خصم هيتسجل هنا باسم اللي عمله.</p></div>') +
+      '<div class="card" data-ledger-net style="margin-bottom:84px;padding:12px 16px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+          '<span style="color:#9aa8a2;font-size:12.5px">الصافي بعد الإضافات والخصومات</span>' +
+          '<b style="color:#e6c67a;font-weight:800;white-space:nowrap;font-size:14px">' + esc(signedMoney(net)) + ' ج.م</b></div>' +
+        '<p class="hint" style="margin:8px 0 0">الصافي منفصل تماماً عن الاشتراك الشهري، ومش بيغيّر حالة دفع أي طالب.</p>' +
+      '</div>' +
       '<button class="a-btn a-btn--gold a-btn--fixed" type="button" data-act="ledger-new">+ إضافة أو خصم</button>' +
     '</div>';
   }
@@ -1725,10 +1779,11 @@
       else if (pendingReq(st.id)) pendCount++;
       else if (new Date().getDate() > PAY_LAST_DAY) lateCount++;
     });
-    let adds = 0, deducts = 0;
-    coll(state.ledger).forEach(box => reqList(box).forEach(e => {
-      if (e.kind === 'add') adds += Number(e.amount || 0); else deducts += Number(e.amount || 0);
-    }));
+    /* نفس الحساب اللي شاشة الدفتر بتستخدمه — مصدر واحد للأرقام */
+    const ledgerList = [];
+    coll(state.ledger).forEach(box => reqList(box).forEach(e => ledgerList.push(e)));
+    const lt = ledgerTotals(ledgerList);
+    const adds = lt.adds, deducts = lt.deducts;
     const stat = (icon, value, label, tone) =>
       '<div class="a-tile' + (tone ? ' a-tile--' + tone : '') + '">' +
         '<span class="a-tile-i">' + icon + '</span>' +
@@ -1740,8 +1795,8 @@
         stat(I.cash, total + ' ج.م', 'إجمالي الاشتراكات الشهرية', 'gold') +
         stat(I.cash, collected + ' ج.م', 'المبالغ المحصلة') +
         stat(I.cash, Math.max(0, total - collected) + ' ج.م', 'المبالغ المستحقة') +
-        stat(I.plus, adds + ' ج.م', 'المبالغ المضافة') +
-        stat(I.alert, deducts + ' ج.م', 'المبالغ المخصومة') +
+        stat(I.plus, '+' + adds + ' ج.م', 'المبالغ المضافة') +
+        stat(I.alert, '−' + deducts + ' ج.م', 'المبالغ المخصومة') +
         stat(I.check, paidCount, 'طلاب دفعوا') +
         stat(I.clock, lateCount, 'متأخرين عن الدفع') +
       '</div>' +
@@ -1848,11 +1903,12 @@
           '</select></div>' +
         '<div class="field"><label>نوع الحركة</label>' +
           '<div class="a-chips" id="ledgerKind">' +
-            '<button class="a-chip on" type="button" data-act="ledger-kind" data-id="add">إضافة</button>' +
-            '<button class="a-chip" type="button" data-act="ledger-kind" data-id="deduct">خصم</button>' +
+            '<button class="a-chip' + ((state.ledgerKind || 'add') === 'add' ? ' on' : '') + '" type="button" data-act="ledger-kind" data-id="add">إضافة</button>' +
+            '<button class="a-chip' + ((state.ledgerKind || 'add') === 'deduct' ? ' on' : '') + '" type="button" data-act="ledger-kind" data-id="deduct">خصم</button>' +
           '</div></div>' +
         '<div class="field"><label>المبلغ (ج.م)</label>' +
-          '<input class="input" name="amount" inputmode="decimal" dir="ltr" placeholder="50"></div>' +
+          '<input class="input" name="amount" inputmode="decimal" min="0" dir="ltr" placeholder="50"></div>' +
+        '<p class="hint">اكتب المبلغ موجب دايماً، واختار «إضافة» أو «خصم» فوق — الإشارة بتيجي من النوع.</p>' +
         '<div class="field"><label>السبب</label>' +
           '<input class="input" name="reason" maxlength="200" placeholder="مثال: مصروفات رحلة"></div>' +
         '<div class="sheet-actions">' +
@@ -1983,6 +2039,19 @@
         (r.meta.unread ? '<span class="badge">' + r.meta.unread + '</span>' : '') +
       '</li>').join('');
 
+    /* جروب الإدارة والمشرفين: صف مستقل فوق إعلانات المدرسة */
+    const grpMsgs = sortByAtDesc(coll(state.adminGroup));
+    const grpLast = grpMsgs[0];
+    const adminGroupRow =
+      '<li class="card row row--tap" data-act="group-open">' +
+        '<div class="avatar">' + I.lock + '</div>' +
+        '<div class="grow"><div class="row-top"><div class="name">جروب الإدارة</div>' +
+          (grpLast ? '<span class="when">' + esc(shortWhen(grpLast.at)) + '</span>' : '') + '</div>' +
+          '<div class="sub nowrap">' + (grpLast
+            ? esc(grpLast.byName || 'الإدارة') + ': ' + esc(String(grpLast.text || '').replace(/\s+/g, ' ').slice(0, 60))
+            : 'بينك وبين المشرفين بس — أولياء الأمور مش بيشوفوه') + '</div></div>' +
+      '</li>';
+
     /* الجروب في أول القائمة عند المالك: نفس شاشة الإعلانات الموجودة، مش نسخة تانية */
     const groupRow = state.isOwner
       ? '<li class="card row row--tap" data-act="tab" data-id="ann">' +
@@ -1997,9 +2066,40 @@
     return '<div class="stack">' +
       alertsHtml +
       '<div class="notice">' + I.chat + '<span>كل ولي أمر ليه محادثة لوحده، ومحادثة ولي أمر تانية مش بتظهر له. فريق الإدارة، يعني المالك والمشرفين اللي هو عيّنهم، بيشوفوا كل المحادثات من صندوق الإدارة.</span></div>' +
-      (rows.length ? '<ul class="list">' + groupRow + items + '</ul>'
+      (rows.length ? '<ul class="list">' + adminGroupRow + groupRow + items + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.chat + '</div><b>مفيش أولياء أمور لسه</b><p>ضيف طالب الأول.</p></div>') +
       '</div>';
+  }
+
+  /* ---------------- جروب الإدارة والمشرفين ---------------- */
+  function viewAdminGroup() {
+    const msgs = sortByAtDesc(coll(state.adminGroup)).reverse();
+    const me = (state.auth && state.auth.uid) || '';
+    return '<div class="thread">' +
+      '<div class="thread-head">' +
+        '<button class="icon-btn" data-act="group-back" title="رجوع">' + I.back + '</button>' +
+        '<div class="avatar avatar--sm">' + I.lock + '</div>' +
+        '<div class="grow"><div class="name">جروب الإدارة</div>' +
+          '<div class="sub">المالك والمشرفين بس — أولياء الأمور مش بيشوفوه</div></div>' +
+      '</div>' +
+      '<div class="chat-wrap">' +
+        '<div class="bubbles">' +
+          (msgs.length ? msgs.map(m => {
+            const mine = m.byUid === me;
+            return '<div class="bubble ' + (mine ? 'bubble--me' : 'bubble--them') + '">' +
+              (mine ? '' : '<span class="bubble-name">' + esc(m.byName || 'الإدارة') + '</span>') +
+              '<span class="bubble-text">' + esc(m.text) + '</span>' +
+              '<span class="t">' + esc(fmtTime(m.at)) + '</span>' +
+            '</div>';
+          }).join('')
+            : '<div class="bubble bubble--system">لسه مفيش كلام. أي حاجة بينك وبين المشرفين اكتبها هنا.</div>') +
+        '</div>' +
+        '<form class="chat-form" id="groupForm">' +
+          '<input class="input" name="text" placeholder="اكتب للمشرفين…" autocomplete="off" maxlength="2000">' +
+          '<button class="send-btn" type="submit" title="إرسال">' + I.send + '</button>' +
+        '</form>' +
+      '</div>' +
+    '</div>';
   }
 
   function msgState(m) {
@@ -2412,7 +2512,7 @@
     const myPend = myPendingReq();
     const stateKey = subStateOf(st, !!myPend);
     const stMeta = SUB_STATES[stateKey];
-    const myLedger = reqList(state.myLedger || {});
+    const myLedger = reqList(state.myLedger || {}).filter(e => e && e.sid && Number(e.amount) > 0);
     const active = st.active !== false;
     const renew = nextRenewal(sub.renewalDay || 1);
     const history = Object.keys(st.payments || {}).map(k => Object.assign({ key: k }, st.payments[k]))
@@ -2455,7 +2555,11 @@
             '<ul class="plain-list">' + myLedger.map(e =>
               '<li><span class="grow">' + esc(e.reason || '') + '<span class="sub">' + esc(fmtWhen(e.at)) + '</span></span>' +
               '<span class="chip ' + (e.kind === 'add' ? 'chip--ok' : 'chip--warn') + '">' +
-                (e.kind === 'add' ? '+' : '−') + esc(e.amount) + ' ج.م</span></li>').join('') + '</ul>' +
+                esc(ledgerSigned(e)) + ' ج.م</span></li>').join('') + '</ul>' +
+            '<div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(0,0,0,.08)">' +
+              '<span class="grow">الصافي بعد الإضافات والخصومات</span>' +
+              '<span class="chip ' + (ledgerTotals(myLedger).net < 0 ? 'chip--warn' : 'chip--ok') + '">' +
+                esc(signedMoney(ledgerTotals(myLedger).net)) + ' ج.م</span></div>' +
             '<p class="hint">الإضافات والخصومات منفصلة عن الاشتراك الشهري.</p>' +
           '</div>'
         : '') +
@@ -2565,6 +2669,9 @@
     const days = sc.days || [0, 1, 2, 3, 4];
     const holidays = s.holidays || {};
     const hol = Object.keys(holidays).sort();
+    const prm = s.payReminder;
+    const prSaved = !!(prm && typeof prm === 'object' && !Array.isArray(prm));
+    const pr = Object.assign({ on: true, fromDay: 1, toDay: 5, toParent: true, toStaff: true }, prSaved ? prm : {});
 
     return '<div class="stack">' +
       '<div class="a-card">' +
@@ -2616,6 +2723,26 @@
 
         '<button class="btn btn--primary btn--block" type="submit">حفظ الإعدادات</button>' +
         '<p class="hint">لو غيّرت المواعيد، أولياء الأمور هيوصلهم إشعار بالتغيير.</p>' +
+      '</form>' +
+
+      '<form class="card" id="payReminderForm">' +
+        '<div class="card-title">' + I.bell + ' تنبيهات السداد</div>' +
+        '<p class="hint">إشعار «لسه مدفعتش» بيوصل لولي الأمر وللإدارة في الأيام اللي تحددها بس. بره المدى ده مفيش أي رسالة.</p>' +
+        '<label class="a-switch-row"><span>التنبيه شغال</span>' +
+          '<input type="checkbox" name="on"' + (pr.on ? ' checked' : '') + '><span class="a-sw"></span></label>' +
+        '<div class="field"><label>من يوم</label>' +
+          '<input class="input" type="number" inputmode="numeric" min="1" max="31" dir="ltr" name="fromDay" value="' + esc(pr.fromDay) + '"></div>' +
+        '<div class="field"><label>لحد يوم</label>' +
+          '<input class="input" type="number" inputmode="numeric" min="1" max="31" dir="ltr" name="toDay" value="' + esc(pr.toDay) + '"></div>' +
+        '<div class="field"><label>قيمة الاشتراك الافتراضية (ج.م)</label>' +
+          '<input class="input" type="number" inputmode="numeric" min="0" dir="ltr" name="feeAmount" value="' + esc(sub.amount == null ? '' : sub.amount) + '" placeholder="300"></div>' +
+        '<p class="hint">القيمة دي بتتستخدم في رسالة التذكير وفي شاشات أولياء الأمور، إلا لو الطالب ليه قيمة خاصة. لو سيبتها فاضية، التذكير هيتبعت من غير أي مبلغ.</p>' +
+        '<label class="a-switch-row"><span>يوصل لولي الأمر</span>' +
+          '<input type="checkbox" name="toParent"' + (pr.toParent ? ' checked' : '') + '><span class="a-sw"></span></label>' +
+        '<label class="a-switch-row"><span>يوصل للإدارة والمشرفين</span>' +
+          '<input type="checkbox" name="toStaff"' + (pr.toStaff ? ' checked' : '') + '><span class="a-sw"></span></label>' +
+        (prSaved ? '' : '<p class="hint" data-pr-unsaved>التنبيه مش متسجل لسه — لحد ما تحفظ، مفيش أي رسائل هتتبعت.</p>') +
+        '<button class="btn btn--primary btn--block" type="submit">حفظ التنبيه</button>' +
       '</form>' +
 
       '<form class="card" id="holidayForm">' +
@@ -3062,6 +3189,8 @@
       state.myPayReq = null;
       state.ledger = null;
       state.myLedger = null;
+      state.adminGroup = null;
+      state.openGroup = false;
       state.families = null;
       try { await B.signOut(); } catch (err) {}
       render();
@@ -3174,6 +3303,8 @@
       } catch (err) { toast(errText(err), true); }
       return;
     }
+    if (act === 'group-open') { state.openGroup = true; state.openChat = null; render(); return; }
+    if (act === 'group-back') { state.openGroup = false; render(); return; }
     if (act === 'pay-seg') { state.paySeg = id; render(); return; }
     if (act === 'pay-new') { state.pendingProof = null; openPaySheet(); return; }
     if (act === 'clear-proof') { state.pendingProof = null; render(); return; }
@@ -3189,12 +3320,6 @@
     }
     if (act === 'pay-reject') { openRejectSheet(id, el.dataset.rid); return; }
     if (act === 'ledger-new') { state.ledgerKind = 'add'; openLedgerSheet(); return; }
-    if (act === 'ledger-kind') {
-      state.ledgerKind = id;
-      const box = document.getElementById('ledgerKind');
-      if (box) box.querySelectorAll('.a-chip').forEach(b => b.classList.toggle('on', b.dataset.id === id));
-      return;
-    }
     if (act === 'fee-edit') { openFeeSheet(id); return; }
     if (act === 'copy-fam-code') {
       const s = (state.students || {})[id] || {};
@@ -3340,6 +3465,42 @@
       btn.disabled = false;
       return;
     }
+    if (e.target.id === 'payReminderForm') {
+      e.preventDefault();
+      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+      const f = e.target;
+      const fromDay = Math.round(Number(f.querySelector('[name="fromDay"]').value));
+      const toDay = Math.round(Number(f.querySelector('[name="toDay"]').value));
+      if (!(fromDay >= 1 && toDay <= 31 && fromDay <= toDay)) {
+        toast('المدى مش مظبوط: «من يوم» 1 على الأقل، «لحد يوم» 31 بالكتير، و«من» لازم يكون قبل «لحد».', true);
+        return;
+      }
+      const feeRaw = String(f.querySelector('[name="feeAmount"]').value || '').trim();
+      const feeAmt = feeRaw === '' ? null : Number(feeRaw);
+      if (feeAmt !== null && (!isFinite(feeAmt) || feeAmt < 0 || feeAmt > 100000)) {
+        toast('قيمة الاشتراك مش مظبوطة', true);
+        return;
+      }
+      const btn = f.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const curSub = (state.settings && state.settings.subscription) || {};
+        const curFee = curSub.amount == null ? null : Number(curSub.amount);
+        if (feeAmt !== curFee) {
+          await B.saveSettings({ subscription: { amount: feeRaw, renewalDay: curSub.renewalDay || 1 } }, adminName());
+        }
+        await B.savePayReminder({
+          on: !!f.querySelector('[name="on"]').checked,
+          fromDay: fromDay,
+          toDay: toDay,
+          toParent: !!f.querySelector('[name="toParent"]').checked,
+          toStaff: !!f.querySelector('[name="toStaff"]').checked
+        });
+        toast('تم حفظ تنبيهات السداد');
+      } catch (err) { toast(errText(err), true); }
+      btn.disabled = false;
+      return;
+    }
     if (e.target.id === 'settingsForm') {
       e.preventDefault();
       if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
@@ -3384,6 +3545,21 @@
         f.reset();
         toast('اتضاف يوم الإجازة');
       } catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (e.target.id === 'groupForm') {
+      e.preventDefault();
+      const f = e.target;
+      const txt = String(f.text.value || '').trim();
+      if (!txt) return;
+      const btn = f.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        await state.backend.sendAdminGroupMessage(txt, adminName());
+        f.text.value = '';
+        render();
+      } catch (err) { toast(errText(err), true); }
+      if (btn) btn.disabled = false;
       return;
     }
     if (e.target.id === 'chatForm') {
@@ -3545,6 +3721,13 @@
     const id = el.dataset.id;
     if (act === 'del-student' && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
+    if (act === 'ledger-kind') {
+      state.ledgerKind = id === 'deduct' ? 'deduct' : 'add';
+      const box = document.getElementById('ledgerKind');
+      if (box) box.querySelectorAll('.a-chip').forEach(b => b.classList.toggle('on', b.dataset.id === state.ledgerKind));
+      return;
+    }
+
     if (act === 'trip-del') {
       confirmSheet({
         title: 'حذف الرحلة',
@@ -3664,8 +3847,14 @@
       const f = e.target;
       const btn = f.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
+      const amt = Number(String(f.amount.value || '').trim());
+      if (!isFinite(amt) || amt <= 0) {
+        if (btn) btn.disabled = false;
+        toast('المبلغ لازم يكون موجب — اكتب 30 واختار «خصم»، مش -30.', true);
+        return;
+      }
       try {
-        await state.backend.addLedgerEntry(f.sid.value, state.ledgerKind || 'add', Number(f.amount.value || 0), f.reason.value, adminName());
+        await state.backend.addLedgerEntry(f.sid.value, state.ledgerKind || 'add', amt, f.reason.value, adminName());
         closeSheet();
         toast('اتسجلت الحركة');
         render();

@@ -961,6 +961,22 @@
     watchPayRequests(cb) { return this._watch('payRequests', cb); }
     watchMyPayRequests(sid, cb) { return this._watch('payRequests/' + sid, cb); }
     watchLedger(cb) { return this._watch('ledger', cb); }
+    watchAdminGroup(cb) { return this._watch('adminGroup', cb); }
+
+    /* جروب الإدارة والمشرفين: القواعد بتفرض إن byUid هو الكاتب */
+    async sendAdminGroupMessage(text, byName) {
+      const t = String(text || '').trim();
+      if (!t) throw new Error('EMPTY');
+      const mid = this.db.ref('adminGroup').push().key;
+      await this.db.ref('adminGroup/' + mid).set({
+        text: t.slice(0, 2000),
+        at: Date.now(),
+        byUid: this._uid(),
+        byName: String(byName || 'الإدارة').slice(0, 80)
+      });
+      this._notifyPush('admingroup', mid);
+      return mid;
+    }
     watchMyLedger(sid, cb) { return this._watch('ledger/' + sid, cb); }
 
     /* قرار الإدارة على الطلب: تأكيد بيسجل المبلغ في سجل مدفوعات الشهر،
@@ -1012,7 +1028,7 @@
     /* دفتر مستقل تماماً عن الاشتراك: إضافة أو خصم على حساب الطالب */
     async addLedgerEntry(sid, kind, amount, reason, byName) {
       const k = kind === 'deduct' ? 'deduct' : 'add';
-      const v = Number(amount || 0);
+      const v = Math.abs(Number(amount || 0));
       if (!(v > 0) || v > 100000) throw new Error('AMOUNT_BAD');
       const why = String(reason || '').trim();
       if (why.length < 2) throw new Error('REASON_REQUIRED');
@@ -1395,6 +1411,20 @@
       updates['settings/updatedAt'] = now;
       updates['settings/updatedBy'] = String(byName || 'الإدارة').slice(0, 60);
       await this.db.ref().update(updates);
+    }
+
+    async savePayReminder(obj) {
+      const o = obj || {};
+      const pr = {
+        on: o.on === true,
+        fromDay: Math.min(31, Math.max(1, Math.round(Number(o.fromDay) || 1))),
+        toDay: Math.min(31, Math.max(1, Math.round(Number(o.toDay) || 1))),
+        toParent: o.toParent === true,
+        toStaff: o.toStaff === true
+      };
+      if (pr.fromDay > pr.toDay) throw new Error('BAD_RANGE');
+      await this.db.ref('settings/payReminder').set(pr);
+      return pr;
     }
 
     async setHoliday(dateKey, label) {

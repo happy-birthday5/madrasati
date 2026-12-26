@@ -1,5 +1,5 @@
 /* ============================================================
-   مدرستي — نسخة تجريبية (demo.js)
+   Tharwat car — نسخة تجريبية (demo.js)
    بتشتغل بس لما تفتح الرابط بـ ?demo=1
    الهدف: تشوف التطبيق وتجربه قبل ما مشروع Firebase يتظبط.
    البيانات هنا في الذاكرة فقط ومبتتحفظش ومش بتوصل لأي سيرفر.
@@ -59,18 +59,18 @@
     };
 
     const announcements = {
-      a4: { text: 'دي صورة الباص الجديد اللي هيشتغل من أول الشهر.\nلو عندكم أي ملاحظة عليه اكتبوها في المحادثة.', at: NOW - 30 * MIN, by: 'admin',
+      a4: { text: 'دي صورة الباص الجديد اللي هيشتغل من أول الشهر.\nلو عندكم أي ملاحظة عليه اكتبوها في المحادثة.', at: NOW - 30 * MIN, by: 'admin', byUid: 'demo-admin',
             pinned: true, important: true, img: { path: 'media/group/g1', w: 900, h: 560, size: 24000 } },
-      a3: { text: 'تنبيه: آخر موعد لدفع اشتراك شهر ديسمبر يوم ٣٠ ديسمبر.\nاللي عنده ظرف، يكلمني على المحادثة الخاصة وأنا أرتبها معاه.', at: NOW - 2 * HOUR, by: 'admin', important: true },
-      a2: { text: 'بكرة الخميس الباص هيوصل الساعة ٦:٤٥ صباحاً بدل ٧:٠٠، عشان زحمة الطريق.\nياريت الطلبة تكون جاهزة قبل الموعد بربع ساعة.', at: NOW - 22 * HOUR, by: 'admin' },
-      a1: { text: 'أهلاً بيكم في خدمة توصيل «مدرستي».\nمن هنا هيوصلكم كل الإعلانات والتعليمات المهمة، ولو عندكم أي استفسار اكتبولي في المحادثة الخاصة.', at: NOW - 4 * 24 * HOUR, by: 'admin' }
+      a3: { text: 'تنبيه: آخر موعد لدفع اشتراك شهر ديسمبر يوم ٣٠ ديسمبر.\nاللي عنده ظرف، يكلمني على المحادثة الخاصة وأنا أرتبها معاه.', at: NOW - 2 * HOUR, by: 'admin', byUid: 'demo-admin', important: true },
+      a2: { text: 'بكرة الخميس الباص هيوصل الساعة ٦:٤٥ صباحاً بدل ٧:٠٠، عشان زحمة الطريق.\nياريت الطلبة تكون جاهزة قبل الموعد بربع ساعة.', at: NOW - 22 * HOUR, by: 'admin', byUid: 'demo-staff', byName: 'أ. محمود سيد' },
+      a1: { text: 'أهلاً بيكم في خدمة توصيل «Tharwat car».\nمن هنا هيوصلكم كل الإعلانات والتعليمات المهمة، ولو عندكم أي استفسار اكتبولي في المحادثة الخاصة.', at: NOW - 4 * 24 * HOUR, by: 'admin', byUid: 'demo-admin', byName: 'أحمد' }
     };
 
     const chats = {
       s1: {
         messages: {
           m1: { text: 'مساء الخير، أحمد هيكون جاهز من بكرة الصبح.', from: 'parent', at: NOW - 26 * HOUR, byName: 'محمد سعيد' },
-          m2: { text: 'تمام يا أستاذ محمد، الباص هيقف عندك ٦:٥٠.', from: 'admin', at: NOW - 25 * HOUR, byName: 'الإدارة' },
+          m2: { text: 'تمام يا أستاذ محمد، الباص هيقف عندك ٦:٥٠.', from: 'admin', at: NOW - 25 * HOUR, byUid: 'demo-staff', byName: 'أ. محمود سيد' },
           m3: { text: 'شكراً جزيلاً، ربنا يكرمكم.', from: 'parent', at: NOW - 24 * HOUR, byName: 'محمد سعيد' },
           m4: { text: 'دي صورة مكان الوقوف بالظبط.', from: 'parent', at: NOW - 23 * HOUR, byName: 'محمد سعيد',
                 delivered: true, read: true, img: { path: 'media/s1/cm1', w: 900, h: 560, size: 24000 } }
@@ -698,7 +698,8 @@
         img = { path: 'media/group/' + gid, w: opts.img.w || 0, h: opts.img.h || 0, size: opts.img.size || 0 };
       }
       this.store.announcements[id] = {
-        text: t.slice(0, 2000), at: Date.now(), by: 'admin',
+        text: t.slice(0, 2000), at: Date.now(), by: 'admin', byUid: this.uid || 'demo-admin',
+        byName: String((opts && opts.byName) || 'الإدارة').slice(0, 80),
         important: !!opts.important, img: img
       };
       this._emit();

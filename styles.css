@@ -1359,6 +1359,15 @@ body{ background:var(--mint-2); }
 }
 .admin .a-tile--gold .a-tile-v { color: var(--gold2); }
 
+/* البلاطات بقت أزرار بتودّي على القسم بتاعها */
+.admin button.a-tile {
+  font: inherit; color: inherit; text-align: start; align-items: stretch;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; appearance: none;
+  width: 100%; margin: 0;
+}
+.admin button.a-tile:active { filter: brightness(.97); transform: scale(.99); }
+.admin button.a-tile:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
 .admin .a-status {
   display: flex; align-items: center; gap: 10px;
   padding: 12px 14px;
@@ -2180,3 +2189,6 @@ body.theme-light .trip-van{
 .plain-list li > .grow{ min-width:0; overflow-wrap:anywhere; }
 .plain-list{ padding-inline:14px; }
 .plain-list li:first-child{ padding-top:2px; }
+
+/* اسم اللي كتب الرسالة في محادثة الإدارة المشتركة */
+.bubble-name { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }

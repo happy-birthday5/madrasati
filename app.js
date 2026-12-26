@@ -1,5 +1,5 @@
 /* ============================================================
-   مدرستي — الواجهة (app.js)
+   Tharwat car — الواجهة (app.js)
    واجهة واحدة، ودورين: الإدارة وولي الأمر.
    كل الصلاحيات متطبقة في قاعدة البيانات (rules.json)؛ الواجهة بتخفي
    الأزرار اللي مش من حقك كزيادة وضوح بس، مش كوسيلة حماية.
@@ -9,7 +9,7 @@
 
   const CFG = window.MADRASATI || {};
   const MH = window.MH;
-  const APP = CFG.appName || 'مدرستي';
+  const APP = CFG.appName || 'Tharwat car';
 
   const appEl = document.getElementById('app');
   const modalRoot = document.getElementById('modalRoot');
@@ -1662,12 +1662,13 @@
     const pm = paidMonth();
     const unread = adminUnread();
 
-    const tile = (icon, value, label, tone) =>
-      '<div class="a-tile' + (tone ? ' a-tile--' + tone : '') + '">' +
+    const tile = (icon, value, label, tone, act, id) =>
+      '<button type="button" class="a-tile' + (tone ? ' a-tile--' + tone : '') + '"' +
+        ' data-act="' + act + '" data-id="' + id + '">' +
         '<span class="a-tile-i">' + icon + '</span>' +
         '<span class="a-tile-v">' + esc(String(value)) + '</span>' +
         '<span class="a-tile-l">' + esc(label) + '</span>' +
-      '</div>';
+      '</button>';
 
     const quick = (act, id, icon, label) =>
       '<button class="a-quick" data-act="' + act + '" data-id="' + id + '">' +
@@ -1682,10 +1683,10 @@
           '<div class="a-hello-sub">مدير المدرسة</div></div>' +
       '</div>' +
       '<div class="a-tiles">' +
-        tile(I.users, students.length, 'إجمالي الطلاب') +
-        tile(I.cash, pm.count, 'مدفوعات هذا الشهر', 'gold') +
-        tile(I.chat, unread, 'رسائل جديدة') +
-        tile(I.cash, students.filter(x => !currentMonthPaid(x)).length, 'متأخر هذا الشهر') +
+        tile(I.users, students.length, 'إجمالي الطلاب', '', 'tab', 'students') +
+        tile(I.cash, pm.count, 'مدفوعات هذا الشهر', 'gold', 'tab', 'payments') +
+        tile(I.chat, unread, 'رسائل جديدة', '', 'tab', 'chats') +
+        tile(I.cash, students.filter(x => !currentMonthPaid(x)).length, 'متأخر هذا الشهر', '', 'tab', 'payments') +
       '</div>' +
       '<div class="a-sec-t">أقسام سريعة</div>' +
       '<div class="a-quicks">' +
@@ -2033,9 +2034,21 @@
     return 'تم الإرسال';
   }
 
-  function bubbleHtml(m, meFrom) {
+  /* اسم المشرف التاني في المحادثة المشتركة — رسايَ أنا تفضل من غير اسم */
+  function adminMsgAuthor(m) {
+    const me = (state.auth && state.auth.uid) || '';
+    const uid = String((m && m.byUid) || '');
+    if (!uid || !me || uid === me) return '';
+    const rec = (state.admins || {})[uid] || null;
+    const nm = (rec && String(rec.name || '').trim()) || String((m && m.byName) || '').trim();
+    return nm;
+  }
+
+  function bubbleHtml(m, meFrom, who) {
     const mine = m.from === meFrom;
+    const whoName = who ? String(who).trim() : '';
     return '<div class="bubble ' + (mine ? 'bubble--me' : 'bubble--them') + '">' +
+      (whoName ? '<span class="bubble-name">' + esc(whoName) + '</span>' : '') +
       (m.urgent ? '<span class="urgent-tag">بلاغ عاجل</span>' : '') +
       (m.text ? '<span class="bubble-text">' + esc(m.text) + '</span>' : '') +
       (m.img && m.img.path ? imgChip(m.img.path) : '') +
@@ -2080,7 +2093,7 @@
       '</div>' +
       '<div class="chat-wrap">' +
         '<div class="bubbles">' +
-          (msgs.length ? msgs.map(m => bubbleHtml(m, 'admin')).join('')
+          (msgs.length ? msgs.map(m => bubbleHtml(m, 'admin', m.from === 'admin' ? adminMsgAuthor(m) : '')).join('')
             : '<div class="bubble bubble--system">ابدأ المحادثة مع ' + esc(meta.title) + '</div>') +
         '</div>' +
         '<div class="quick-chips">' + chips + '</div>' +
@@ -2275,11 +2288,25 @@
     '</div>';
   }
 
+  /* اسم ناشر الإعلان في الجروب: byName لو موجود، وإلا سجل المشرف،
+     وإلا اسم اللي ناشر لو هو نفسه، وإلا «الإدارة».
+     ملاحظة: أولياء الأمور مش بيقرأوا admins، فبيشوفوا «الإدارة». */
+  function annAuthor(a) {
+    const n1 = String((a && a.byName) || '').trim();
+    if (n1) return n1;
+    const uid = String((a && a.byUid) || '');
+    const rec = uid ? ((state.admins || {})[uid] || null) : null;
+    const n2 = rec ? String(rec.name || '').trim() : '';
+    if (n2) return n2;
+    if (uid && state.auth && state.auth.uid === uid) return adminName();
+    return 'الإدارة';
+  }
+
   function annInner(a) {
     return (a.important ? '<span class="imp-badge">' + I.alert + ' إعلان مهم</span>' : '') +
       '<p class="ann-text">' + esc(a.text) + '</p>' +
       (a.img && a.img.path ? imgChip(a.img.path) : '') +
-      '<div class="meta"><span class="who">الإدارة</span><span>·</span><span>' + esc(fmtWhen(a.at)) + '</span></div>';
+      '<div class="meta"><span class="who">' + esc(annAuthor(a)) + '</span><span>·</span><span>' + esc(fmtWhen(a.at)) + '</span></div>';
   }
 
   function viewParentGroup(st) {
@@ -3310,7 +3337,7 @@
     }
     if (act === 'copy-req-creds') {
       const parts = String(id || '').split('|');
-      const ok = await copyText('رقم الدخول: ' + parts[0] + '\nكود الدخول: ' + parts[1] + '\nتطبيق مدرستي');
+      const ok = await copyText('رقم الدخول: ' + parts[0] + '\nكود الدخول: ' + parts[1] + '\nتطبيق ' + APP);
       toast(ok ? 'اتنسخت البيانات' : 'مش قادر أنسخ', !ok);
       return;
     }
@@ -3444,7 +3471,7 @@
       if (!text && !img) { toast('اكتب الإعلان أو ارفق صورة', true); return; }
       btn.disabled = true;
       try {
-        await B.addAnnouncement(text, { important: important, img: img });
+        await B.addAnnouncement(text, { important: important, img: img, byName: adminName() });
         ta.value = '';
         if (impEl) impEl.checked = false;
         state.pendingAnn = null;

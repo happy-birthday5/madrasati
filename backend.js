@@ -927,6 +927,9 @@
         at: Date.now(),
         by: 'admin',
         byUid: this._uid(),
+        /* الاسم وقت النشر — عشان ولي الأمر يشوف مين كتب الإعلان
+           (القراءة من admins ممنوعة على أولياء الأمور، فبنكتب الاسم مع الإعلان) */
+        byName: String(opts.byName || '').slice(0, 80),
         important: !!opts.important,
         img: img
       });

@@ -289,6 +289,28 @@
       } catch (e) { return []; }
     }
 
+    /* بيانات عرض محادثة العائلة: بتتكتب أول مرة، وبعدها الاسم بس لو كان فاضي.
+       موجودة عشان المحادثة تفضل معروفة (اسم ولي الأمر والرقم) حتى بعد حذف الطلاب. */
+    async _chatMeta(key, parentName, now) {
+      const path = 'chats/' + key + '/meta';
+      const at = now || Date.now();
+      const name = String(parentName || '').trim().slice(0, 60);
+      const snap = await this.db.ref(path).get();
+      const cur = snap.exists() ? (snap.val() || {}) : null;
+      if (!cur) {
+        const out = {};
+        out[path] = { phone: key, parentName: name, at: at, updatedAt: at };
+        return out;
+      }
+      if (name && !cur.parentName) {
+        const out = {};
+        out[path + '/parentName'] = name;
+        out[path + '/updatedAt'] = at;
+        return out;
+      }
+      return {};
+    }
+
     async getFamily(phone) {
       const key = normPhone(phone);
       if (!key) return { exists: false };
@@ -384,8 +406,10 @@
 
     watchStudents(cb) { return this._watch('students', cb); }
     watchAnnouncements(cb) { return this._watch('announcements', cb); }
+    /* المحادثات مفتاحها العائلة (رقم ولي الأمر بعد التطبيع)، مش الطالب.
+       يعني أخ وأخته على نفس الرقم = محادثة واحدة، ولو الطالب اتحذف الشات بيفضل. */
     watchChats(cb) { return this._watch('chats', cb); }
-    watchChat(sid, cb) { return this._watch('chats/' + sid + '/messages', cb); }
+    watchChat(fam, cb) { return this._watch('chats/' + fam + '/messages', cb); }
     watchStudent(sid, cb) { return this._watch('students/' + sid, cb); }
     watchAnnSeen(sid, cb) { return this._watch('seen/announcements/' + sid, cb); }
     watchChatSeen(cb) { return this._watch('seen/chats', cb); }
@@ -605,7 +629,12 @@
       const famVal = fam.exists() ? fam.val() : null;
       let uid;
       let createFamily = false;
-      if (req.existing === true || (!req.uid && famVal)) {
+      /* العائلة موجودة بالفعل (ولو المشرف عمل كود جديد للطلب ده): الأخ بيتعلّق على
+         حساب العائلة الأصلي ونفس كودها، والكود اللي المشرف سلّمه بيبقى ملغي عملياً.
+         قبل كده كان بيرمي FAMILY_EXISTS، فمكانش ينفع يتضاف أخ أصلاً من طريق المشرف. */
+      if (famVal && famVal.uid) {
+        uid = String(famVal.uid);
+      } else if (req.existing === true || (!req.uid && famVal)) {
         /* أخ لطالب موجود: بنستخدم ربط العائلة الحالي زي ما هو، من غير أي كود */
         /* العائلة ممكن تكون متسجلة بمفتاح رقم قديم، فبندور في فهرس المالك */
         if (famVal && famVal.uid) uid = String(famVal.uid);
@@ -654,8 +683,10 @@
       updates['students/' + sid] = rec;
       updates['dir/' + sid] = this._dirRecord(rec);
       updates['addRequests/' + rid] = null;
+      Object.assign(updates, await this._chatMeta(key, '', now));
       await this.db.ref().update(updates);
-      return { sid: sid };
+      /* كود العائلة الحقيقي بيرجع للمالك عشان يسلّمه صح لو المشرف كان سلّم كود تاني */
+      return { sid: sid, reused: !!famVal, code: (famVal && famVal.code) || null };
     }
 
     async setAdminActive(uid, active) {
@@ -784,8 +815,9 @@
       updates['students/' + sid] = rec;
       updates['dir/' + sid] = this._dirRecord(rec);
       updates['familyLinks/' + key] = { uid: uid, at: now };
+      Object.assign(updates, await this._chatMeta(key, rec.parentName, now));
       await this.db.ref().update(updates);
-      return Object.assign({ sid: sid, reused: reused }, rec);
+      return Object.assign({ sid: sid, reused: reused, code: code }, rec);
     }
 
     async updateStudent(sid, patch) {
@@ -841,6 +873,7 @@
 
       updates['students/' + sid] = next;
       updates['dir/' + sid] = this._dirRecord(next);
+      if (newKey !== cur.family) Object.assign(updates, await this._chatMeta(newKey, next.parentName, now));
       await this.db.ref().update(updates);
       return Object.assign({ sid: sid }, next);
     }
@@ -852,12 +885,12 @@
         st = s.exists() ? s.val() : null;
       } catch (e) { st = null; }
 
+      /* المحادثة مش بتتمسح: مفتاحها العائلة مش الطالب، وطلب المستخدم إن الشات يفضل
+         موجود وقابل للقراءة بعد حذف الطالب. سجل الطالب ومدفوعاته وربطه بس هما اللي بيشيلوا. */
       const updates = {};
       updates['students/' + sid] = null;
       updates['dir/' + sid] = null;
-      updates['chats/' + sid] = null;
       updates['seen/announcements/' + sid] = null;
-      updates['seen/chats/' + sid] = null;
       updates['notifications/' + sid] = null;
       updates['media/' + sid] = null;
       /* أجهزة العائلة: من غير كده العائلة المحذوفة تفضل تستقبل كل إعلان */
@@ -1118,19 +1151,23 @@
       await this.db.ref('announcements/' + aid).remove();
     }
 
-    async sendChatMessage(sid, text, from, byName, opts) {
+    /* fam = مفتاح العائلة. opts.sid/opts.child = الطالب اللي الرسالة عنه (اختياري،
+       وبيتحفظ مع الرسالة عشان المحادثة تفضل مفهومة لما يكون فيه أكتر من طالب). */
+    async sendChatMessage(fam, text, from, byName, opts) {
       opts = opts || {};
       const t = String(text || '').trim();
       const hasImg = !!(opts.img && opts.img.data);
       if (!t && !hasImg) throw new Error('EMPTY');
+      if (!fam) throw new Error('NOT_FOUND');
+      const about = String(opts.sid || '').slice(0, 80);
 
-      const mid = this.db.ref('chats/' + sid + '/messages').push().key;
+      const mid = this.db.ref('chats/' + fam + '/messages').push().key;
       let img = null;
       if (hasImg) {
-        const mediaId = this.db.ref('media/' + sid).push().key;
-        await this.db.ref('media/' + sid + '/' + mediaId).set(opts.img.data);
+        const mediaId = this.db.ref('media/fam/' + fam).push().key;
+        await this.db.ref('media/fam/' + fam + '/' + mediaId).set(opts.img.data);
         img = {
-          path: 'media/' + sid + '/' + mediaId,
+          path: 'media/fam/' + fam + '/' + mediaId,
           w: Number(opts.img.w) || 0,
           h: Number(opts.img.h) || 0,
           size: Number(opts.img.size) || 0
@@ -1147,24 +1184,31 @@
       /* الهوية مربوطة بالجلسة في الاتجاهين — المرسل بيفضل معروف للطرف التاني */
       msg.byUid = this._uid();
       if (msg.from === 'admin') msg.byName = String(byName || '').slice(0, 80);
-      await this.db.ref('chats/' + sid + '/messages/' + mid).set(msg);
-      if (from === 'admin') {
-        /* قرار المستخدم: ردود الطاقم كمان لازم توصل إشعار لولي الأمر */
-        await this.notifyStudent(sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
+      /* الطالب اللي الرسالة عنه: اسمه محفوظ وقت الإرسال، فلو الطالب اتحذف أو اسمه اتغيّر
+         الرسالة القديمة تفضل زي ما كانت */
+      if (about) {
+        msg.sid = about;
+        if (opts.child) msg.child = String(opts.child).slice(0, 80);
       }
-      /* الاتجاهين: رد الإدارة بيروح لولي الأمر، ورسالة ولي الأمر بتروح للمالك (في الـWorker) */
-      this._notifyPush('chat', sid + '/' + mid);
+      await this.db.ref('chats/' + fam + '/messages/' + mid).set(msg);
+      if (from === 'admin' && about) {
+        /* قرار المستخدم: ردود الطاقم كمان لازم توصل إشعار لولي الأمر */
+        await this.notifyStudent(about, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
+      }
+      /* الاتجاهين: رد الإدارة بيروح لولي الأمر، ورسالة ولي الأمر بتروح للمالك (في الـWorker).
+         الإشعار لسه مربوط بالطالب (tokens/<sid>) زي ما الـWorker متوقع. */
+      if (about) this._notifyPush('chat', about + '/' + mid);
       return mid;
     }
 
     /* تعليم الرسائل الواردة «اتسلمت» و/أو «اتقرأت» */
-    async markIncoming(sid, msgs, incomingFrom, read) {
+    async markIncoming(fam, msgs, incomingFrom, read) {
       const updates = {};
       Object.keys(msgs || {}).forEach(mid => {
         const m = msgs[mid] || {};
         if (m.from !== incomingFrom) return;
-        if (!m.delivered) updates['chats/' + sid + '/messages/' + mid + '/delivered'] = true;
-        if (read && !m.read) updates['chats/' + sid + '/messages/' + mid + '/read'] = true;
+        if (!m.delivered) updates['chats/' + fam + '/messages/' + mid + '/delivered'] = true;
+        if (read && !m.read) updates['chats/' + fam + '/messages/' + mid + '/read'] = true;
       });
       const keys = Object.keys(updates);
       if (!keys.length) return 0;
@@ -1176,8 +1220,10 @@
       await this.db.ref('seen/announcements/' + sid).set(at || Date.now());
     }
 
-    async markChatSeen(sid, at) {
-      await this.db.ref('seen/chats/' + sid).set(at || Date.now());
+    /* علامة «قريت» بتاعت الإدارة: مفتاحها العائلة زي المحادثة نفسها */
+    async markChatSeen(fam, at) {
+      if (!fam) return;
+      await this.db.ref('seen/chats/' + fam).set(at || Date.now());
     }
 
     /* ---------- v2: الحالة، المواعيد، الإشعارات ---------- */
@@ -1467,17 +1513,20 @@
       await this.db.ref('notifications/' + sid + '/' + nid + '/read').set(true);
     }
 
-    async reportIssue(sid, name, text) {
+    async reportIssue(fam, sid, name, text) {
       const t = String(text || '').trim();
       if (!t) throw new Error('EMPTY');
+      if (!fam) throw new Error('NOT_FOUND');
       const now = Date.now();
-      const mid = this.db.ref('chats/' + sid + '/messages').push().key;
+      const mid = this.db.ref('chats/' + fam + '/messages').push().key;
       const aid = this.db.ref('alerts').push().key;
       const updates = {};
-      updates['chats/' + sid + '/messages/' + mid] = {
+      const msg = {
         text: t.slice(0, 2000), from: 'parent', at: now,
         byName: String(name || 'ولي أمر').slice(0, 80), urgent: true
       };
+      if (sid) msg.sid = String(sid);
+      updates['chats/' + fam + '/messages/' + mid] = msg;
       updates['alerts/' + aid] = {
         sid: sid, name: String(name || '').slice(0, 80), text: t.slice(0, 300),
         at: now, kind: 'report'

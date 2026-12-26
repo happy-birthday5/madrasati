@@ -538,6 +538,8 @@
     chatSeen: {},
     annSeen: null,
     openChat: null,
+    chatFam: '',
+    chatChild: '',
     parentTab: 'home',
     pview: '',
     settings: null,
@@ -621,12 +623,15 @@
   }
 
   function credsText(st) {
+    /* الكود مكانه سجل العائلة (families)، وسجل الطالب مش لازم يكون فيه كود */
+    const fam = (state.families || {})[famOf(st)] || {};
+    const code = st.code || fam.code || '';
     return [
       'بيانات الدخول — ' + APP,
       '',
       'الطالب: ' + st.name,
       'رقم الهاتف: ' + (st.parentPhone || st.phone || ''),
-      'كود الدخول: ' + st.code,
+      'كود الدخول: ' + code,
       'الحساب ده بيغطي كل أولادكم في الخدمة.',
       '',
       'افتح الرابط:',
@@ -659,7 +664,7 @@
     if (demo && window.__DEMO_PARAMS) {
       const P = window.__DEMO_PARAMS;
       if (P.tab) state.tab = P.tab;
-      if (P.chat) state.openChat = 's1';
+      if (P.chat) state.openChat = P.chat === '1' ? '01012345678' : P.chat;
       if (P.tab === 'home' || P.tab === 'group' || P.tab === 'chat' || P.tab === 'me') state.parentTab = P.tab;
       if (P.pview) state.pview = P.pview;
       if (P.trip) state.adminTrip = P.trip;
@@ -729,6 +734,7 @@
     if (B && B._clearRefs) B._clearRefs();
     state.students = null; state.anns = null; state.chats = null;
     state.chatSeen = {}; state.annSeen = null; state.openChat = null;
+    state.chatFam = ''; state.chatChild = '';
     state.annsReady = false; state.lastAnnAt = 0; state.lastMarkedAt = 0;
     state.settings = null; state.notifs = null; state.tripLog = null; state.alerts = null;
     state.pview = ''; state.parentTab = 'home';
@@ -784,6 +790,16 @@
 
     state.auth.sid = sid;
     state.auth.student = state.studentsMap[sid] || {};
+    /* الشات بتاع العائلة: مراقب واحد للحساب كله، مش لكل طالب */
+    state.chatFam = famOf(state.auth.student) || famOf(state.studentsMap[ids[0]]);
+    state.parentMsgs = {};
+    if (state.chatFam) {
+      B.watchChat(state.chatFam, v => {
+        state.parentMsgs = v || {};
+        markIncoming(state.chatFam, v, 'admin', state.parentTab === 'chat' && !state.pview);
+        render();
+      });
+    }
     if (B.watchMyPayRequests) B.watchMyPayRequests(sid, v => { state.myPayReq = v || {}; render(); });
     if (B.watchMyLedger) B.watchMyLedger(sid, v => { state.myLedger = v || {}; render(); });
 
@@ -818,7 +834,6 @@
 
     state.auth.sid = sid;
     state.auth.student = (state.studentsMap || {})[sid] || {};
-    state.parentMsgs = {};
     state.notifs = {};
     state.tripLog = {};
     state.annSeen = 0;
@@ -831,11 +846,6 @@
       }
     }));
     state.studentUnsubs.push(B.watchAnnSeen(sid, v => { state.annSeen = v || 0; render(); }));
-    state.studentUnsubs.push(B.watchChat(sid, v => {
-      state.parentMsgs = v || {};
-      markIncoming(sid, v, 'admin', state.parentTab === 'chat' && !state.pview);
-      render();
-    }));
     state.studentUnsubs.push(B.watchNotifications(sid, v => { state.notifs = v || {}; render(); }));
     state.studentUnsubs.push(B.watchTripLog(sid, v => { state.tripLog = v || {}; render(); }));
   }
@@ -858,6 +868,8 @@
     if (!sid || !state.auth || sid === state.auth.sid) return;
     state.auth.sid = sid;
     state.auth.student = (state.studentsMap || {})[sid] || {};
+    /* لو بيتكلم عن طالب معيّن، الرسالة الجديدة تبقى عنه هو */
+    state.chatChild = sid;
     try { localStorage.setItem('madrasati.sid.' + (state.auth.uid || 'x'), sid); } catch (e) {}
     state.pview = '';
     attachStudent(sid);
@@ -1070,11 +1082,12 @@
 
   /* ---------------- لوحة الإدارة ---------------- */
   function adminUnread() {
+    /* المفاتيح هي نفسها في chats و seen/chats (مفتاح العائلة)، فالعدّ بيتحرك معاها */
     const chats = state.chats || {};
     let total = 0;
-    Object.keys(chats).forEach(sid => {
-      const seen = state.chatSeen[sid] || 0;
-      const msgs = (chats[sid] && chats[sid].messages) || {};
+    Object.keys(chats).forEach(fam => {
+      const seen = state.chatSeen[fam] || 0;
+      const msgs = (chats[fam] && chats[fam].messages) || {};
       Object.keys(msgs).forEach(mid => {
         const m = msgs[mid];
         if (m && m.from === 'parent' && (m.at || 0) > seen) total++;
@@ -1156,8 +1169,8 @@
       '</div>';
 
     if (state.tab === 'chats' && state.openChat) {
-      const sid = state.openChat;
-      markIncoming(sid, ((state.chats || {})[sid] || {}).messages, 'parent', true);
+      const fam = state.openChat;
+      markIncoming(fam, ((state.chats || {})[fam] || {}).messages, 'parent', true);
       scrollBottom();
     }
 
@@ -1408,12 +1421,18 @@
     const alerts = coll(state.alerts).sort((a, b) => (b.at || 0) - (a.at || 0));
     const chats = [];
     const ch = state.chats || {};
-    Object.keys(ch).forEach(sid => {
-      const st = (state.students || {})[sid];
-      const msgs = (ch[sid] && ch[sid].messages) || {};
+    Object.keys(ch).forEach(fam => {
+      const g = famGroupOf(fam);
+      const who = famTitle(g);
+      const kids = famChildNames(g);
+      const msgs = (ch[fam] && ch[fam].messages) || {};
       Object.keys(msgs).forEach(mid => {
         const m = msgs[mid];
-        if (m && m.from === 'parent') chats.push({ at: m.at || 0, text: m.text || '', who: (st && st.name) || '', sid: sid, read: (state.chatSeen[sid] || 0) >= (m.at || 0) });
+        if (m && m.from === 'parent') chats.push({
+          at: m.at || 0, text: m.text || '', who: who, fam: fam,
+          kid: (kids.length > 1 && m.child) ? String(m.child) : '',
+          read: (state.chatSeen[fam] || 0) >= (m.at || 0)
+        });
       });
     });
     chats.sort((a, b) => b.at - a.at);
@@ -1422,9 +1441,9 @@
     const alertRows = '';
 
     const chatRows = chats.slice(0, 25).map(m =>
-      '<li class="a-notif" data-act="chat-open" data-id="' + esc(m.sid) + '">' +
+      '<li class="a-notif" data-act="chat-open" data-id="' + esc(m.fam) + '">' +
         '<span class="a-notif-i">' + I.chat + '</span>' +
-        '<div class="a-row-t"><div class="a-name">' + esc(m.who || 'ولي أمر') + '</div>' +
+        '<div class="a-row-t"><div class="a-name">' + esc((m.who || 'ولي أمر') + (m.kid ? ' · ' + m.kid : '')) + '</div>' +
           '<div class="a-sub-t">' + esc(String(m.text || '').replace(/\s+/g, ' ').slice(0, 90)) + '</div>' +
           '<div class="a-when">' + esc(fmtWhen(m.at)) + '</div></div>' +
         (m.read ? '' : '<span class="a-dot a-dot--in"></span>') +
@@ -2114,26 +2133,33 @@
 
   function viewChatList() {
     if (!state.students) return '<div class="skeleton"></div>';
-    const students = coll(state.students);
-    const rows = students.map(s => {
-      const meta = chatMeta(s.id);
+    /* صف واحد لكل ولي أمر: الأخوات كلهم في محادثة واحدة */
+    const rows = famGroups().map(g => {
+      const meta = chatMeta(g.fam);
       const last = meta.last;
       const sub = last
         ? (last.from === 'admin' ? 'أنت: ' : '') + String(last.text || '').replace(/\s+/g, ' ')
         : 'ابدأ محادثة';
-      return { s: s, meta: meta, sub: sub, at: last ? last.at : 0 };
+      const kids = famChildNames(g);
+      return { g: g, meta: meta, sub: sub, kids: kids, at: last ? last.at : 0 };
     }).sort((a, b) => {
       if (a.meta.unread !== b.meta.unread) return b.meta.unread - a.meta.unread;
       if (a.at !== b.at) return b.at - a.at;
-      return byName(a.s, b.s);
+      return String(a.meta.title).localeCompare(String(b.meta.title), 'ar');
     });
 
     const items = rows.map(r =>
-      '<li class="card row row--tap" data-act="chat-open" data-id="' + r.s.id + '">' +
+      '<li class="card row row--tap" data-act="chat-open" data-id="' + esc(r.g.fam) + '">' +
         '<div class="avatar">' + esc(initial(r.meta.title)) + '</div>' +
         '<div class="grow">' +
           '<div class="row-top"><div class="name nowrap">' + esc(r.meta.title) + '</div>' +
             (r.at ? '<span class="when">' + esc(shortWhen(r.at)) + '</span>' : '') + '</div>' +
+          (r.kids.length > 1
+            ? '<div class="sub nowrap">' + esc(r.kids.map(n => String(n).split(/\s+/)[0]).join('، ')) + '</div>'
+            : '') +
+          (r.kids.length === 0
+            ? '<div class="sub nowrap">مفيش طلاب مسجلين — المحادثة محفوظة</div>'
+            : '') +
           '<div class="sub nowrap">' + esc(r.sub) + '</div>' +
         '</div>' +
         (r.meta.unread ? '<span class="badge">' + r.meta.unread + '</span>' : '') +
@@ -2165,7 +2191,7 @@
 
     return '<div class="stack">' +
       alertsHtml +
-      '<div class="notice">' + I.chat + '<span>كل ولي أمر ليه محادثة لوحده، ومحادثة ولي أمر تانية مش بتظهر له. فريق الإدارة، يعني المالك والمشرفين اللي معاهم صلاحية، بيشوفوا كل المحادثات من صندوق الإدارة.</span></div>' +
+      '<div class="notice">' + I.chat + '<span>لكل ولي أمر محادثة واحدة لكل أولاده على نفس الرقم، ومحادثة ولي أمر تانية مش بتظهر له. فريق الإدارة، يعني المالك والمشرفين اللي معاهم صلاحية، بيشوفوا كل المحادثات من صندوق الإدارة.</span></div>' +
       (rows.length ? '<ul class="list">' + adminGroupRow + groupRow + items + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.chat + '</div><b>مفيش أولياء أمور لسه</b><p>ضيف طالب الأول.</p></div>') +
       '</div>';
@@ -2218,11 +2244,13 @@
     return nm;
   }
 
-  function bubbleHtml(m, meFrom, who) {
+  function bubbleHtml(m, meFrom, who, showChild) {
     const mine = m.from === meFrom;
     const whoName = who ? String(who).trim() : '';
+    const kid = (showChild && m && m.child) ? String(m.child) : '';
     return '<div class="bubble ' + (mine ? 'bubble--me' : 'bubble--them') + '">' +
       (whoName ? '<span class="bubble-name">' + esc(whoName) + '</span>' : '') +
+      (kid ? '<span class="bubble-tag">' + esc(kid) + '</span>' : '') +
       (m.urgent ? '<span class="urgent-tag">بلاغ عاجل</span>' : '') +
       (m.text ? '<span class="bubble-text">' + esc(m.text) + '</span>' : '') +
       (m.img && m.img.path ? imgChip(m.img.path) : '') +
@@ -2230,32 +2258,108 @@
     '</div>';
   }
 
-  function chatMeta(sid) {
-    const st = (state.students || {})[sid] || {};
-    const box = ((state.chats || {})[sid] || {}).messages || {};
+  /* ---------------- محادثات العائلة ----------------
+     المحادثة مفتاحها رقم ولي الأمر بعد التطبيع، مش الطالب:
+     أخ وأخته على نفس الرقم = محادثة واحدة، وحذف طالب مش بيأثر على الشات. */
+  function famOf(st) { return MH.normPhone((st && (st.family || st.parentPhone)) || ''); }
+
+  function famGroups() {
+    const out = {};
+    const chats = state.chats || {};
+    coll(state.students).forEach(st => {
+      const fam = famOf(st);
+      if (!fam) return;
+      if (!out[fam]) out[fam] = { fam: fam, students: [], meta: (chats[fam] || {}).meta || null };
+      out[fam].students.push(st);
+    });
+    /* محادثة عائلة اتحذف كل طلابها: المفتاح رقم، فبتفضل معروفة وتتقرا من غير طلاب */
+    Object.keys(chats).forEach(fam => {
+      if (out[fam] || !/^0[0-9]{8,}$/.test(fam)) return;
+      out[fam] = { fam: fam, students: [], meta: (chats[fam] || {}).meta || null };
+    });
+    return Object.keys(out).map(k => out[k]);
+  }
+
+  function famGroupOf(fam) {
+    return famGroups().filter(g => g.fam === fam)[0] ||
+      { fam: fam, students: [], meta: ((state.chats || {})[fam] || {}).meta || null };
+  }
+
+  function famTitle(g) {
+    const kids = g.students || [];
+    const named = kids.filter(s => String(s.parentName || '').trim())[0];
+    const pn = (named && named.parentName) || (g.meta && g.meta.parentName) || '';
+    if (pn) return String(pn);
+    if (kids.length) return 'ولي أمر ' + String(kids[0].name || '').split(/\s+/)[0];
+    return 'ولي أمر ' + String((g.meta && g.meta.phone) || g.fam || '');
+  }
+
+  function famChildNames(g) { return (g.students || []).map(s => String(s.name || '').trim()).filter(Boolean); }
+
+  function famSubtitle(g) {
+    const names = famChildNames(g);
+    if (names.length > 1) return 'ولي أمر ' + names.join('، ');
+    if (names.length === 1) return 'ولي أمر ' + names[0];
+    return 'مفيش طلاب مسجلين — المحادثة محفوظة';
+  }
+
+  function famPhone(g) {
+    const kids = g.students || [];
+    return (kids[0] && kids[0].parentPhone) || (g.meta && g.meta.phone) || g.fam || '';
+  }
+
+  function chatMeta(fam) {
+    const g = famGroupOf(fam);
+    const box = ((state.chats || {})[fam] || {}).messages || {};
     const list = sortByAtDesc(coll(box));
     const last = list[0] || null;
-    const seen = (state.chatSeen || {})[sid] || 0;
+    const seen = (state.chatSeen || {})[fam] || 0;
     let unread = 0;
     Object.keys(box).forEach(mid => {
       const m = box[mid];
       if (m && m.from === 'parent' && (m.at || 0) > seen) unread++;
     });
     return {
-      student: st,
-      title: st.parentName || st.name || 'ولي أمر',
-      subtitle: st.name ? 'ولي أمر ' + st.name : 'محادثة خاصة',
+      fam: fam,
+      group: g,
+      students: g.students || [],
+      title: famTitle(g),
+      subtitle: famSubtitle(g),
       unread: unread,
       last: last
     };
   }
 
-  function viewAdminThread(sid) {
-    const meta = chatMeta(sid);
-    const msgs = sortByAtDesc(coll(((state.chats || {})[sid] || {}).messages)).reverse();
-    const phone = meta.student.parentPhone;
+  /* الطالب اللي الرسالة عنه: بنختار اللي في آخر رسالة، وإلا أول طالب في العائلة */
+  function chatChildOf(fam, msgs) {
+    const meta = chatMeta(fam);
+    const kids = meta.students || [];
+    if (state.chatChild && kids.filter(k => k.id === state.chatChild).length) return state.chatChild;
+    const last = sortByAtDesc(coll(msgs || {})).filter(m => m && m.sid)[0];
+    if (last && kids.filter(k => k.id === last.sid).length) return last.sid;
+    return kids.length ? kids[0].id : '';
+  }
+
+  function childNameOf(fam, sid) {
+    const st = (state.students || {})[sid];
+    if (st) return String(st.name || '');
+    return '';
+  }
+
+  function viewAdminThread(fam) {
+    const meta = chatMeta(fam);
+    const msgs = sortByAtDesc(coll(((state.chats || {})[fam] || {}).messages)).reverse();
+    const phone = famPhone(meta.group);
+    const kids = meta.students || [];
+    const child = kids.length > 1 ? chatChildOf(fam, ((state.chats || {})[fam] || {}).messages) : '';
     const chips = CANNED_REPLIES.map(q =>
       '<button type="button" class="chip-btn" data-act="fill-chat" data-text="' + esc(q) + '">' + esc(q) + '</button>').join('');
+    /* المحادثة للعائلة، والرسالة بتفضل معروف هي عن أنهي طالب */
+    const kidChips = kids.length > 1
+      ? '<div class="quick-chips kid-chips">' + kids.map(k =>
+          '<button type="button" class="chip-btn' + (k.id === child ? ' on' : '') + '" data-act="chat-child" data-id="' + esc(k.id) + '">' +
+            'عن: ' + esc(String(k.name || '').split(/\s+/)[0]) + '</button>').join('') + '</div>'
+      : '';
 
     return '<div class="thread">' +
       '<div class="thread-head">' +
@@ -2267,11 +2371,12 @@
       '</div>' +
       '<div class="chat-wrap">' +
         '<div class="bubbles">' +
-          (msgs.length ? msgs.map(m => bubbleHtml(m, 'admin', m.from === 'admin' ? adminMsgAuthor(m) : '')).join('')
+          (msgs.length ? msgs.map(m => bubbleHtml(m, 'admin', m.from === 'admin' ? adminMsgAuthor(m) : '', kids.length > 1)).join('')
             : '<div class="bubble bubble--system">ابدأ المحادثة مع ' + esc(meta.title) + '</div>') +
         '</div>' +
+        kidChips +
         '<div class="quick-chips">' + chips + '</div>' +
-        '<form class="chat-form" id="chatForm" data-sid="' + esc(sid) + '">' +
+        '<form class="chat-form" id="chatForm" data-fam="' + esc(fam) + '">' +
           '<label class="attach-btn" title="إرفاق صورة">' + I.image +
             '<input type="file" accept="image/*" id="chatImg" hidden></label>' +
           '<input class="input" name="text" placeholder="اكتب رسالة…" autocomplete="off" maxlength="2000">' +
@@ -2358,7 +2463,7 @@
     if (state.pview === 'notif') body = viewParentNotif(st);
     else if (state.pview === 'schedule') body = viewParentSchedule();
     else if (state.pview === 'sub') body = viewParentSub(st);
-    else if (state.parentTab === 'chat') body = viewParentChat(sid);
+    else if (state.parentTab === 'chat') body = viewParentChat(state.chatFam || famOf(st));
     else if (state.parentTab === 'group') body = viewParentGroup(st);
     else if (state.parentTab === 'me') body = viewParentMe(st, sid);
     else body = viewParentHome(st);
@@ -2377,7 +2482,7 @@
       bottomNav(unread);
 
     if (state.parentTab === 'chat' && !state.pview) {
-      markIncoming(sid, state.parentMsgs, 'admin', true);
+      markIncoming(state.chatFam || famOf(st), state.parentMsgs, 'admin', true);
       scrollBottom();
     }
     if (state.parentTab === 'group' && !state.pview) maybeMarkAnnSeen();
@@ -2415,7 +2520,7 @@
     const cur = monthKey();
     const pay = (st.payments && st.payments[cur]) || null;
     const amount = pay && pay.amount != null ? Number(pay.amount) : null;
-    const meta = chatMeta(st.id);
+    const meta = chatMeta(state.chatFam || famOf(st));
     const chatUnread = meta.unread || 0;
 
     const annHtml = top.length
@@ -2538,24 +2643,33 @@
       '<button type="button" class="attach-x" data-act="clear-img" data-kind="' + kind + '" title="شيل الصورة">' + I.close + '</button></div>';
   }
 
-  function viewParentChat(sid) {
+  function viewParentChat(fam) {
     const msgs = sortByAtDesc(coll(state.parentMsgs)).reverse();
+    const kids = coll(state.studentsMap).sort(byName);
+    const child = kids.length > 1 ? chatChildOf(fam, state.parentMsgs) : '';
     const chips = READY_QUESTIONS.map(q =>
       '<button type="button" class="chip-btn" data-act="fill-chat" data-text="' + esc(q) + '">' + esc(q) + '</button>').join('');
+    /* ولي الأمر اللي عنده أكتر من طالب: بيقول الرسالة عن مين، والشات واحد */
+    const kidChips = kids.length > 1
+      ? '<div class="quick-chips kid-chips">' + kids.map(k =>
+          '<button type="button" class="chip-btn' + (k.id === child ? ' on' : '') + '" data-act="chat-child" data-id="' + esc(k.id) + '">' +
+            'عن: ' + esc(String(k.name || '').split(/\s+/)[0]) + '</button>').join('') + '</div>'
+      : '';
 
     return '<div class="chat-wrap">' +
       '<div class="thread-head">' +
         '<div class="avatar avatar--sm">' + esc(initial('إدارة')) + '</div>' +
         '<div class="grow"><div class="name">الإدارة</div>' +
-          '<div class="sub">محادثة بينك وبين إدارة الخدمة. فريق الإدارة هو اللي بيرد عليك.</div></div>' +
+          '<div class="sub">محادثة واحدة لكل أولادك. فريق الإدارة هو اللي بيرد عليك.</div></div>' +
 
       '</div>' +
       '<div class="bubbles">' +
-        (msgs.length ? msgs.map(m => bubbleHtml(m, 'parent')).join('')
+        (msgs.length ? msgs.map(m => bubbleHtml(m, 'parent', '', kids.length > 1)).join('')
           : '<div class="bubble bubble--system">اكتب رسالتك للإدارة من هنا</div>') +
       '</div>' +
+      kidChips +
       '<div class="quick-chips">' + chips + '</div>' +
-      '<form class="chat-form" id="chatForm" data-sid="' + esc(sid) + '">' +
+      '<form class="chat-form" id="chatForm" data-fam="' + esc(fam) + '">' +
         '<label class="attach-btn" title="إرفاق صورة">' + I.image +
           '<input type="file" accept="image/*" id="chatImg" hidden></label>' +
         '<input class="input" name="text" placeholder="اكتب رسالتك للإدارة…" autocomplete="off" maxlength="2000">' +
@@ -3489,16 +3603,25 @@
       const r = (state.requests || {})[id];
       if (!r) return;
       try {
-        await B.approveRequest(id, r);
-        toast('تم اعتماد الطالب وربطه بولي الأمر');
+        const res = await B.approveRequest(id, r) || {};
+        /* العائلة موجودة بالفعل: الكود الحقيقي هو كود العائلة، مش أي كود اتسلّم قبل كده */
+        toast(res.reused && res.code
+          ? 'تم اعتماد الطالب — كود العائلة الحالي: ' + res.code
+          : 'تم اعتماد الطالب وربطه بولي الأمر');
       } catch (err) { toast(errText(err), true); }
       return;
     }
     if (act === 'student-open') { openStudentSheet(id); return; }
     if (act === 'chat-open') {
       state.openChat = id;
+      state.chatChild = '';
       const meta = chatMeta(id);
       if (meta.unread) B.markChatSeen(id, Date.now()).catch(() => {});
+      render();
+      return;
+    }
+    if (act === 'chat-child') {
+      state.chatChild = id;
       render();
       return;
     }
@@ -3667,20 +3790,24 @@
     if (e.target.id === 'chatForm') {
       e.preventDefault();
       const form = e.target;
-      const sid = form.dataset.sid;
+      const fam = form.dataset.fam;
       const input = form.querySelector('input[name="text"]');
       const text = input.value.trim();
       const img = state.pendingChat;
       if (!text && !img) return;
       const role = state.auth && state.auth.role;
+      const meta = chatMeta(fam);
+      const kids = meta.students || [];
+      const about = kids.length > 1 ? (state.chatChild || chatChildOf(fam, (state.chats || {})[fam] && (state.chats || {})[fam].messages)) : (kids[0] ? kids[0].id : '');
+      const aboutName = about ? childNameOf(fam, about) : '';
       input.value = '';
       state.pendingChat = null;
       try {
         if (role === 'admin') {
-          await B.sendChatMessage(sid, text, 'admin', adminName(), { img: img });
-          B.markChatSeen(sid, Date.now()).catch(() => {});
+          await B.sendChatMessage(fam, text, 'admin', adminName(), { img: img, sid: about, child: aboutName });
+          B.markChatSeen(fam, Date.now()).catch(() => {});
         } else {
-          await B.sendChatMessage(sid, text, 'parent', (state.auth.student && state.auth.student.parentName) || 'ولي أمر', { img: img });
+          await B.sendChatMessage(fam, text, 'parent', (state.auth.student && state.auth.student.parentName) || 'ولي أمر', { img: img, sid: about, child: aboutName });
         }
         render();
       } catch (err) {
@@ -3917,7 +4044,7 @@
       if (!st) return;
       confirmSheet({
         title: 'حذف ' + st.name + '؟',
-        body: 'هيتشال ملفه ومدفوعاته ومحادثته، وكود الدخول بتاعه هيبقى ملغي. مش هينفع نرجّعهم تاني.',
+        body: 'هيتشال ملفه ومدفوعاته وربطه بحساب ولي الأمر. المحادثة ورسايلها بتفضل محفوظة زي ما هي.',
         confirm: 'احذف الطالب',
         danger: true,
         onConfirm: async () => {
@@ -3990,7 +4117,7 @@
       const btn = f.querySelector('button[type="submit"]');
       btn.disabled = true;
       try {
-        await state.backend.reportIssue(state.auth.sid, st.parentName || st.name || 'ولي أمر', text);
+        await state.backend.reportIssue(state.chatFam || famOf(st), state.auth.sid, st.parentName || st.name || 'ولي أمر', text);
         closeSheet();
         toast('تم إرسال البلاغ للإدارة');
       } catch (err) {

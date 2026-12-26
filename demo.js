@@ -55,7 +55,7 @@
 
     const media = {
       group: { g1: imgGroup },
-      s1: { cm1: imgChat }
+      fam: { '01012345678': { cm1: imgChat } }
     };
 
     const announcements = {
@@ -66,25 +66,25 @@
       a1: { text: 'أهلاً بيكم في خدمة توصيل «Tharwat car».\nمن هنا هيوصلكم كل الإعلانات والتعليمات المهمة، ولو عندكم أي استفسار اكتبولي في المحادثة الخاصة.', at: NOW - 4 * 24 * HOUR, by: 'admin', byUid: 'demo-admin', byName: 'أحمد' }
     };
 
+    /* المحادثات مفتاحها رقم ولي الأمر: العيلة اللي ليها تلات طلاب (s1,s2,s3)
+       ليها محادثة واحدة فيها رسايل عن أكتر من طالب. */
     const chats = {
-      s1: {
+      '01012345678': {
+        meta: { phone: '01012345678', parentName: 'محمد سعيد', at: NOW - 40 * 24 * HOUR },
         messages: {
-          m1: { text: 'مساء الخير، أحمد هيكون جاهز من بكرة الصبح.', from: 'parent', at: NOW - 26 * HOUR, byName: 'محمد سعيد' },
-          m2: { text: 'تمام يا أستاذ محمد، الباص هيقف عندك ٦:٥٠.', from: 'admin', at: NOW - 25 * HOUR, byUid: 'demo-staff', byName: 'أ. محمود سيد' },
-          m3: { text: 'شكراً جزيلاً، ربنا يكرمكم.', from: 'parent', at: NOW - 24 * HOUR, byName: 'محمد سعيد' },
-          m4: { text: 'دي صورة مكان الوقوف بالظبط.', from: 'parent', at: NOW - 23 * HOUR, byName: 'محمد سعيد',
-                delivered: true, read: true, img: { path: 'media/s1/cm1', w: 900, h: 560, size: 24000 } }
+          m1: { text: 'مساء الخير، أحمد هيكون جاهز من بكرة الصبح.', from: 'parent', at: NOW - 26 * HOUR, byName: 'محمد سعيد', sid: 's1', child: 'أحمد محمد سعيد' },
+          m2: { text: 'تمام يا أستاذ محمد، الباص هيقف عندك ٦:٥٠.', from: 'admin', at: NOW - 25 * HOUR, byUid: 'demo-staff', byName: 'أ. محمود سيد', sid: 's1', child: 'أحمد محمد سعيد' },
+          m3: { text: 'شكراً جزيلاً، ربنا يكرمكم.', from: 'parent', at: NOW - 24 * HOUR, byName: 'محمد سعيد', sid: 's1', child: 'أحمد محمد سعيد' },
+          m4: { text: 'دي صورة مكان الوقوف بالظبط.', from: 'parent', at: NOW - 23 * HOUR, byName: 'محمد سعيد', sid: 's1', child: 'أحمد محمد سعيد',
+                delivered: true, read: true, img: { path: 'media/fam/01012345678/cm1', w: 900, h: 560, size: 24000 } },
+          m5: { text: 'لو سمحت، مريم عندها موعد دكتور بكرة، ينفع ترجع مع الباص التاني؟', from: 'parent', at: NOW - 40 * MIN, byName: 'محمد سعيد', sid: 's2', child: 'مريم محمد سعيد' }
         }
       },
-      s2: {
+      '01555667788': {
+        meta: { phone: '01555667788', parentName: 'مصطفى كامل', at: NOW - 21 * 24 * HOUR },
         messages: {
-          m1: { text: 'لو سمحت، مريم عندها موعد دكتور بكرة، ينفع ترجع مع الباص التاني؟', from: 'parent', at: NOW - 40 * MIN, byName: 'خالد عبد الله' }
-        }
-      },
-      s5: {
-        messages: {
-          m1: { text: 'السلام عليكم، عايز أعرف ميعاد الدفع بالظبط.', from: 'parent', at: NOW - 3 * HOUR, byName: 'مصطفى كامل' },
-          m2: { text: 'وعليكم السلام، الاشتراك الشهري ٣٠٠ جنيه وآخر ميعاد يوم ٣٠.', from: 'admin', at: NOW - 2.5 * HOUR, byName: 'الإدارة' }
+          m1: { text: 'السلام عليكم، عايز أعرف ميعاد الدفع بالظبط.', from: 'parent', at: NOW - 3 * HOUR, byName: 'مصطفى كامل', sid: 's5', child: 'علي مصطفى كامل' },
+          m2: { text: 'وعليكم السلام، الاشتراك الشهري ٣٠٠ جنيه وآخر ميعاد يوم ٣٠.', from: 'admin', at: NOW - 2.5 * HOUR, byName: 'الإدارة', sid: 's5', child: 'علي مصطفى كامل' }
         }
       }
     };
@@ -241,7 +241,7 @@
       students: students,
       announcements: announcements,
       chats: chats,
-      seen: { announcements: {}, chats: { s1: NOW - 24 * HOUR, s5: NOW - 2.5 * HOUR } }
+      seen: { announcements: {}, chats: { '01012345678': NOW - 24 * HOUR, '01555667788': NOW - 2.5 * HOUR } }
     };
   }
 
@@ -451,6 +451,7 @@
       const r = (this.store.addRequests || {})[rid];
       if (!r) throw new Error('NOT_FOUND');
       const now = Date.now();
+      const existing = (this.store.families || {})[r.phone] || null;
       const sid = 's' + now.toString(36);
       this.store.students[sid] = {
         name: r.name, parentName: '', parentPhone: r.phone, phone: r.phone, family: r.phone,
@@ -459,10 +460,13 @@
       this.store.dir = this.store.dir || {};
       this.store.dir[sid] = { name: r.name, grade: r.grade || '', paid: false, paidAt: null, active: true, updatedAt: now };
       this.store.families = this.store.families || {};
-      this.store.families[r.phone] = { phone: r.phone, uid: r.uid, createdAt: now };
+      if (!this.store.families[r.phone]) this.store.families[r.phone] = { phone: r.phone, code: '', uid: r.uid, createdAt: now };
+      this.store.chats = this.store.chats || {};
+      if (!this.store.chats[r.phone]) this.store.chats[r.phone] = { messages: {} };
+      if (!this.store.chats[r.phone].meta) this.store.chats[r.phone].meta = { phone: r.phone, parentName: '', at: now };
       delete this.store.addRequests[rid];
       this._emit();
-      return { sid: sid };
+      return { sid: sid, reused: !!existing, code: (existing && existing.code) || null };
     }
     watchAdmins(cb) { return this._watch('admins', cb); }
     watchStaffCodes(cb) { return this._watch('staffCodes', cb); }
@@ -634,6 +638,11 @@
           uid: 'demo-uid-' + key, createdAt: Date.now(), updatedAt: Date.now()
         };
       }
+      this.store.chats = this.store.chats || {};
+      if (!this.store.chats[key]) this.store.chats[key] = { messages: {} };
+      if (!this.store.chats[key].meta) {
+        this.store.chats[key].meta = { phone: key, parentName: String(input.parentName || '').trim(), at: Date.now() };
+      }
       this.store.students[sid] = {
         name: String(input.name || '').trim(),
         parentName: String(input.parentName || '').trim(),
@@ -648,7 +657,7 @@
         createdAt: Date.now()
       };
       this._emit();
-      return Object.assign({ sid: sid, reused: !!fam }, this.store.students[sid]);
+      return Object.assign({ sid: sid, reused: !!fam, code: code }, this.store.students[sid]);
     }
 
     async updateStudent(sid, patch) {
@@ -691,7 +700,7 @@
     async deleteStudent(sid) {
       const st = this.store.students[sid];
       delete this.store.students[sid];
-      delete this.store.chats[sid];
+      /* المحادثة بتفضل: مفتاحها العائلة مش الطالب */
       if (st && st.family) {
         const left = Object.keys(this.store.students).filter(k => this.store.students[k].family === st.family);
         if (!left.length && this.store.families) delete this.store.families[st.family];
@@ -870,22 +879,26 @@
       this._emit();
     }
 
-    async sendChatMessage(sid, text, from, byName, opts) {
+    async sendChatMessage(fam, text, from, byName, opts) {
       opts = opts || {};
       const t = String(text || '').trim();
       const hasImg = !!(opts.img && opts.img.data);
       if (!t && !hasImg) throw new Error('EMPTY');
-      if (!this.store.chats[sid]) this.store.chats[sid] = { messages: {} };
+      if (!fam) throw new Error('NOT_FOUND');
+      this.store.chats = this.store.chats || {};
+      if (!this.store.chats[fam]) this.store.chats[fam] = { messages: {} };
+      if (!this.store.chats[fam].messages) this.store.chats[fam].messages = {};
       const id = 'm' + Date.now() + Math.random().toString(36).slice(2, 5);
       let img = null;
       if (hasImg) {
         this.store.media = this.store.media || {};
-        this.store.media[sid] = this.store.media[sid] || {};
+        this.store.media.fam = this.store.media.fam || {};
+        this.store.media.fam[fam] = this.store.media.fam[fam] || {};
         const mid = 'c' + Date.now();
-        this.store.media[sid][mid] = opts.img.data;
-        img = { path: 'media/' + sid + '/' + mid, w: opts.img.w || 0, h: opts.img.h || 0, size: opts.img.size || 0 };
+        this.store.media.fam[fam][mid] = opts.img.data;
+        img = { path: 'media/fam/' + fam + '/' + mid, w: opts.img.w || 0, h: opts.img.h || 0, size: opts.img.size || 0 };
       }
-      this.store.chats[sid].messages[id] = {
+      const msg = {
         text: t.slice(0, 2000),
         from: from === 'admin' ? 'admin' : 'parent',
         at: Date.now(),
@@ -894,7 +907,9 @@
         read: false,
         img: img
       };
-      if (from === 'admin') this.notifyStudent(sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
+      if (opts.sid) { msg.sid = String(opts.sid); if (opts.child) msg.child = String(opts.child); }
+      this.store.chats[fam].messages[id] = msg;
+      if (from === 'admin' && opts.sid) this.notifyStudent(opts.sid, 'reply', 'رد جديد من الإدارة على رسالتك.', 'chat');
       this._emit();
       return id;
     }
@@ -1004,12 +1019,17 @@
       this._emit();
     }
 
-    async reportIssue(sid, name, text) {
+    async reportIssue(fam, sid, name, text) {
       const t = String(text || '').trim();
       if (!t) throw new Error('EMPTY');
+      if (!fam) throw new Error('NOT_FOUND');
       const now = Date.now();
-      if (!this.store.chats[sid]) this.store.chats[sid] = { messages: {} };
-      this.store.chats[sid].messages['m' + now] = { text: t, from: 'parent', at: now, byName: name || 'ولي أمر', urgent: true };
+      this.store.chats = this.store.chats || {};
+      if (!this.store.chats[fam]) this.store.chats[fam] = { messages: {} };
+      if (!this.store.chats[fam].messages) this.store.chats[fam].messages = {};
+      const rmsg = { text: t, from: 'parent', at: now, byName: name || 'ولي أمر', urgent: true };
+      if (sid) rmsg.sid = String(sid);
+      this.store.chats[fam].messages['m' + now] = rmsg;
       this.store.alerts = this.store.alerts || {};
       this.store.alerts['al' + now] = { sid: sid, name: name || '', text: t.slice(0, 300), at: now, kind: 'report' };
       this._emit();
@@ -1020,9 +1040,9 @@
       this._emit();
     }
 
-    async markIncoming(sid, msgs, incomingFrom, read) {
+    async markIncoming(fam, msgs, incomingFrom, read) {
       let n = 0;
-      const box = this.store.chats[sid] && this.store.chats[sid].messages;
+      const box = this.store.chats[fam] && this.store.chats[fam].messages;
       if (!box) return 0;
       Object.keys(msgs || {}).forEach(mid => {
         const m = box[mid];
@@ -1039,13 +1059,13 @@
       this._emit();
     }
 
-    async markChatSeen(sid, at) {
-      this.store.seen.chats[sid] = at || Date.now();
+    async markChatSeen(fam, at) {
+      this.store.seen.chats[fam] = at || Date.now();
       this._emit();
     }
   }
 
   global.DemoBackend = DemoBackend;
-  global.__DEMO_PARAMS = { login: params.get('login') || '', stu: params.get('stu') || '', assign: params.get('assign') || '', stuFilter: params.get('stufilter') || '', tab: params.get('tab') || '', chat: params.get('chat') === '1', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '', addphone: params.get('addphone') || '', seg: params.get('seg') || '', tripview: params.get('tripview') || '', vehicles: params.get('vehicles') || '' };
+  global.__DEMO_PARAMS = { login: params.get('login') || '', stu: params.get('stu') || '', assign: params.get('assign') || '', stuFilter: params.get('stufilter') || '', tab: params.get('tab') || '', chat: params.get('chat') || '', mode: params.get('as') || '', pview: params.get('pview') || '', trip: params.get('trip') || '', sheet: params.get('sheet') || '', img: params.get('img') || '', addphone: params.get('addphone') || '', seg: params.get('seg') || '', tripview: params.get('tripview') || '', vehicles: params.get('vehicles') || '' };
 
 })(window);

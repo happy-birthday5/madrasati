@@ -1000,7 +1000,7 @@
 
       const updates = {};
       updates['students/' + sid] = st;
-      updates['dir/' + sid] = { name: String(st.name || ''), at: now };
+      updates['dir/' + sid] = this._dirRecord(Object.assign({}, st, { updatedAt: now }));
       if (famKey && fam) {
         updates['families/' + famKey] = fam;
         updates['familyLinks/' + famKey] = { uid: fam.uid || '', at: now };

@@ -1563,7 +1563,7 @@
         (state.canManage ? row('tab', 'notifs', I.bell, 'مركز الإشعارات', alertCount() ? countOf(alertCount(), 'msg') : '') : '') +
         (state.canManage ? row('tab', 'reports', I.chart, 'التقارير والإحصائيات', '') : '') +
         row('tab', 'settings', I.gear, 'الإعدادات', '') +
-        (state.canManage ? row('tab', 'admins', I.users, 'المشرفين', (state.admins && Object.keys(state.admins).length) ? String(Object.keys(state.admins).length) : '') : '') +
+        (state.isOwner ? row('tab', 'admins', I.users, 'المشرفين', (state.admins && Object.keys(state.admins).length) ? String(Object.keys(state.admins).length) : '') : '') +
         (state.canManage ? row('tab', 'archive', I.clock, 'الأرشيف', (state.archive && Object.keys(state.archive).length) ? String(Object.keys(state.archive).length) : '') : '') +
       '</div>' +
       '<div class="a-card a-menu">' +
@@ -3372,11 +3372,13 @@
     const pr = Object.assign({ on: true, fromDay: 1, toDay: 5, toParent: true, toStaff: true }, prSaved ? prm : {});
 
     return '<div class="stack">' +
-      '<div class="a-card">' +
-        '<div class="a-card-h">' + I.users + ' المشرفين</div>' +
-        '<p class="hint">تعيين مشرفين بصلاحيات محدودة: إضافة طلاب، تسجيل الدفع، النشر في الروم، والرد على المحادثات.</p>' +
-        '<button class="a-btn a-btn--ghost" type="button" data-act="tab" data-id="admins">إدارة المشرفين</button>' +
-      '</div>' +
+      (state.isOwner
+        ? '<div class="a-card">' +
+            '<div class="a-card-h">' + I.users + ' المشرفين</div>' +
+            '<p class="hint">تعيين مشرفين بصلاحيات محدودة: إضافة طلاب، تسجيل الدفع، النشر في الروم، والرد على المحادثات.</p>' +
+            '<button class="a-btn a-btn--ghost" type="button" data-act="tab" data-id="admins">إدارة المشرفين</button>' +
+          '</div>'
+        : '') +
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.users + ' دليل المشرفين</div>' +
         '<p class="hint">المشرف بيشوف اسم الطالب والصف وحالة الدفع والرحلة، من غير أكواد. المزامنة بتحدّث الدليل من سجلات الطلاب، وبتشغّلها إنت بنفسك.</p>' +
@@ -3579,7 +3581,7 @@
 
   /* ---------------- المشرفين ---------------- */
   function viewAdmins() {
-    if (!state.canManage) {
+    if (!state.isOwner) {
       return adminBack('المشرفين', 'tab', 'more') + '<div class="a-empty">' + I.lock + '<b>الصفحة دي للمالك بس</b></div>';
     }
     const list = coll(state.admins).sort(byName);
@@ -3917,8 +3919,8 @@
     }
 
     /* أوامر المالك بس — الواجهة بس، والحماية الحقيقية في rules.json */
-    /* مفيش أمر بقى للمالك بس غير مفتاح الملكية نفسه (config/adminUid) ومحدش بيغيّره من الواجهة */
-    const OWNER_ONLY = {};
+    /* إدارة المشرفين للمالك بس، ومفتاح الملكية (config/adminUid) محدش بيغيّره من الواجهة أصلاً */
+    const OWNER_ONLY = { 'admin-add': 1, 'admin-toggle': 1, 'admin-del': 1, 'pw-reset': 1 };
     if (OWNER_ONLY[act] && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
     if (act === 'login-mode') {

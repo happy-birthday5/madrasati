@@ -1601,6 +1601,39 @@
       return { route: route, count: onTrip + 1, capacity: cap };
     }
 
+    /* تغيير كلمة سر الأدمن من غير أي إيميل: تأكيد بكلمة السر الحالية،
+       وبعدها الكتابة مباشرة على المستخدم المسجّل دخوله. الـ uid ما بيتغيرش. */
+    async changeAdminPassword(currentPassword, newPassword) {
+      const u = this.auth && this.auth.currentUser;
+      if (!u || !u.email) throw new Error('NO_USER');
+      const cred = firebase.auth.EmailAuthProvider.credential(u.email, String(currentPassword || ''));
+      await u.reauthenticateWithCredential(cred);
+      await u.updatePassword(String(newPassword || ''));
+      return { ok: true, email: u.email || '', uid: u.uid };
+    }
+
+    /* تغيير إيميل الدخول على نفس الحساب.
+       updateEmail مش متاح على المشروع ده: بيرجع auth/operation-not-allowed
+       (حماية تعداد الإيميلات مفعّلة)، فالطريق الوحيد هو verifyBeforeUpdateEmail:
+       بيبعت لينك على العنوان الجديد، والإيميل ما بيتغيرش غير لما صاحبه يفتح اللينك.
+       الـ uid ما بيتغيرش في الحالتين. */
+    async changeAdminEmail(currentPassword, newEmail) {
+      const u = this.auth && this.auth.currentUser;
+      if (!u || !u.email) throw new Error('NO_USER');
+      const em = String(newEmail || '').trim().toLowerCase();
+      const cred = firebase.auth.EmailAuthProvider.credential(u.email, String(currentPassword || ''));
+      await u.reauthenticateWithCredential(cred);
+      if (typeof u.verifyBeforeUpdateEmail === 'function') {
+        await u.verifyBeforeUpdateEmail(em);
+        return { ok: true, pending: true, sentTo: em, email: u.email || '', uid: u.uid };
+      }
+      if (typeof u.updateEmail === 'function') {
+        await u.updateEmail(em);
+        return { ok: true, pending: false, email: u.email || em, uid: u.uid };
+      }
+      throw new Error('NO_EMAIL_API');
+    }
+
     async resetAdminPassword(email) {
       const em = String(email || '').trim();
       if (!em) throw new Error('NO_EMAIL');

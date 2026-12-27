@@ -553,6 +553,24 @@
     return ERR[k] || 'حصل خطأ غير متوقع. جرب تاني.';
   }
 
+  /* رسائل أخطاء حساب الدخول: الخطأ الأشهر هنا كلمة السر الحالية الغلط */
+  function authErrText(e, forPassword) {
+    const k = (e && (e.code || e.message)) || '';
+    if (k === 'auth/wrong-password' || k === 'auth/invalid-credential' || k === 'auth/invalid-login-credentials') {
+      return forPassword ? 'كلمة السر الحالية غلط. مفيش حاجة اتغيرت.' : 'كلمة السر الحالية غلط، فالإيميل ما اتغيرش.';
+    }
+    if (k === 'auth/requires-recent-login') return 'محتاج تسجل دخول تاني الأول، وبعدها جرب تاني.';
+    if (k === 'auth/too-many-requests') return 'محاولات كتير. استنى شوية وحاول تاني.';
+    if (k === 'auth/network-request-failed') return 'النت واقف. مفيش حاجة اتغيرت، جرب تاني.';
+    if (k === 'auth/email-already-in-use') return 'الإيميل ده مستخدم في حساب تاني.';
+    if (k === 'auth/invalid-email') return 'صيغة الإيميل غلط.';
+    if (k === 'auth/weak-password') return 'كلمة السر الجديدة ضعيفة. جرب واحدة أطول.';
+    if (k === 'NO_EMAIL_API') return 'الـ SDK اللي في التطبيق مش بيدعم تغيير الإيميل.';
+    if (k === 'auth/operation-not-allowed') return 'تغيير الإيميل مش مسموح بإعدادات المشروع. محتاج يتظبط من إعدادات Firebase الأول.';
+    if (k === 'NO_USER') return 'مفيش حساب مسجّل دخوله دلوقتي. سجّل دخول تاني.';
+    return errText(e);
+  }
+
   /* ---------------- الحالة ---------------- */
   const state = {
     backend: null,
@@ -3055,7 +3073,10 @@
         '<div class="a-card-h">' + I.user + ' الملف الشخصي</div>' +
         '<div class="a-line"><span class="a-line-l">الاسم</span><span class="a-line-v">' + esc(adminName()) + '</span></div>' +
         '<div class="a-line"><span class="a-line-l">البريد</span><span class="a-line-v">' + esc((state.auth && state.auth.email) || '—') + '</span></div>' +
-        '<button class="a-btn a-btn--ghost a-btn--sm" type="button" data-act="pw-reset">تغيير كلمة المرور</button>' +
+        '<div class="a-line"><span class="a-line-l">دخول الحساب</span><span class="a-line-v">إيميل وكلمة سر</span></div>' +
+        '<button class="a-btn a-btn--ghost a-btn--sm" type="button" data-act="pw-change">تغيير كلمة المرور</button>' +
+        '<button class="a-btn a-btn--ghost a-btn--sm" type="button" data-act="email-change">تغيير إيميل الدخول</button>' +
+        '<p class="hint">التغيير بيتم جوه التطبيق من غير أي إيميل: بنتأكد من كلمة السر الحالية، وبعد كده بنكتب الجديد على الحساب نفسه. إحنا مش بنحفظ كلمة السر في أي مكان.</p>' +
       '</div>' +
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.bell + ' التنبيهات' + '</div>' +
@@ -3414,6 +3435,41 @@
     if (ph && ph.value) setTimeout(() => { checkFamily(ph.value); }, 80);
   }
   function closeSheet() { modalRoot.innerHTML = ''; }
+
+  /* ---------------- حساب الدخول: تغيير كلمة السر والإيميل ---------------- */
+  function openPwSheet() {
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>تغيير كلمة المرور</h2>' +
+      '<p class="sheet-sub">مفيش إيميل ولا لينك في الموضوع ده: بنتأكد من كلمة السر الحالية، وبعدها الجديدة بتتحفظ على الحساب على طول. إحنا مش بنحفظ كلمة السر في أي مكان، فاكتبها في مكان آمن.</p>' +
+      '<form id="pwForm">' +
+        '<div class="field"><label>كلمة السر الحالية</label>' +
+          '<input class="input" type="password" name="cur" autocomplete="current-password" required></div>' +
+        '<div class="field"><label>كلمة السر الجديدة</label>' +
+          '<input class="input" type="password" name="next" autocomplete="new-password" minlength="6" required></div>' +
+        '<div class="field"><label>كلمة السر الجديدة تاني</label>' +
+          '<input class="input" type="password" name="next2" autocomplete="new-password" minlength="6" required></div>' +
+        '<button class="a-btn" type="submit">حفظ كلمة السر الجديدة</button>' +
+      '</form>'
+    );
+  }
+
+  function openEmailSheet() {
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>تغيير إيميل الدخول</h2>' +
+      '<p class="sheet-sub">هيتبعت لينك تأكيد على الإيميل الجديد. الإيميل ما بيتغيّرش غير لما تفتح اللينك ده وتأكده، ولحد ساعتها الإيميل القديم شغال عادي. الحساب والصلاحيات زي ما هما.</p>' +
+      '<div class="bk-note bk-note--warn" style="margin:0 0 14px">' +
+        '<span>لازم يكون بريد تقدر تفتحه فعلًا: التأكيد بيوصله هو، ولو نسيت كلمة السر بعد كده لينك الاسترجاع بيروح عليه كمان. لو اللينك ما وصلش، بص في السبام.</span></div>' +
+      '<form id="emailForm">' +
+        '<div class="field"><label>كلمة السر الحالية</label>' +
+          '<input class="input" type="password" name="cur" autocomplete="current-password" required></div>' +
+        '<div class="field"><label>الإيميل الجديد</label>' +
+          '<input class="input" type="email" name="next" dir="ltr" inputmode="email" autocomplete="email" placeholder="name@example.com" required></div>' +
+        '<button class="a-btn" type="submit">حفظ الإيميل الجديد</button>' +
+      '</form>'
+    );
+  }
 
   /* ---------------- نماذج الرحلات والعربيات ---------------- */
   function openStudentSheet(sid) {
@@ -4293,6 +4349,48 @@
       } catch (err) { if (btn) btn.disabled = false; toast(errText(err), true); }
       return;
     }
+    if (e.target.id === 'pwForm') {
+      e.preventDefault();
+      if (state.demo) { toast('ده وضع معاينة. حساب الدخول بيتغير على التطبيق الحقيقي بس.', true); return; }
+      const f = e.target;
+      const cur = String(f.cur.value || '');
+      const n1 = String(f.next.value || '');
+      const n2 = String(f.next2.value || '');
+      if (n1.length < 6) { toast('كلمة السر الجديدة ٦ حروف أو أرقام على الأقل', true); return; }
+      if (n1 !== n2) { toast('كلمة السر الجديدة مش متطابقة', true); return; }
+      if (n1 === cur) { toast('كلمة السر الجديدة زي القديمة', true); return; }
+      const btn = f.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        await state.backend.changeAdminPassword(cur, n1);
+        closeSheet();
+        toast('كلمة السر اتغيرت. إحنا مش بنحفظها في أي مكان، فاكتبها في مكان آمن.');
+      } catch (err) { btn.disabled = false; toast(authErrText(err, true), true); }
+      return;
+    }
+    if (e.target.id === 'emailForm') {
+      e.preventDefault();
+      if (state.demo) { toast('ده وضع معاينة. حساب الدخول بيتغير على التطبيق الحقيقي بس.', true); return; }
+      const f = e.target;
+      const cur = String(f.cur.value || '');
+      const em = String(f.next.value || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { toast('صيغة الإيميل غلط', true); return; }
+      if (state.auth && String(state.auth.email || '').toLowerCase() === em) { toast('ده نفس الإيميل الحالي', true); return; }
+      const btn = f.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const r = await state.backend.changeAdminEmail(cur, em);
+        closeSheet();
+        if (r.pending) {
+          toast('بعتنالك لينك تأكيد على ' + (r.sentTo || em) + '. الإيميل ما بيتغيّرش غير لما تفتح اللينك، وبعدها ادخل بالإيميل الجديد ونفس كلمة السر.');
+        } else {
+          if (state.auth) state.auth.email = r.email || em;
+          toast('إيميل الدخول بقى ' + (r.email || em) + '.');
+          render();
+        }
+      } catch (err) { btn.disabled = false; toast(authErrText(err, false), true); }
+      return;
+    }
     if (e.target.id === 'studentForm') { submitStudent(e); return; }
     if (e.target.id === 'adminForm') { submitAdmin(e); return; }
     if (e.target.id === 'reqForm') { submitAddRequest(e); return; }
@@ -4332,14 +4430,14 @@
     if (act === 'notif-seg') { state.notifSeg = id; render(); return; }
     if (act === 'ann-seg') { state.annSeg = id; state.openChat = null; render(); return; }
     if (act === 'report-detail') { openReportDetail(); return; }
-    if (act === 'pw-reset') {
+    if (act === 'pw-change') {
       if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
-      el.disabled = true;
-      try {
-        await B.resetAdminPassword((state.auth && state.auth.email) || '');
-        toast('بعتنالك لينك تغيير كلمة المرور على بريد الإدارة');
-      } catch (err) { toast(errText(err), true); }
-      el.disabled = false;
+      openPwSheet();
+      return;
+    }
+    if (act === 'email-change') {
+      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+      openEmailSheet();
       return;
     }
   });

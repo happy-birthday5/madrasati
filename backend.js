@@ -998,17 +998,23 @@
       const uid = String((fam && fam.uid) || '');
       const now = Date.now();
 
+      /* القفل بيتمسح الأول في تحديث لوحده: قاعدة families بتتأكد إن مفيش قفل على
+         الرقم، والتحقق (root) بيشوف حالة قاعدة البيانات قبل الكتابة، فلو مسحنا
+         القفل في نفس التحديث اللي بيرجّع العائلة التحديث كله بيترفض. */
+      const unlock = {};
+      if (famKey) unlock['blockedFams/' + famKey] = null;
+      if (uid) unlock['blockedUids/' + uid] = null;
+      if (Object.keys(unlock).length) await this.db.ref().update(unlock);
+
       const updates = {};
       updates['students/' + sid] = st;
       updates['dir/' + sid] = this._dirRecord(Object.assign({}, st, { updatedAt: now }));
       if (famKey && fam) {
         updates['families/' + famKey] = fam;
         updates['familyLinks/' + famKey] = { uid: fam.uid || '', at: now };
-        updates['blockedFams/' + famKey] = null;
       }
       if (uid) {
         updates['uids/' + uid + '/' + sid] = true;
-        updates['blockedUids/' + uid] = null;
       }
       if (rec.ledger) updates['ledger/' + sid] = rec.ledger;
       if (rec.payRequests) updates['payRequests/' + sid] = rec.payRequests;

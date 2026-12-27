@@ -775,7 +775,11 @@
   }
 
   /* ---------------- الاسترجاع: خطة وعدّ ---------------- */
-  function allowedWrite(node) { return (WRITE_NODES[CTX.role] || []).indexOf(node) !== -1; }
+  function allowedWrite(node) {
+    /* مفتاح الملكية مش بيدخل في أي استرجاع غير استرجاع المالك نفسه */
+    if (node === 'config' && !CTX.ownConfig) return false;
+    return (WRITE_NODES[CTX.role] || []).indexOf(node) !== -1;
+  }
 
   /* اسم مقروء للسجل — عشان الحذف يبان بالاسم مش بالرقم بس */
   function recName(node, key, val) {

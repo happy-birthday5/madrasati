@@ -1006,11 +1006,14 @@
   /* ---------------- النسخ الاحتياطي ---------------- */
   function bkCtx() {
     const a = state.auth || {};
-    const role = state.isOwner ? 'owner' : (a.level === 'staff' ? 'staff' : 'parent');
+    /* المشرف بيشوف شاشة النسخ الاحتياطي الكاملة زي المالك، بس مفتاح الملكية
+       (config/adminUid) بيفضل بره أي استرجاع بيعمله — القواعد بترفضه كمان. */
+    const role = state.canManage ? 'owner' : (a.level === 'staff' ? 'staff' : 'parent');
     const st = a.student || {};
     const sids = a.role === 'parent' ? Object.keys(state.studentsMap || a.students || {}) : [];
     return {
       role: role,
+      ownConfig: !!state.isOwner,
       uid: a.uid || '',
       name: role === 'owner' ? ((state.settings && state.settings.adminName) || 'الإدارة') : adminName(),
       sids: sids,

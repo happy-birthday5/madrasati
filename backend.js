@@ -1412,7 +1412,12 @@
     async setStudentFee(sid, fee) {
       const v = fee === '' || fee === null || fee === undefined ? null : Number(fee);
       if (v !== null && (!isFinite(v) || v < 0 || v > 100000)) throw new Error('AMOUNT_BAD');
-      await this.db.ref('students/' + sid + '/fee').set(v);
+      /* القيمة بتتكتب في مكانين: سجل الطالب (المالك)، والدليل (اللي المشرف بيقرا منه).
+         من غير التانية المشرف بيحفظ القيمة ويفضل شايف القيمة الافتراضية. */
+      const updates = {};
+      updates['students/' + sid + '/fee'] = v;
+      updates['dir/' + sid + '/fee'] = v;
+      await this.db.ref().update(updates);
       return v;
     }
 

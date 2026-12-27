@@ -9,6 +9,7 @@
 
   const CFG = window.MADRASATI || {};
   const MH = window.MH;
+  const BK = window.BK;
   const APP = CFG.appName || 'Tharwat car';
 
   const appEl = document.getElementById('app');
@@ -729,6 +730,7 @@
     }
 
     try { B.init(); } catch (e) { renderSetupNeeded(); return; }
+    if (window.BK && window.BK.attach) window.BK.attach(appEl);
     B.onAuth(handleAuth);
 
     /* تشغيل الكاش (PWA) — بس على https أو localhost */
@@ -770,6 +772,12 @@
       resetWatchers();
     }
     render();
+    try {
+      if (window.BK && window.BK.maybeAuto && (res && (res.role === 'admin' || res.role === 'parent'))) {
+        window.BK.setCtx(bkCtx());
+        window.BK.maybeAuto();
+      }
+    } catch (e) {}
     if (state.viewingImg) {
       const path = state.viewingImg;
       state.viewingImg = null;
@@ -948,6 +956,30 @@
   }
 
   /* ---------------- توجيه ---------------- */
+  /* ---------------- النسخ الاحتياطي ---------------- */
+  function bkCtx() {
+    const a = state.auth || {};
+    const role = state.isOwner ? 'owner' : (a.level === 'staff' ? 'staff' : 'parent');
+    const st = a.student || {};
+    const sids = a.role === 'parent' ? Object.keys(state.studentsMap || a.students || {}) : [];
+    return {
+      role: role,
+      uid: a.uid || '',
+      name: role === 'owner' ? ((state.settings && state.settings.adminName) || 'الإدارة') : adminName(),
+      sids: sids,
+      fam: a.role === 'parent' ? (state.chatFam || famOf(st)) : '',
+      demo: !!state.demo,
+      render: render,
+      toast: toast,
+      onExit: function () {
+        if (role === 'parent') { state.pview = ''; state.parentTab = 'me'; }
+        else { state.tab = 'settings'; }
+        if (window.BK) window.BK.reset();
+        render();
+      }
+    };
+  }
+
   function render() {
     try {
       const a = state.auth;
@@ -1261,7 +1293,7 @@
           { id: 'more', label: 'المزيد', icon: I.more }
         ];
     const on = id => {
-      if (id === 'more') return ['more', 'payments', 'ann', 'notifs', 'reports', 'settings'].indexOf(state.tab) >= 0;
+      if (id === 'more') return ['more', 'payments', 'ann', 'notifs', 'reports', 'settings', 'backup'].indexOf(state.tab) >= 0;
       if (id === 'students') return state.tab === 'students';
       if (id === 'chats') return state.tab === 'chats';
       return state.tab === 'home';
@@ -1286,6 +1318,7 @@
     if (!state.isOwner && state.tab === 'reports') return viewAdminHome();
     if (!state.isOwner && state.tab === 'ann') return viewAnnAdmin();
     if (state.studentView) return viewStudentDetail(state.studentView);
+    if (state.tab === 'backup' && BK) return BK.html(bkCtx());
     if (state.tab === 'settings') return viewSettings();
     if (state.tab === 'admins') return viewAdmins();
     if (state.tab === 'requests') return viewRequests();
@@ -2577,6 +2610,7 @@
     if (state.pview === 'notif') body = viewParentNotif(st);
     else if (state.pview === 'schedule') body = viewParentSchedule();
     else if (state.pview === 'sub') body = viewParentSub(st);
+    else if (state.pview === 'backup' && BK) body = BK.html(bkCtx());
     else if (state.parentTab === 'chat') body = viewParentChat(state.chatFam || famOf(st));
     else if (state.parentTab === 'group') body = viewParentGroup(st);
     else if (state.parentTab === 'me') body = viewParentMe(st, sid);
@@ -2924,6 +2958,7 @@
       '<div class="card menu">' +
         '<button class="menu-row" data-act="pview" data-id="schedule"><span>' + I.clock + '</span><span class="grow">مواعيدي</span><span class="lc-arrow">' + I.back + '</span></button>' +
         '<button class="menu-row" data-act="pview" data-id="sub"><span>' + I.cash + '</span><span class="grow">اشتراكي</span><span class="lc-arrow">' + I.back + '</span></button>' +
+        '<button class="menu-row" data-act="bk-go"><span>' + I.share + '</span><span class="grow">النسخ الاحتياطي</span><span class="lc-arrow">' + I.back + '</span></button>' +
         notifRowParent() +
         '<button class="menu-row" data-act="pview" data-id="notif"><span>' + I.bell + '</span><span class="grow">الإشعارات الواردة</span><span class="lc-arrow">' + I.back + '</span></button>' +
         '<button class="menu-row" data-act="install-open"><span>' + I.install + '</span><span class="grow">تثبيت التطبيق على الموبايل' +
@@ -3010,6 +3045,11 @@
         '<div class="a-card-h">' + I.users + ' دليل المشرفين</div>' +
         '<p class="hint">المشرف بيشوف اسم الطالب والصف وحالة الدفع والرحلة، من غير أكواد. المزامنة بتحدّث الدليل من سجلات الطلاب، وبتشغّلها إنت بنفسك.</p>' +
         '<button class="a-btn a-btn--ghost" type="button" data-act="dir-sync">مزامنة الدليل الآن</button>' +
+      '</div>' +
+      '<div class="a-card">' +
+        '<div class="a-card-h">' + I.share + ' النسخ الاحتياطي والاسترجاع</div>' +
+        '<p class="hint">نسخة كاملة من بيانات التطبيق، واسترجاعها وقت الحاجة. كل حساب عنده نسخه لوحده ومحدش يقدر يقرا نسخة غيره.</p>' +
+        '<button class="a-btn a-btn--ghost" type="button" data-act="bk-go">افتح النسخ الاحتياطي</button>' +
       '</div>' +
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.user + ' الملف الشخصي</div>' +
@@ -3335,6 +3375,11 @@
         '<div class="a-line"><span class="a-line-l">رقم الإدارة</span><span class="a-line-v">' + esc(ct.phone || '—') + '</span></div>' +
       '</div>' +
       '<div class="a-card">' +
+        '<div class="a-card-h">' + I.share + ' النسخ الاحتياطي</div>' +
+        '<p class="hint">نسخة من ملفك والعمليات اللي عملتها إنت بس، تقدر تحمّلها على جهازك.</p>' +
+        '<button class="a-btn a-btn--ghost" type="button" data-act="bk-go">افتح النسخ الاحتياطي</button>' +
+      '</div>' +
+      '<div class="a-card">' +
         '<div class="a-card-h">' + I.bell + ' التنبيهات</div>' +
         notifRowAdmin() +
       '</div>' +
@@ -3482,6 +3527,20 @@
 
     /* الثيم: على الجهاز بس، وبيتطبق على طول من غير إعادة تحميل */
     if (act === 'theme-set') { setTheme(id); return; }
+
+    if (act === 'bk-go' && BK) {
+      BK.reset();
+      BK.setCtx(bkCtx());
+      if (state.auth && state.auth.role === 'admin') {
+        state.studentView = null;
+        state.tab = 'backup';
+      } else {
+        state.parentTab = 'me';
+        state.pview = 'backup';
+      }
+      render();
+      return;
+    }
 
     /* أوامر المالك بس — الواجهة بس، والحماية الحقيقية في rules.json */
     const OWNER_ONLY = {

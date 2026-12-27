@@ -3,14 +3,16 @@
    ملاحظة مهمة: مش بنلمس أي طلب رايح لـ Firebase (قاعدة البيانات أو الدخول)
    عشان مانخزّنش بيانات حساسة ولا نكسر التحديث اللحظي. */
 
-const CACHE = 'madrasati-v31';
+const CACHE = 'madrasati-v32';
 
 const SHELL = [
   './',
   './index.html',
   './fonts.css',
   './styles.css',
+  './backup.css',
   './app.js',
+  './backup.js',
   './backend.js',
   './demo.js',
   './firebase-config.js',

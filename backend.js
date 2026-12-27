@@ -373,8 +373,9 @@
       if (res.role === 'parent') {
         const ids = Object.keys(res.students || {});
         if (!ids.length) {
+          /* دخل صح، بس مفيش طلاب مربوطة بالحساب: دي مش غلطة كود */
           await this.auth.signOut();
-          throw new Error('BAD_LOGIN');
+          throw new Error('NO_ROLE');
         }
         if (ids.every(id => res.students[id].active === false)) {
           await this.auth.signOut();
@@ -384,8 +385,9 @@
       }
 
       if (res.role !== 'admin') {
+        /* authenticated, but no admins record and no family: no role at all */
         await this.auth.signOut();
-        throw new Error('BAD_LOGIN');
+        throw new Error('NO_ROLE');
       }
       return res;
     }

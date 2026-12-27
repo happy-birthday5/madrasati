@@ -2479,3 +2479,8 @@ html[data-theme="blue"] .admin{
 .bubble--me .msg-img{ border-color:rgba(0,0,0,.18); background:rgba(0,0,0,.10); }
 .chat-form .attach-btn--ico{ padding:0; }
 .chat-wrap > .attach-pill{ margin-top:0; margin-bottom:9px; }
+
+/* ---------- كارت الترحيب في رئيسية ولي الأمر ----------
+   كان بيلزق في هيدر الصفحة (الهيدر sticky وفوقه منحنى)، فأول كارت كان
+   حرفه العلوي بيتغطى. المسافة دي بتخلي الكارت كله يبان تحت الهيدر. */
+.stack > .hello-row:first-child{ margin-top:12px; }

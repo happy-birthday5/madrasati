@@ -19,8 +19,8 @@
 # service worker cache: madrasati-v32 (bumped for the backup shell; worker is network-first)
 #
 # NOTE: rules.json in this folder is the old repo copy and is NOT what is live.
-# The published rules document is rules-backup.json
-#   sha256 7e6d6eb23eec06871ceb4153d902f4601350a8c2ee771d242515137e7d5afacc  29,360 bytes
+# The published rules document is rules-backup-v3-15mb.json
+#   sha256 7d809da3c12e6f5eb542bda590a55827aa3e520536d88163e065f8d5d853ac23  29,361 bytes
 
 sha256                                                            bytes    file
 1eccf55224a444248e75ccf84c97da925ce4005241c0c72a5e0c35afa89922fe   238081   app.js

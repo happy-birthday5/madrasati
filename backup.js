@@ -8,7 +8,10 @@
   'use strict';
 
   const CFG = global.MADRASATI || {};
-  const CAP = 2 * 1024 * 1024;     /* أقصى حجم لنسخة واحدة: 2 ميجا */
+  /* أقصى حجم لنسخة واحدة: 15 ميجا.
+     سقف الكتابة الواحدة في Realtime Database هو 16 ميجا من الـSDK
+     (256 ميجا من الـREST بس)، فبنقف تحت السقف بميجا أمان. */
+  const CAP = 15 * 1024 * 1024;
   const MAX_KEEP = 10;             /* أقصى عدد نسخ لكل حساب */
   const AUTO = 'auto';             /* عقدة الإعداد والتوقيت جوه مجلد الحساب */
   const LOG = 'log';               /* سجل العمليات جوه مجلد الحساب */
@@ -58,10 +61,13 @@
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 19 6v6c0 4-3 7.2-7 8.5-4-1.3-7-4.5-7-8.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>',
     alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="9"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 16.2H6l1.2-2.3V10a4.8 4.8 0 0 1 9.6 0v3.9z"/><path d="M10.4 18.6a1.7 1.7 0 0 0 3.2 0"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.5 17 19 7"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>',
     file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h6.5L18 8v12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M13 3.5V8h4.5"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c0-3.4 3.2-5.8 7.2-5.8s7.2 2.4 7.2 5.8"/></svg>',
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2"/><path d="M16.5 5.2a3 3 0 0 1 0 5.6"/><path d="M18 14.6c1.7.6 3 2.2 3 4.3"/></svg>',
     sync: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-13.6-5.1L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 13.6 5.1L20 16"/><path d="M20 20v-4h-4"/></svg>'
   };
 
@@ -82,18 +88,57 @@
     if (d.toDateString() === y.toDateString()) return 'أمس · ' + fmtTime(ts);
     return fmtDay(ts) + ' · ' + fmtTime(ts);
   }
+  /* عدد بالعربي: 1 / 2 / 3-10 / 11+ */
+  function arN(n, one, two, few, many) {
+    n = Number(n) || 0;
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return n + ' ' + few;
+    return n + ' ' + many;
+  }
+
   function fmtSize(b) {
     b = Number(b) || 0;
     if (b < 1024) return b + ' بايت';
     if (b < 1048576) return Math.max(1, Math.round(b / 1024)) + ' كيلوبايت';
     return (b / 1048576).toFixed(1) + ' ميجابايت';
   }
-  function bytesOf(obj) {
-    try {
-      const s = JSON.stringify(obj);
-      if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s).length;
-      return unescape(encodeURIComponent(s)).length;
-    } catch (e) { return 0; }
+  /* حجم UTF-8 من غير ما نبني نص كبير في الذاكرة:
+     بنمشي على الشجرة ونحسب كل مفتاح وقيمة. */
+  function utf8Len(str) {
+    const s = String(str);
+    let n = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c < 0x80) n += 1;
+      else if (c < 0x800) n += 2;
+      else if (c >= 0xd800 && c <= 0xdbff) { n += 4; i++; }
+      else n += 3;
+    }
+    return n;
+  }
+  function bytesOf(v, depth) {
+    depth = depth || 0;
+    if (depth > 40) return 0;
+    if (v === null || v === undefined) return 4;
+    const t = typeof v;
+    if (t === 'string') return utf8Len(v) + 2;
+    if (t === 'number') return utf8Len(String(v));
+    if (t === 'boolean') return v ? 4 : 5;
+    if (Array.isArray(v)) {
+      let n = 2;
+      for (let i = 0; i < v.length; i++) n += bytesOf(v[i], depth + 1) + 1;
+      return n;
+    }
+    if (t === 'object') {
+      const keys = Object.keys(v);
+      let n = 2;
+      for (let i = 0; i < keys.length; i++) {
+        n += utf8Len(keys[i]) + 4 + bytesOf(v[keys[i]], depth + 1);
+      }
+      return n;
+    }
+    return 0;
   }
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
   function countOf(v) {
@@ -121,7 +166,15 @@
     err: '',
     note: '',
     fromFile: null,
-    autoChecked: false
+    autoChecked: false,
+    targetUid: '',
+    targetName: '',
+    asked: null,
+    autoErr: '',
+    groupFilter: '',
+    bulkResult: null,
+    accounts: null,
+    loadingAccounts: false
   };
 
   let CTX = { role: 'owner', uid: '', name: '', sids: [], fam: '', render: function () {}, toast: function () {} };
@@ -147,9 +200,9 @@
         payReminder: { on: true, fromDay: 1, toDay: 5, toParent: true, toStaff: true }
       },
       students: {
-        s1: { name: 'بسنت ابوزيد', grade: 'الثاني الابتدائي', family: '01018980882', paid: true, paidAt: now - 3600000, fee: 400 },
-        s2: { name: 'عمر ابوزيد', grade: 'الرابع الابتدائي', family: '01018980882', paid: true, paidAt: now - 3600000 },
-        s3: { name: 'كريم مكي', grade: 'الثالث الإعدادي', family: '01096453875', paid: false }
+        s1: { name: 'بسنت ابوزيد', parentName: 'ابوزيد سليمان', grade: 'الثاني الابتدائي', family: '01018980882', paid: true, paidAt: now - 3600000, fee: 400 },
+        s2: { name: 'عمر ابوزيد', parentName: 'ابوزيد سليمان', grade: 'الرابع الابتدائي', family: '01018980882', paid: true, paidAt: now - 3600000 },
+        s3: { name: 'كريم مكي', parentName: 'أحمد مكي', grade: 'الثالث الإعدادي', family: '01096453875', paid: false }
       },
       families: { '01018980882': { phone: '01018980882', uid: 'demo-uid-01018980882' }, '01096453875': { phone: '01096453875', uid: 'demo-uid-01096453875' } },
       uids: { 'demo-uid-01018980882': { s1: true, s2: true }, 'demo-uid-01096453875': { s3: true } },
@@ -231,7 +284,27 @@
     return fdb().ref(path).remove();
   }
 
+  /* مفاتيح العقدة بس — من غير ما نحمّل الحمولات كلها في الذاكرة.
+     ده اللي بيخلّي قائمة النسخ تفتح على موبايل حتى لو الحمولات كبيرة. */
+  async function shallowKeys(path) {
+    if (DEMO) {
+      const v = dGet(path);
+      return isObj(v) ? Object.keys(v) : [];
+    }
+    const app = global.firebase.app();
+    const user = global.firebase.auth().currentUser;
+    if (!user) throw new Error('OFFLINE');
+    const token = await user.getIdToken();
+    const base = String((CFG.firebase && CFG.firebase.databaseURL) || app.options.databaseURL).replace(/\/$/, '');
+    const res = await fetch(base + '/' + path + '.json?shallow=true&auth=' + encodeURIComponent(token));
+    if (!res.ok) throw new Error(res.status === 401 ? 'permission' : 'network');
+    const v = await res.json();
+    return isObj(v) ? Object.keys(v) : [];
+  }
+
   function base() { return 'backups/' + CTX.uid; }
+  function baseFor(uid) { return 'backups/' + (uid || CTX.uid); }
+  function isForeign() { return CTX.role === 'owner' && ((!!S.targetUid && S.targetUid !== CTX.uid) || !!S.groupFilter); }
   function paint() { try { CTX.render(); } catch (e) {} }
   function toast(msg, isErr) { try { CTX.toast(msg, isErr); } catch (e) {} }
 
@@ -240,7 +313,7 @@
     if (c === 'OFFLINE' || c === 'SDK_MISSING') return 'مفيش اتصال بقاعدة البيانات دلوقتي.';
     if (/permission|denied/i.test(c)) return 'مش مسموح بالعملية دي من حسابك.';
     if (/network|unavailable|timeout/i.test(c)) return 'النت اتقطع. جرب تاني.';
-    if (c === 'TOO_BIG') return 'النسخة أكبر من ٢ ميجا، فمرفوضة.';
+    if (c === 'TOO_BIG') return 'النسخة أكبر من ١٥ ميجا، فمرفوضة.';
     if (c === 'EMPTY') return 'مفيش بيانات تتعملها نسخة من الحساب ده.';
     if (c === 'BAD_FILE') return 'الملف ده مش نسخة احتياطية من التطبيق.';
     return 'حصل خطأ. جرب تاني.';
@@ -417,7 +490,7 @@
     } catch (e) {
       S.busy = false;
       S.err = e && e.message === 'TOO_BIG'
-        ? 'النسخة أكبر من ٢ ميجا (' + fmtSize(e.size) + ') فمرفضتش أحفظها. امسح شوية صور قديمة وجرب تاني.'
+        ? 'النسخة أكبر من ١٥ ميجا (' + fmtSize(e.size) + ') فمرفضتش أحفظها. امسح شوية صور قديمة وجرب تاني.'
         : errText(e);
       S.screen = 'error';
       paint();
@@ -435,10 +508,10 @@
     for (let i = 0; i < extra.length; i++) await del(base() + '/' + extra[i].id);
   }
 
-  async function logWrite(action, id, scope, counts) {
+  async function logWrite(action, id, scope, counts, target) {
     try {
       const at = Date.now();
-      await set(base() + '/' + LOG + '/' + at + '-' + Math.random().toString(36).slice(2, 6), {
+      const entry = {
         uid: CTX.uid,
         name: String(CTX.name || '').slice(0, 80),
         action: action,
@@ -446,24 +519,74 @@
         scope: String(scope || CTX.role),
         counts: counts || null,
         at: at
-      });
+      };
+      if (target) entry.target = String(target);
+      await set(base() + '/' + LOG + '/' + at + '-' + Math.random().toString(36).slice(2, 6), entry);
     } catch (e) { /* السجل مش بيمنع العملية */ }
   }
 
   /* ---------------- قراءة القائمة ---------------- */
   async function loadList(force) {
     if (S.list && !force) return S.list;
-    const all = await get(base());
+    const root = baseFor(S.targetUid);
+    const keys = (await shallowKeys(root)).filter(k => k !== AUTO && k !== LOG);
     const out = [];
-    if (all) Object.keys(all).forEach(k => {
-      if (k === AUTO || k === LOG) return;
-      const v = all[k] || {};
-      if (!v.meta) return;
-      out.push({ id: k, meta: v.meta, payload: v.payload || {} });
-    });
+    for (let i = 0; i < keys.length; i++) {
+      const meta = await get(root + '/' + keys[i] + '/meta');
+      if (!meta) continue;
+      out.push({ id: keys[i], meta: meta });
+    }
     out.sort((a, b) => (b.meta.createdAt || 0) - (a.meta.createdAt || 0));
-    S.list = out;
-    S.last = out[0] || null;
+    const filt = out.filter(it => !S.groupFilter || (it.meta && it.meta.targetUid === S.groupFilter));
+    S.list = filt;
+    S.last = filt[0] || null;
+    return filt;
+  }
+
+  /* حمولة نسخة واحدة بس وقت الحاجة — مش كل النسخ مرة واحدة */
+  async function payloadOf(id) {
+    const it = itemById(id);
+    if (it && it.payload) return it.payload;
+    const p = await get(baseFor(S.targetUid) + '/' + id + '/payload');
+    if (it) it.payload = p || {};
+    return p || {};
+  }
+
+  /* المالك: كل حسابات عنده نسخ، بالاسم */
+  /* كل الحسابات اللي ليها نسخ: اللي عملها بنفسه في مساحته،
+     واللي المالك عملها له في مساحته (النسخ المجمّعة).
+     الاسم من النسخة نفسها، فحساب اتمسح أو اتغيّر ايمه لسه بيبان. */
+  async function loadAccounts() {
+    const groups = {};
+    const add = (key, meta, mine) => {
+      if (!key) return;
+      const g = groups[key] || (groups[key] = { uid: key, n: 0, last: null, name: '', mine: !!mine, phone: '' });
+      g.n++;
+      if (!g.last || (meta.createdAt || 0) > (g.last.createdAt || 0)) g.last = meta;
+      if (!g.name) g.name = meta.targetName || meta.createdByName || '';
+      if (!g.phone && meta.targetPhone) g.phone = meta.targetPhone;
+    };
+
+    const uids = await shallowKeys('backups');
+    for (let i = 0; i < uids.length; i++) {
+      const uid = uids[i];
+      const ids = (await shallowKeys('backups/' + uid)).filter(k => k !== LOG && k !== AUTO);
+      for (let j = 0; j < ids.length; j++) {
+        const meta = await get('backups/' + uid + '/' + ids[j] + '/meta');
+        if (!meta) continue;
+        if (uid === CTX.uid && meta.targetUid) add(meta.targetUid, meta, true);
+        else if (uid === CTX.uid && meta.scope === 'owner') add('__self__', meta, true);
+        else add(uid, meta, false);
+      }
+    }
+    const out = Object.keys(groups).map(k => {
+      const g = groups[k];
+      if (k === '__self__') { g.name = g.name || 'حسابي'; g.self = true; }
+      if (!g.name) g.name = 'حساب ' + String(k).slice(0, 6);
+      return g;
+    });
+    out.sort((a, b) => ((b.last && b.last.createdAt) || 0) - ((a.last && a.last.createdAt) || 0));
+    S.accounts = out;
     return out;
   }
 
@@ -484,12 +607,14 @@
 
   async function saveAuto(patch) {
     const next = Object.assign({}, S.auto || {}, patch);
-    S.auto = next;
+    /* بنكتب الأول، وبعدين بنحدّث الشاشة — عشان ما نقولش «اتحفظ» وهي مرفوضة */
     await set(base() + '/' + AUTO, {
       on: !!next.on,
       hour: Number(next.hour) || 0,
       lastAt: Number(next.lastAt) || 0
     });
+    S.auto = next;
+    S.autoErr = '';
   }
 
   /* نسخة تلقائية: بتتنفّذ لما التطبيق يفتح بعد الميعاد المختار */
@@ -507,6 +632,96 @@
       await create('auto', 'نسخة تلقائية');
       await saveAuto({ lastAt: Date.now() });
     } catch (e) { /* مش هيوقف التطبيق */ }
+  }
+
+  /* ---------------- نسخة لكل حساب (المالك) ---------------- */
+  async function bulkRun() {
+    S.err = '';
+    S.screen = 'create';
+    S.busy = true;
+    S.progress = 2;
+    S.steps = [
+      { t: 'قراءة المشرفين', s: 'wait' },
+      { t: 'قراءة أولياء الأمور وطلابهم', s: 'wait' },
+      { t: 'حفظ نسخة لكل حساب في مساحتك', s: 'wait' },
+      { t: 'تسجيل العملية', s: 'wait' }
+    ];
+    paint();
+    try {
+      const admins = (await get('admins')) || {};
+      const fams = (await get('families')) || {};
+      const uids = (await get('uids')) || {};
+      const accounts = [];
+      Object.keys(admins).forEach(uid => {
+        const a = admins[uid] || {};
+        accounts.push({ uid: uid, scope: 'staff', name: a.name || '', phone: a.phone || '' });
+      });
+      Object.keys(fams).forEach(phone => {
+        const f = fams[phone] || {};
+        if (!f.uid) return;
+        accounts.push({ uid: f.uid, scope: 'parent', name: f.parentName || f.name || '', phone: phone, fam: phone, sids: Object.keys(uids[f.uid] || {}) });
+      });
+      for (let i = 0; i < accounts.length; i++) {
+        const a = accounts[i];
+        if (a.name) continue;
+        try {
+          if (a.sids && a.sids.length) a.name = String((await get('students/' + a.sids[0] + '/parentName')) || '');
+        } catch (e) {}
+        if (!a.name && a.phone) {
+          try { const cm = await get('chats/' + a.phone + '/meta'); if (cm && cm.parentName) a.name = String(cm.parentName); } catch (e) {}
+        }
+      }
+      setStep(0, 'done');
+      setStep(1, 'done');
+      setStep(2, 'run');
+      let made = 0, skipped = 0, tooBig = 0;
+      for (let i = 0; i < accounts.length; i++) {
+        const a = accounts[i];
+        let payload = null;
+        try {
+          payload = a.scope === 'staff' ? await buildStaff(a.uid) : await buildParent({ sids: a.sids || [], fam: a.fam });
+        } catch (e) { skipped++; continue; }
+        if (!payload || !Object.keys(payload).length) { skipped++; continue; }
+        const size = bytesOf(payload);
+        if (size > CAP) { tooBig++; continue; }
+        const id = (DEMO ? dPush(base()) : fdb().ref(base()).push()).key;
+        await set(base() + '/' + id, {
+          meta: {
+            label: ((a.name || 'حساب') + (a.phone ? ' · ' + a.phone : '')).slice(0, 80),
+            kind: 'manual',
+            createdAt: Date.now(),
+            createdByUid: CTX.uid,
+            createdByName: String(CTX.name || '').slice(0, 80),
+            scope: a.scope,
+            sizeBytes: size,
+            counts: countsOf(payload),
+            targetUid: a.uid,
+            targetName: String(a.name || '').slice(0, 80),
+            targetPhone: String(a.phone || '')
+          },
+          payload: payload
+        });
+        made++;
+        S.progress = 10 + Math.round(((i + 1) / accounts.length) * 85);
+        if (i % 2 === 0) paint();
+      }
+      await prune();
+      setStep(2, 'done');
+      setStep(3, 'run');
+      await logWrite('create', 'bulk', 'owner', { accounts: made }, '');
+      setStep(3, 'done');
+      S.result = { action: 'bulk', made: made, skipped: skipped, tooBig: tooBig, total: accounts.length };
+      S.list = null;
+      S.accounts = null;
+      S.busy = false;
+      S.screen = 'done';
+      paint();
+    } catch (e) {
+      S.busy = false;
+      S.err = errText(e);
+      S.screen = 'error';
+      paint();
+    }
   }
 
   /* ---------------- حذف ---------------- */
@@ -562,34 +777,60 @@
   /* ---------------- الاسترجاع: خطة وعدّ ---------------- */
   function allowedWrite(node) { return (WRITE_NODES[CTX.role] || []).indexOf(node) !== -1; }
 
-  function diffNode(cur, next) {
+  /* اسم مقروء للسجل — عشان الحذف يبان بالاسم مش بالرقم بس */
+  function recName(node, key, val) {
+    const v = val || {};
+    if (node === 'students' || node === 'admins') return String(v.name || key).slice(0, 40);
+    if (node === 'families') return String(v.phone || key);
+    if (node === 'announcements') return String(v.text || key).slice(0, 30);
+    if (node === 'payRequests' || node === 'ledger' || node === 'chats' || node === 'notifications') return String(key);
+    return String(key);
+  }
+
+  function diffNode(node, cur, next) {
     const a = isObj(cur) ? cur : {};
     const b = isObj(next) ? next : {};
     let add = 0, del = 0, upd = 0, same = 0;
+    const addN = [], delN = [], updN = [];
     Object.keys(b).forEach(k => {
-      if (!(k in a)) add++;
-      else if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) upd++;
+      if (!(k in a)) { add++; if (addN.length < 4) addN.push(recName(node, k, b[k])); }
+      else if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) { upd++; if (updN.length < 4) updN.push(recName(node, k, b[k])); }
       else same++;
     });
-    Object.keys(a).forEach(k => { if (!(k in b)) del++; });
-    return { add: add, del: del, upd: upd, same: same, curN: countOf(cur), nextN: countOf(next) };
+    Object.keys(a).forEach(k => { if (!(k in b)) { del++; if (delN.length < 4) delN.push(recName(node, k, a[k])); } });
+    return { add: add, del: del, upd: upd, same: same, addN: addN, delN: delN, updN: updN, curN: countOf(cur), nextN: countOf(next) };
   }
 
   /* خطة الاسترجاع: كل عملية كتابة بمسارها، وصف لكل قسم قبل الكتابة */
-  async function planRestore(payload) {
+  async function planRestore(payload, scope) {
     const ops = [];
     const rows = [];
 
     if (CTX.role === 'owner') {
+      /* نسخة المالك الكاملة بتستبدل العقد كلها.
+         نسخة حساب تاني (أو نسخة جزئية) بتندمج سجل بسجل عشان ما تمسحش باقي السجلات. */
+      const whole = !isForeign() && scope === 'owner';
       for (let i = 0; i < OWNER_NODES.length; i++) {
         const node = OWNER_NODES[i];
         if (!(node in payload)) continue;
         const cur = await get(node);
-        const d = diffNode(cur, payload[node]);
-        rows.push(Object.assign({ node: node, label: LABEL[node] || node }, d));
-        if (d.add || d.del || d.upd) ops.push({ path: node, value: payload[node] });
+        const d = diffNode(node, cur, payload[node]);
+        const row = Object.assign({ node: node, label: LABEL[node] || node, merge: !whole }, d);
+        if (!whole) { row.keep = d.del || 0; row.keepN = d.delN || []; row.del = 0; row.delN = []; }
+        rows.push(row);
+        if (whole) {
+          if (d.add || d.del || d.upd) ops.push({ path: node, value: payload[node] });
+        } else {
+          const recs = isObj(payload[node]) ? payload[node] : {};
+          Object.keys(recs).forEach(k => {
+            const old = isObj(cur) ? cur[k] : undefined;
+            if (old === undefined || JSON.stringify(old) !== JSON.stringify(recs[k])) {
+              ops.push({ path: node + '/' + k, value: recs[k] });
+            }
+          });
+        }
       }
-      return { ops: ops, rows: rows };
+      return { ops: ops, rows: rows, whole: whole };
     }
 
     if (CTX.role === 'staff') {
@@ -606,8 +847,11 @@
       return { ops: ops, rows: rows };
     }
 
-    /* ولي الأمر: المحادثة وعلامات القراءة بس */
+    /* ولي الأمر: المحادثة والصور وعلامات القراءة بتترجع على طول.
+       البيانات المالية (الطالب، المدفوعات، الطلبات، الإشعارات) القواعد مش بتسمح
+       لولي الأمر يكتبها — فبنتحولها لطلب للإدارة، والإدارة بترجعها بضغطة من شاشة نسخ الحسابات. */
     const fam = CTX.fam;
+    const ask = [];
     const chNext = (payload.chats || {})[fam] || null;
     const msgsNext = (chNext && chNext.messages) || {};
     const msgsCur = (fam ? await get('chats/' + fam + '/messages') : null) || {};
@@ -639,8 +883,45 @@
       }
     }
     rows.push({ node: 'seen', label: 'علامات القراءة', add: 0, del: 0, upd: seenOps, curN: Object.keys(seenNext).length, nextN: Object.keys(seenNext).length });
-    rows.push({ node: 'skip-pay', label: 'المدفوعات والطلبات', skip: true, note: 'مش بتترجع — نسخة قديمة كانت هتلغي دفع أو ترجّع طلب مرفوض' });
-    return { ops: ops, rows: rows };
+
+    /* الباقي: بيتعرض بالاسم والعدد، وبيتبعت طلب للإدارة */
+    const stNext = payload.students || {};
+    const stCur = {};
+    for (const sid of Object.keys(stNext)) { stCur[sid] = await get('students/' + sid); }
+    const stRow = { node: 'students', label: 'بيانات الطالب', add: 0, del: 0, upd: 0, curN: 0, nextN: 0, ask: true, note: 'هيتبعت طلب للإدارة' };
+    for (const sid of Object.keys(stNext)) {
+      stRow.nextN++;
+      if (!stCur[sid]) stRow.add++;
+      else if (JSON.stringify(stCur[sid]) !== JSON.stringify(stNext[sid])) stRow.upd++;
+      if (stCur[sid]) stRow.curN++;
+    }
+    rows.push(stRow);
+    if (stRow.add || stRow.upd) ask.push('بيانات الطالب');
+
+    const prNext = payload.payRequests || {};
+    let prN = 0, prCur = 0;
+    for (const sid of Object.keys(prNext)) {
+      const cur = (await get('payRequests/' + sid)) || {};
+      prN += countOf(prNext[sid]);
+      prCur += countOf(cur);
+    }
+    rows.push({ node: 'payRequests', label: 'طلبات الدفع', add: 0, del: 0, upd: prN ? 1 : 0, curN: prCur, nextN: prN, ask: true, note: 'هيتبعت طلب للإدارة' });
+    if (prN) ask.push('طلبات الدفع');
+
+    const ledNext = payload.ledger || {};
+    let ledN = 0;
+    for (const sid of Object.keys(ledNext)) ledN += countOf(ledNext[sid]);
+    rows.push({ node: 'ledger', label: 'الحركات المالية', add: 0, del: 0, upd: ledN ? 1 : 0, curN: ledN, nextN: ledN, ask: true, note: 'هيتبعت طلب للإدارة' });
+    if (ledN) ask.push('الحركات المالية');
+
+    const nfNext = payload.notifications || {};
+    let nfN = 0;
+    for (const sid of Object.keys(nfNext)) nfN += countOf(nfNext[sid]);
+    rows.push({ node: 'notifications', label: 'الإشعارات', add: 0, del: 0, upd: nfN ? 1 : 0, curN: nfN, nextN: nfN, ask: true, note: 'هيتبعت طلب للإدارة' });
+    if (nfN) ask.push('الإشعارات');
+
+    rows.push({ node: 'skip-fam', label: 'ربط الحساب بالعائلة', skip: true, note: 'بيتم من الإدارة لما تسجل دخول من الجهاز الجديد' });
+    return { ops: ops, rows: rows, ask: ask };
   }
 
   async function runRestore(payload, scope, srcId, label) {
@@ -656,12 +937,22 @@
     ];
     paint();
     try {
-      const plan = await planRestore(payload);
+      const plan = await planRestore(payload, scope);
       setStep(0, 'done');
 
-      /* نسخة أمان قبل أي كتابة */
+      /* نسخة أمان قبل أي كتابة — العقد اللي هتتلمس بس */
       setStep(1, 'run');
-      const before = await buildPayload();
+      let before;
+      if (CTX.role === 'owner') {
+        before = {};
+        const nodes = Object.keys(payload);
+        for (let k = 0; k < nodes.length; k++) {
+          const v = await get(nodes[k]);
+          if (v !== null) before[nodes[k]] = v;
+        }
+      } else {
+        before = await buildPayload();
+      }
       if (Object.keys(before).length) {
         const size = bytesOf(before);
         if (size <= CAP) {
@@ -691,12 +982,25 @@
       setStep(2, 'done');
 
       setStep(3, 'run');
+      if (plan.ask && plan.ask.length && CTX.role === 'parent') {
+        const sid = (CTX.sids || [])[0] || '';
+        const ref = DEMO ? dPush('alerts') : fdb().ref('alerts').push();
+        await set('alerts/' + ref.key, {
+          sid: sid,
+          name: String(CTX.name || 'ولي أمر').slice(0, 60),
+          text: ('طلب استرجاع من نسخة احتياطية: ' + plan.ask.join('، ') + (label ? ' — ' + String(label) : '')).slice(0, 300),
+          at: Date.now(),
+          kind: 'report'
+        });
+        S.asked = plan.ask;
+      }
       const counts = {};
       plan.rows.forEach(r => { if (!r.skip) counts[r.node] = r.nextN; });
-      await logWrite('restore', srcId || 'file', scope || CTX.role, counts);
+      await logWrite('restore', srcId || 'file', scope || CTX.role, counts, isForeign() ? S.targetUid : '');
       setStep(3, 'done');
 
       S.result = { action: 'restore', ops: plan.ops.length, rows: plan.rows, label: label || '' };
+      if (!(plan.ask && plan.ask.length)) S.asked = null;
       S.list = null;
       S.busy = false;
       S.screen = 'done';
@@ -774,6 +1078,10 @@
       '<button class="bk-row" data-bk="restore-list">' + ICON.download + '<span class="bk-row-t">استرجاع نسخة احتياطية</span></button>' +
       '<button class="bk-row" data-bk="list">' + ICON.trash + '<span class="bk-row-t">إدارة النسخ المحفوظة</span>' +
         (n ? '<span class="bk-pill">' + n + '</span>' : '') + '</button>' +
+      (CTX.role === 'owner' ? '<button class="bk-row" data-bk="accounts">' + ICON.users +
+        '<span class="bk-row-t">نسخ الحسابات التانية' +
+          '<span class="bk-row-s">كل حساب ونسخه، وتقدر تسترجع أي نسخة لصاحبها</span></span>' +
+        (accountsCount() ? '<span class="bk-pill">' + accountsCount() + '</span>' : '') + '</button>' : '') +
       '<button class="bk-row" data-bk="auto">' + ICON.gear +
         '<span class="bk-row-t">إعدادات النسخ التلقائي' +
           '<span class="bk-row-s">بتتعمل أول ما تفتح التطبيق بعد الميعاد</span></span>' +
@@ -843,13 +1151,15 @@
           : open ? '<div class="bk-actions">' +
               '<button class="bk-act bk-act--go" data-bk="pick" data-id="' + esc(it.id) + '">' + ICON.sync + ' استرجاع</button>' +
               '<button class="bk-act" data-bk="download" data-id="' + esc(it.id) + '">' + ICON.download + ' تحميل</button>' +
-              '<button class="bk-act bk-act--del" data-bk="del" data-id="' + esc(it.id) + '">' + ICON.trash + ' حذف</button>' +
+              (isForeign() ? '' : '<button class="bk-act bk-act--del" data-bk="del" data-id="' + esc(it.id) + '">' + ICON.trash + ' حذف</button>') +
             '</div>' : '') +
       '</div>';
     }).join('');
 
     return '<div class="stack">' +
-      head('النسخ المحفوظة') +
+      head(isForeign() ? 'نسخ ' + (S.targetName || 'حساب') : 'النسخ المحفوظة') +
+      (isForeign() ? '<div class="bk-note bk-note--info">' + ICON.alert +
+        '<span>دي نسخ حساب تاني. لو رجّعت أي نسخة، البيانات هتتكتب على حساب «' + esc(S.targetName || '') + '» نفسه، مش على حسابك.</span></div>' : '') +
       (list.length ? rows :
         '<div class="bk-empty">' + ICON.cloudUp + '<b>مفيش نسخ محفوظة</b><p>اعمل نسخة من المركز الرئيسي وهتلاقيها هنا.</p></div>') +
       (list.length ? '<button class="bk-cta bk-cta--ghost" data-bk="download" data-id="' + esc(list[0].id) + '">' +
@@ -879,36 +1189,84 @@
 
     let confirmBox = '';
     if (pv) {
+      let totalDel = 0;
       const lines = pv.rows.map(r => {
+        if (r.ask) {
+          return '<div class="bk-diff bk-diff--ask"><span class="bk-diff-n">' + esc(r.label) + '</span>' +
+            '<span class="bk-diff-c">' + r.curN + ' → ' + r.nextN + '</span>' +
+            '<span class="bk-diff-v bk-diff-v--ask">' + esc(r.note || 'هيتبعت طلب للإدارة') + '</span></div>';
+        }
         if (r.skip) {
           return '<div class="bk-diff bk-diff--skip"><span class="bk-diff-n">' + esc(r.label) + '</span>' +
             '<span class="bk-diff-v">' + esc(r.note || 'مش بتترجع') + '</span></div>';
         }
+        totalDel += r.del || 0;
         const bits = [];
         if (r.add) bits.push('إضافة ' + r.add);
         if (r.upd) bits.push('تحديث ' + r.upd);
         if (r.del) bits.push('حذف ' + r.del);
         const chg = bits.length ? bits.join(' · ') : 'مفيش تغيير';
+        const more = (list, n) => list.join('، ') + (n > list.length ? '، و' + (n - list.length) + ' كمان' : '');
+        let names = '';
+        if (r.delN && r.delN.length) names += '<span class="bk-diff-x bk-diff-x--del">هيتشال: ' + esc(more(r.delN, r.del)) + '</span>';
+        if (r.addN && r.addN.length) names += '<span class="bk-diff-x">هيرجع: ' + esc(more(r.addN, r.add)) + '</span>';
+        if (r.updN && r.updN.length) names += '<span class="bk-diff-x">هيتغير: ' + esc(more(r.updN, r.upd)) + '</span>';
+        if (r.keepN && r.keepN.length) names += '<span class="bk-diff-x bk-diff-x--keep">مش في النسخة وهيفضل زي ما هو: ' + esc(more(r.keepN, r.keep)) + '</span>';
         return '<div class="bk-diff"><span class="bk-diff-n">' + esc(r.label) + '</span>' +
           '<span class="bk-diff-c">' + r.curN + ' → ' + r.nextN + '</span>' +
-          '<span class="bk-diff-v' + (bits.length ? ' bk-diff-v--chg' : '') + '">' + esc(chg) + '</span></div>';
+          '<span class="bk-diff-v' + (bits.length ? ' bk-diff-v--chg' : '') + '">' + esc(chg) + '</span>' +
+          (names ? '<span class="bk-diff-names">' + names + '</span>' : '') + '</div>';
       }).join('');
-      confirmBox = '<div class="bk-diffbox"><div class="bk-diff-h">اللي هيتغير بالاسم والعدد</div>' + lines + '</div>' +
+      confirmBox = (totalDel
+          ? '<div class="bk-note bk-note--err">' + ICON.alert + '<span>في ' + totalDel + ' سجل هيتشال من البيانات الحالية. نسخة «قبل الاسترجاع» بتتعمل الأول وهي طريق الرجوع.</span></div>'
+          : '') +
+        '<div class="bk-diffbox"><div class="bk-diff-h">اللي هيتغير بالاسم والعدد</div>' + lines + '</div>' +
         (pv.ops.length
           ? '<button class="bk-cta bk-cta--danger" data-bk="do-restore">' + ICON.sync + '<span>تأكيد الاسترجاع</span></button>'
-          : '<button class="bk-cta bk-cta--off" type="button" disabled>' + ICON.check +
-            '<span>مفيش حاجة تتغير — النسخة مطابقة للوضع الحالي</span></button>') +
-        (pv.ops.length ? '' : '<p class="hint">الاسترجاع متاح بس لما يبقى فيه فرق بين النسخة والبيانات الحالية.</p>');
+          : (pv.ask && pv.ask.length
+            ? '<button class="bk-cta" data-bk="do-restore">' + ICON.bell + '<span>ابعت الطلب للإدارة</span></button>'
+            : '<button class="bk-cta bk-cta--off" type="button" disabled>' + ICON.check +
+              '<span>مفيش حاجة تتغير — النسخة مطابقة للوضع الحالي</span></button>')) +
+        (pv.ops.length || (pv.ask && pv.ask.length) ? '' : '<p class="hint">الاسترجاع متاح بس لما يبقى فيه فرق بين النسخة والبيانات الحالية.</p>');
     }
 
     return '<div class="stack">' +
-      head('استرجاع نسخة احتياطية') +
+      head(isForeign() ? 'استرجاع لـ' + (S.targetName || 'حساب') : 'استرجاع نسخة احتياطية') +
+      (isForeign() ? '<div class="bk-note bk-note--warn">' + ICON.alert +
+        '<span>هتكتب على بيانات «' + esc(S.targetName || '') + '». نسخة أمان من بياناته الحالية بتتعمل الأول في مساحتك.</span></div>' : '') +
       '<div class="bk-note bk-note--info">' + ICON.alert +
-        '<span>هيتم استرجاع البيانات المختارة واستبدال البيانات الحالية. هتتعمل نسخة من الوضع الحالي الأول باسم «قبل الاسترجاع».</span></div>' +
+        '<span>' + (pv && pv.ask && pv.ask.length
+          ? 'المدفوعات بترجع من المدرسة مش منك، والزرار تحت بيبعت طلب للإدارة.'
+          : 'هيتم استرجاع البيانات المختارة واستبدال البيانات الحالية. هتتعمل نسخة من الوضع الحالي الأول باسم «قبل الاسترجاع».') + '</span></div>' +
       (list.length ? '<p class="bk-pick-h">اختر النسخة التي تريد استرجاعها:</p>' + rows
         : '<div class="bk-empty">' + ICON.cloudUp + '<b>مفيش نسخ محفوظة</b><p>اعمل نسخة الأول.</p></div>') +
       (list.length && !pv ? '<button class="bk-cta" data-bk="preview">' + ICON.sync + '<span>بدء الاسترجاع الآن</span></button>' : '') +
       confirmBox +
+    '</div>';
+  }
+
+  /* ---- المالك: نسخ كل الحسابات ---- */
+  function accountsCount() {
+    const a = S.accounts || [];
+    return a.filter(x => x.uid !== CTX.uid).length;
+  }
+
+  function viewAccounts() {
+    ensureAccounts();
+    const list = (S.accounts || []).filter(x => !x.self);
+    const rows = list.map(a =>
+      '<button class="bk-item bk-acc" data-bk="acc" data-id="' + esc(a.uid) + '" data-name="' + esc(a.name) + '">' +
+        '<span class="bk-acc-i">' + ICON.user + '</span>' +
+        '<span class="bk-acc-t"><b>' + esc(a.name) + '</b>' +
+          '<span>' + (a.phone ? esc(a.phone) + ' · ' : '') + arN(a.n, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة') + (a.last ? ' · ' + esc(fmtWhen(a.last.createdAt)) : '') + '</span></span>' +
+        '<span class="bk-item-ic">' + ICON.back + '</span>' +
+      '</button>').join('');
+    return '<div class="stack">' +
+      head('نسخ الحسابات التانية') +
+      '<p class="bk-sub">نسخ المشرفين وأولياء الأمور، كل حساب لوحده. الاسترجاع بيكتب على بيانات صاحب النسخة.</p>' +
+      '<button class="bk-cta" data-bk="bulk">' + ICON.cloudUp + '<span>اعمل نسخة لكل حساب دلوقتي</span></button>' +
+      (list.length ? rows : '<div class="bk-empty">' + ICON.users + '<b>مفيش نسخ لحسابات تانية</b><p>لسه محدش عمل نسخة — الزرار اللي فوق بيعمل نسخة لكل حساب مرة واحدة.</p></div>') +
+      '<p class="hint">حذف نسخة حساب تاني مش متاح من هنا: القواعد بتسمح لكل حساب بمساحة نسخه بس، والمالك بيقرا الكل.</p>' +
     '</div>';
   }
 
@@ -932,6 +1290,7 @@
       '</div>' +
       '<div class="bk-note">' + ICON.alert +
         '<span>مفيش سيرفر مجدول بيشتغل والتطبيق مقفول. النسخة التلقائية بتتعمل أول ما حد يفتح التطبيق بعد الميعاد المختار، ولو محدش فتح التطبيق في اليوم ده مفيش نسخة.</span></div>' +
+      (S.autoErr ? '<div class="bk-note bk-note--err">' + ICON.alert + '<span>' + esc(S.autoErr) + '</span></div>' : '') +
       '<p class="hint">' + (a.on ? 'النسخة التلقائية مفعّلة.' : 'النسخة التلقائية مش مفعّلة دلوقتي.') + '</p>' +
     '</div>';
   }
@@ -959,11 +1318,17 @@
     if (r.action === 'create') {
       body = '<b>اتعملت النسخة الاحتياطية</b><p>' + esc(fmtWhen(r.meta.createdAt)) + ' · ' + esc(fmtSize(r.meta.sizeBytes)) + '</p>' +
         '<p class="bk-done-c">' + esc(countsLine(r.meta.counts)) + '</p>';
+    } else if (r.action === 'bulk') {
+      body = '<b>اتعملت نسخة لكل حساب</b><p>' + arN(r.made, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة') +
+        ' من ' + arN(r.total, 'حساب واحد', 'حسابين', 'حسابات', 'حساب') + '</p>' +
+        (r.skipped ? '<p>اتخطى ' + arN(r.skipped, 'حساب واحد', 'حسابين', 'حسابات', 'حساب') + ' من غير بيانات.</p>' : '') +
+        (r.tooBig ? '<p class="bk-done-c">' + arN(r.tooBig, 'حساب واحد', 'حسابين', 'حسابات', 'حساب') + ' حجمه أكبر من الحد فمتعملوش نسخة.</p>' : '');
     } else {
-      body = '<b>تم الاسترجاع</b><p>' + (r.ops || 0) + ' عملية كتابة اتعملت</p>';
+      body = '<b>تم الاسترجاع</b><p>' + (r.ops || 0) + ' عملية كتابة اتعملت</p>' +
+        (S.asked && S.asked.length ? '<p class="bk-done-c">واتبعت طلب للإدارة عشان: ' + esc(S.asked.join('، ')) + '</p>' : '');
     }
     return '<div class="stack">' +
-      head(r.action === 'create' ? 'النسخة جاهزة' : 'تم الاسترجاع') +
+      head(r.action === 'create' ? 'النسخة جاهزة' : r.action === 'bulk' ? 'نسخ الحسابات' : 'تم الاسترجاع') +
       '<div class="bk-done"><div class="bk-done-i">' + ICON.check + '</div><div class="bk-done-b">' + body + '</div></div>' +
       '<button class="bk-cta" data-bk="hub"><span>تمام</span></button>' +
       '<button class="bk-row" data-bk="list">' + ICON.cloudUp + '<span class="bk-row-t">النسخ المحفوظة</span></button>' +
@@ -978,7 +1343,7 @@
     '</div>';
   }
 
-  let loading = { list: false, auto: false, log: false };
+  let loading = { list: false, auto: false, log: false, accounts: false };
   function ensureList() {
     if (S.list || loading.list) return;
     loading.list = true;
@@ -988,6 +1353,11 @@
     if (S.auto || loading.auto) return;
     loading.auto = true;
     loadAuto().then(() => { loading.auto = false; paint(); }).catch(() => { loading.auto = false; });
+  }
+  function ensureAccounts() {
+    if (S.accounts || loading.accounts) return;
+    loading.accounts = true;
+    loadAccounts().then(() => { loading.accounts = false; paint(); }).catch(() => { loading.accounts = false; });
   }
   function ensureLog() {
     if (S.log || loading.log) return;
@@ -1002,6 +1372,7 @@
       case 'create': return viewCreate();
       case 'list': return viewList();
       case 'restore': return viewRestore();
+      case 'accounts': return viewAccounts();
       case 'auto': return viewAuto();
       case 'log': return viewLog();
       case 'done': return viewDone();
@@ -1017,11 +1388,13 @@
     S.picked = id;
     S.preview = null;
     S.err = '';
+    if (S.screen === 'list') S.screen = 'restore';
     paint();
     try {
       const it = itemById(id);
       if (!it) return;
-      S.preview = await planRestore(it.payload || {});
+      const payload = await payloadOf(id);
+      S.preview = await planRestore(payload || {}, it.meta && it.meta.scope);
       paint();
     } catch (e) { S.err = errText(e); paint(); }
   }
@@ -1030,7 +1403,7 @@
     if (!S.picked) { toast('اختار نسخة الأول', true); return; }
     if (S.picked === 'file' && S.fileDoc) {
       try {
-        S.preview = await planRestore(S.fileDoc.payload || {});
+        S.preview = await planRestore(S.fileDoc.payload || {}, (S.fileDoc.meta && S.fileDoc.meta.scope) || CTX.role);
         paint();
       } catch (e) { S.err = errText(e); paint(); }
       return;
@@ -1046,7 +1419,8 @@
     }
     const it = itemById(S.picked);
     if (!it) return;
-    await runRestore(it.payload || {}, it.meta.scope, it.id, it.meta.label);
+    const payload = await payloadOf(it.id);
+    await runRestore(payload || {}, it.meta.scope, it.id, it.meta.label);
   }
 
   async function onFile(input) {
@@ -1057,7 +1431,7 @@
       S.fileDoc = doc;
       S.picked = 'file';
       S.screen = 'restore';
-      S.preview = await planRestore(doc.payload || {});
+      S.preview = await planRestore(doc.payload || {}, (doc.meta && doc.meta.scope) || CTX.role);
       paint();
       toast('الملف اتقرا: ' + (doc.meta && doc.meta.label ? doc.meta.label : 'نسخة'));
     } catch (e) {
@@ -1074,15 +1448,31 @@
     const act = el.getAttribute('data-bk');
     const id = el.getAttribute('data-id') || '';
     if (!act) return;
-    e.preventDefault();
+    /* الحقول نفسها (تشيك بوكس، سيليكت، ملف) لازم تاخد فعلها الطبيعي —
+       منع السلوك الافتراضي عليها كان بيقفل التوجل ومنتقي الملفات. */
+    const tag = (el.tagName || '').toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA' && tag !== 'LABEL') e.preventDefault();
 
     if (act === 'back') {
-      if (S.screen !== 'hub') { S.screen = 'hub'; S.preview = null; S.picked = null; S.more = ''; S.confirmDel = ''; paint(); }
+      if (S.screen !== 'hub' && isForeign()) { S.targetUid = ''; S.list = null; S.screen = 'accounts'; S.preview = null; S.picked = null; paint(); }
+      else if (S.screen !== 'hub') { S.screen = 'hub'; S.preview = null; S.picked = null; S.more = ''; S.confirmDel = ''; paint(); }
       else if (CTX.onExit) CTX.onExit();
       return;
     }
-    if (act === 'hub') { S.screen = 'hub'; S.preview = null; S.picked = null; S.result = null; paint(); return; }
+    if (act === 'hub') { S.screen = 'hub'; S.targetUid = ''; S.list = null; S.preview = null; S.picked = null; S.result = null; paint(); return; }
     if (act === 'create') { create('manual'); return; }
+    if (act === 'accounts') { S.screen = 'accounts'; S.targetUid = ''; S.groupFilter = ''; S.list = null; paint(); return; }
+    if (act === 'bulk') { bulkRun(); return; }
+    if (act === 'acc') {
+      const g = (S.accounts || []).filter(x => x.uid === id)[0] || {};
+      S.targetName = g.name || '';
+      if (g.self) { S.targetUid = CTX.uid; S.groupFilter = ''; }
+      else if (g.mine) { S.targetUid = ''; S.groupFilter = id; }
+      else { S.targetUid = id; S.groupFilter = ''; }
+      S.list = null; S.more = ''; S.confirmDel = ''; S.screen = 'list';
+      paint();
+      return;
+    }
     if (act === 'list') { S.screen = 'list'; S.more = ''; S.confirmDel = ''; paint(); return; }
     if (act === 'restore-list') { S.screen = 'restore'; S.preview = null; S.picked = null; paint(); return; }
     if (act === 'auto') { S.screen = 'auto'; paint(); return; }
@@ -1093,7 +1483,10 @@
     if (act === 'do-restore') { onDoRestore(); return; }
     if (act === 'download') {
       const it = itemById(id) || S.last || (S.list || [])[0];
-      if (it) downloadOne(it);
+      if (it) {
+        payloadOf(it.id).then(p => downloadOne({ id: it.id, meta: it.meta, payload: p || {} }))
+          .catch(e => toast(errText(e), true));
+      }
       return;
     }
     if (act === 'del') { S.confirmDel = id; paint(); return; }
@@ -1112,14 +1505,27 @@
     const act = el.getAttribute('data-bk');
     if (el.hasAttribute && el.hasAttribute('data-bk-file')) { onFile(el); return; }
     if (act === 'auto-on') {
-      saveAuto({ on: !!el.checked }).then(() => {
-        toast(el.checked ? 'النسخة التلقائية اتشغلت' : 'النسخة التلقائية اتقفلت');
+      const want = !!el.checked;
+      el.disabled = true;
+      saveAuto({ on: want }).then(() => {
+        el.disabled = false;
+        toast(want ? 'النسخة التلقائية اتشغلت' : 'النسخة التلقائية اتقفلت');
         paint();
-      }).catch(err => { el.checked = !el.checked; toast(errText(err), true); });
+      }).catch(err => {
+        el.disabled = false;
+        el.checked = !want;
+        S.autoErr = 'مش قادر أحفظ الإعداد: ' + errText(err);
+        toast(S.autoErr, true);
+        paint();
+      });
       return;
     }
     if (act === 'auto-hour') {
-      saveAuto({ hour: Number(el.value) }).then(() => paint()).catch(err => toast(errText(err), true));
+      saveAuto({ hour: Number(el.value) }).then(() => paint()).catch(err => {
+        S.autoErr = 'مش قادر أحفظ الميعاد: ' + errText(err);
+        toast(S.autoErr, true);
+        paint();
+      });
       return;
     }
   }
@@ -1143,6 +1549,8 @@
       loadList: loadList,
       loadLog: loadLog,
       bytesOf: bytesOf,
+      payloadOf: payloadOf,
+      shallowKeys: shallowKeys,
       remove: remove,
       downloadOne: downloadOne,
       state: S,

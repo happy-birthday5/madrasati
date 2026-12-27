@@ -349,6 +349,7 @@
     MISSING: 'اكتب رقم الهاتف وكود الدخول.',
     BLOCKED: 'الحساب ده موقوف. كلّم الإدارة.',
     OWNER_ONLY: 'الصلاحية دي للمالك بس.',
+    ENTRY_MISSING: 'الحركة مش موجودة، يمكن حد حذفها قبل كده. حدّث الصفحة وجرب تاني.',
     PERMISSION_DENIED: 'العملية دي مش مسموحة للحساب ده.',
     ADMIN_CODE_SHORT: 'كود المشرف لازم ٨ أرقام على الأقل.',
     PHONE_TAKEN: 'الرقم ده مسجل لمشرف تاني.',
@@ -1892,14 +1893,26 @@
   /* ---------------- دفتر الإضافات والخصومات: كل ولي أمر لوحده ----------------
      الحركة بتتخزن باسم الطالب (ledger/<sid>)، وولي الأمر هو العائلة — رقم واحد
      لكل ولاده. فالحركة تفضل مربوطة بالطالب زي ما هي، والتجميع هنا على ولي الأمر. */
-  function ledgerFamKey(st) {
-    const phone = MH.normPhone((st && (st.family || st.parentPhone)) || '');
-    return phone ? 'p:' + phone : 's:' + String((st && st.id) || '');
+  function ledgerFamKey(st, e) {
+    const phone = MH.normPhone((st && (st.family || st.parentPhone)) || (e && e.famKey) || (e && e.parentPhone) || '');
+    if (phone) return 'p:' + phone;
+    return 's:' + String((st && st.id) || (e && e.sid) || '');
   }
 
-  function ledgerFamName(st) {
-    const p = String((st && st.parentName) || '').trim();
-    return p || String((st && st.name) || 'ولي أمر');
+  /* الاسم بالترتيب المتفق عليه: الاسم المحفوظ جوه الحركة، وبعده سجل الطالب
+     اللي موجود دلوقتي، وأخيراً اسم محايد. عشان كده حذف الطالب أو ولي الأمر
+     مش بيضيّع الاسم من دفتر الفلوس. */
+  function ledgerFamName(st, e) {
+    const saved = String((e && e.parentName) || '').trim();
+    if (saved) return saved;
+    const live = String((st && st.parentName) || '').trim();
+    if (live) return live;
+    const kid = ledgerKidName(st, e);
+    return kid ? 'ولي أمر ' + kid.split(/\s+/)[0] : 'ولي أمر';
+  }
+
+  function ledgerKidName(st, e) {
+    return String((st && st.name) || (e && e.studentName) || '').trim();
   }
 
   /* نفس حارس الدفتر: حركة من غير طالب أو بمبلغ مش موجب مش حركة */
@@ -1912,20 +1925,21 @@
     const map = {};
     coll(state.ledger).forEach(box => reqList(box).forEach(e => {
       if (!ledgerOk(e)) return;
-      const st = students[e.sid] || { id: e.sid };
-      const key = ledgerFamKey(st);
+      const st = students[e.sid] || null;
+      const key = ledgerFamKey(st, e);
       let g = map[key];
       if (!g) {
         g = map[key] = {
           key: key,
-          name: ledgerFamName(st),
-          phone: MH.normPhone((st.family || st.parentPhone) || ''),
+          name: '',
+          phone: '',
           kids: [],
           list: []
         };
       }
       if (!g.kids.filter(k => k.sid === e.sid).length) {
-        g.kids.push({ sid: e.sid, name: String(st.name || '') });
+        const kid = ledgerKidName(st, e);
+        if (kid) g.kids.push({ sid: e.sid, name: kid });
       }
       g.list.push(e);
     }));
@@ -1938,8 +1952,12 @@
     });
     out.forEach(g => {
       g.list.sort((a, b) => (b.at || 0) - (a.at || 0));
+      const newest = g.list[0] || null;
+      const st = (newest && students[newest.sid]) || null;
+      g.name = ledgerFamName(st, newest);
+      g.phone = MH.normPhone((st && (st.family || st.parentPhone)) || (newest && (newest.famKey || newest.parentPhone)) || '');
       g.tot = ledgerTotals(g.list);
-      g.last = (g.list[0] && g.list[0].at) || 0;
+      g.last = (newest && newest.at) || 0;
       g.kidNames = (famKids[g.key] || []).filter(Boolean);
       if (!g.kidNames.length) g.kidNames = g.kids.map(k => k.name).filter(Boolean);
     });
@@ -1958,14 +1976,18 @@
   }
 
   function ledgerEntryRow(e) {
-    const st = (state.students || {})[e.sid] || {};
+    const st = (state.students || {})[e.sid] || null;
+    const kid = ledgerKidName(st, e);
     const by = String(e.byName || '').trim();
     return '<li class="card row">' +
       '<div class="grow"><div class="name nowrap">' + esc(e.reason || 'حركة') + '</div>' +
-        '<div class="sub nowrap">' + esc(st.name || e.sid) + (by ? ' · ' + esc(by) : '') + '</div>' +
+        '<div class="sub nowrap">' + esc(kid || 'طالب محذوف') + (by ? ' · ' + esc(by) : '') + '</div>' +
         '<div class="sub nowrap">' + esc(fmtWhen(e.at)) + '</div></div>' +
       '<span class="chip ' + (e.kind === 'add' ? 'chip--ok' : 'chip--warn') + '">' +
         esc(ledgerSigned(e)) + ' ج.م</span>' +
+      (state.isOwner
+        ? '<button class="icon-btn icon-btn--xs" type="button" data-act="ledger-del" data-id="' + esc(e.sid) + '" data-eid="' + esc(e.id) + '" title="حذف الحركة" aria-label="حذف الحركة">' + I.trash + '</button>'
+        : '') +
     '</li>';
   }
 
@@ -2241,7 +2263,7 @@
       return '<li class="card row row--pay">' +
         '<div class="avatar avatar--sm">' + esc(initial(s.name)) + '</div>' +
         '<div class="grow"><div class="name nowrap">' + esc(s.name) + '</div>' +
-          '<div class="sub nowrap">' + esc(payInfo(s) || (s.parentName || '—')) + '</div>' +
+          '<div class="sub nowrap">' + esc(payInfo(s) || s.parentName || storedParentName(s) || '—') + '</div>' +
           '<div class="sub nowrap">' + esc(feeOf(s)) + ' ج.م' +
             (hasOwnFee(s) ? '' : ' · افتراضي') + '</div></div>' +
         '<span class="chip ' + meta.cls + '">' + esc(meta.label) + '</span>' +
@@ -2428,6 +2450,13 @@
      المحادثة مفتاحها رقم ولي الأمر بعد التطبيع، مش الطالب:
      أخ وأخته على نفس الرقم = محادثة واحدة، وحذف طالب مش بيأثر على الشات. */
   function famOf(st) { return MH.normPhone((st && (st.family || st.parentPhone)) || ''); }
+
+  /* اسم ولي الأمر المحفوظ في محادثة العائلة — بيفضل موجود حتى لو سجل الطالب اتشال */
+  function storedParentName(st) {
+    const fam = famOf(st);
+    const meta = fam ? (((state.chats || {})[fam] || {}).meta || null) : null;
+    return String((meta && meta.parentName) || '').trim();
+  }
 
   function famGroups() {
     const out = {};
@@ -3603,7 +3632,7 @@
     const OWNER_ONLY = {
       'trip-new': 1, 'trip-edit': 1, 'trip-add-student': 1, 'trip-unassign': 1,
       'vehicle-new': 1, 'vehicle-edit': 1, 'del-student': 1, 'holiday-del': 1,
-      'admin-add': 1, 'admin-toggle': 1, 'admin-del': 1, 'pw-reset': 1
+      'admin-add': 1, 'admin-toggle': 1, 'admin-del': 1, 'pw-reset': 1, 'ledger-del': 1
     };
     if (OWNER_ONLY[act] && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
@@ -3769,6 +3798,29 @@
     }
     if (act === 'pay-reject') { openRejectSheet(el.dataset.gid); return; }
     if (act === 'ledger-new') { state.ledgerKind = 'add'; openLedgerSheet(); return; }
+    if (act === 'ledger-del') {
+      /* حذف حركة واحدة من الدفتر — المالك بس، والمنع الحقيقي في القواعد */
+      const sid = id;
+      const eid = el.dataset.eid;
+      const entry = reqList((state.ledger || {})[sid] || {}).filter(x => x.id === eid)[0];
+      if (!entry) return;
+      const st = (state.students || {})[entry.sid] || null;
+      const kid = ledgerKidName(st, entry) || 'الطالب';
+      const what = (entry.kind === 'deduct' ? 'خصم ' : 'إضافة ') + Math.abs(Number(entry.amount) || 0) + ' ج.م';
+      confirmSheet({
+        title: 'حذف الحركة؟',
+        body: what + ' («' + String(entry.reason || 'حركة') + '») هتتشال من حساب ' + kid +
+          ' خالص، وإجمالي المضاف والمخصوم والصافي هيتحسبوا من جديد.',
+        confirm: 'احذف الحركة',
+        danger: true,
+        onConfirm: async () => {
+          await state.backend.deleteLedgerEntry(sid, eid);
+          toast('اتحذفت الحركة');
+          render();
+        }
+      });
+      return;
+    }
     if (act === 'fee-edit') { openFeeSheet(id); return; }
     if (act === 'copy-fam-code') {
       const s = (state.students || {})[id] || {};
@@ -4328,7 +4380,16 @@
         return;
       }
       try {
-        await state.backend.addLedgerEntry(f.sid.value, state.ledgerKind || 'add', amt, f.reason.value, adminName());
+        const sid = f.sid.value;
+        const st = (state.students || {})[sid] || {};
+        /* الاسم بيتحفظ مع الحركة نفسها: الطالب أو ولي الأمر ممكن يتشال بعدين */
+        const snap = {
+          studentName: String(st.name || '').trim(),
+          parentName: String(st.parentName || '').trim(),
+          famKey: MH.normPhone(st.family || st.parentPhone || ''),
+          parentPhone: MH.normPhone(st.parentPhone || st.family || '')
+        };
+        await state.backend.addLedgerEntry(sid, state.ledgerKind || 'add', amt, f.reason.value, adminName(), snap);
         /* لو كنا جوه ولي أمر، نفضل عليه — حتى لو الحركة اتسجلت لطالب تاني */
         if (state.ledgerFam) state.ledgerFam = ledgerFamKey((state.students || {})[f.sid.value] || { id: f.sid.value });
         closeSheet();

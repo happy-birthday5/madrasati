@@ -1232,20 +1232,54 @@
       return out;
     }
 
-    /* دفتر مستقل تماماً عن الاشتراك: إضافة أو خصم على حساب الطالب */
-    async addLedgerEntry(sid, kind, amount, reason, byName) {
+    /* دفتر مستقل تماماً عن الاشتراك: إضافة أو خصم على حساب الطالب.
+       اسم الطالب واسم ولي الأمر بيتخزنوا مع الحركة نفسها، عشان لو الطالب
+       أو ولي الأمر اتشال من التطبيق بعدين، الحركة تفضل باسمها في الدفتر. */
+    async addLedgerEntry(sid, kind, amount, reason, byName, snap) {
       const k = kind === 'deduct' ? 'deduct' : 'add';
       const v = Math.abs(Number(amount || 0));
       if (!(v > 0) || v > 100000) throw new Error('AMOUNT_BAD');
       const why = String(reason || '').trim();
       if (why.length < 2) throw new Error('REASON_REQUIRED');
+      const names = await this._ledgerNames(sid, snap);
       const eid = this.db.ref('ledger/' + sid).push().key;
-      const entry = {
+      const entry = Object.assign({
         sid: sid, kind: k, amount: v, reason: why.slice(0, 200),
         at: Date.now(), byUid: this._uid(), byName: String(byName || 'الإدارة').slice(0, 60)
-      };
+      }, names);
       await this.db.ref('ledger/' + sid + '/' + eid).set(entry);
       return Object.assign({ id: eid }, entry);
+    }
+
+    /* الأسماء المحفوظة مع الحركة: سجل الطالب لو موجود، وإلا اللي جاي من الشاشة.
+       لو الاتنين مش موجودين، الحركة بتتسجل من غيرهم والواجهة بتتصرف. */
+    async _ledgerNames(sid, snap) {
+      const out = {};
+      const put = (key, val) => {
+        const s = String(val == null ? '' : val).trim();
+        if (s) out[key] = s.slice(0, 80);
+      };
+      let st = null;
+      /* سجل الطالب الكامل للمالك، ودليل الطلاب للمشرف */
+      try { st = await this.db.ref('students/' + sid).once('value').then(s => s.val()); } catch (e) { st = null; }
+      if (!st || !st.name) {
+        try { st = await this.db.ref('dir/' + sid).once('value').then(s => s.val()); } catch (e) { /* المشرف مش قادر يقرا */ }
+      }
+      snap = snap || {};
+      put('studentName', (st && st.name) || snap.studentName);
+      put('parentName', (st && st.parentName) || snap.parentName);
+      put('parentPhone', normPhone((st && (st.parentPhone || st.family)) || snap.parentPhone || ''));
+      put('famKey', normPhone((st && (st.family || st.parentPhone)) || snap.famKey || ''));
+      return out;
+    }
+
+    /* حذف حركة واحدة من الدفتر — للمالك بس، والمنع الحقيقي في القواعد */
+    async deleteLedgerEntry(sid, eid) {
+      const s = String(sid || '');
+      const e = String(eid || '');
+      if (!s || !e) throw new Error('ENTRY_MISSING');
+      await this.db.ref('ledger/' + s + '/' + e).remove();
+      return { sid: s, id: e };
     }
 
     /* قيمة اشتراك الطالب: بتتخزن على سجله، ومفيش قيمة ثابتة هنا */

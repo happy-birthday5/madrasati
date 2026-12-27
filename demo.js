@@ -902,7 +902,7 @@
       return { status: decision };
     }
 
-    async addLedgerEntry(sid, kind, amount, reason, byName) {
+    async addLedgerEntry(sid, kind, amount, reason, byName, snap) {
       const k = kind === 'deduct' ? 'deduct' : 'add';
       const v = Math.abs(Number(amount || 0));
       if (!(v > 0) || v > 100000) throw new Error('AMOUNT_BAD');
@@ -911,12 +911,27 @@
       this.store.ledger = this.store.ledger || {};
       this.store.ledger[sid] = this.store.ledger[sid] || {};
       const eid = 'e' + Date.now();
+      const st = (this.store.students || {})[sid] || {};
+      snap = snap || {};
       this.store.ledger[sid][eid] = {
         sid: sid, kind: k, amount: v, reason: why, at: Date.now(),
-        byUid: this.uid || 'demo-admin', byName: String(byName || 'الإدارة')
+        byUid: this.uid || 'demo-admin', byName: String(byName || 'الإدارة'),
+        studentName: String(st.name || snap.studentName || ''),
+        parentName: String(st.parentName || snap.parentName || ''),
+        parentPhone: String(st.parentPhone || snap.parentPhone || ''),
+        famKey: String(st.family || snap.famKey || '')
       };
       this._emit();
       return Object.assign({ id: eid }, this.store.ledger[sid][eid]);
+    }
+
+    async deleteLedgerEntry(sid, eid) {
+      const box = ((this.store.ledger || {})[sid]) || {};
+      if (!box[eid]) throw new Error('ENTRY_MISSING');
+      delete box[eid];
+      if (!Object.keys(box).length) delete this.store.ledger[sid];
+      this._emit();
+      return { sid: sid, id: eid };
     }
 
     async setStudentFee(sid, fee) {

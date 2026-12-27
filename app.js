@@ -46,6 +46,7 @@
     route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8.2 6h5.3A3.5 3.5 0 0 1 17 9.5v.5a3.5 3.5 0 0 1-3.5 3.5H10A3.5 3.5 0 0 0 6.5 17v.8"/></svg>',
     image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.2 3.2 2.8 2.6-2.3L20 17"/></svg>',
     pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-.8 5.2 3 2.6v1.4H13v6l-1 .8-1-.8v-6H6.8v-1.4l3-2.6z"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.2A2.2 2.2 0 0 1 5.2 7h1.3a1 1 0 0 0 .82-.43l.7-1.1A1 1 0 0 1 8.84 5h6.32a1 1 0 0 1 .82.47l.7 1.1A1 1 0 0 0 17.5 7h1.3A2.2 2.2 0 0 1 21 9.2v8.6A2.2 2.2 0 0 1 18.8 20H5.2A2.2 2.2 0 0 1 3 17.8z"/><circle cx="12" cy="13.4" r="3.3"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3.5v4M16 3.5v4"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
@@ -621,6 +622,7 @@
     qAnnAdmin: '',
     pendingAnn: null,
     pendingChat: null,
+    pendingGroup: null,
     viewingImg: null,
     lastAnnAt: 0,
     annsReady: false,
@@ -813,6 +815,7 @@
     state.chatSeen = {}; state.annSeen = null; state.openChat = null;
     state.openGroup = false; state.openAnnGroup = false;
     state.chatFam = ''; state.chatChild = '';
+    state.pendingGroup = null;
     state.annsReady = false; state.lastAnnAt = 0; state.lastMarkedAt = 0;
     state.settings = null; state.notifs = null; state.tripLog = null; state.alerts = null;
     state.pview = ''; state.parentTab = 'home';
@@ -1272,6 +1275,7 @@
         adminNav() +
       '</div>';
 
+    if (state.tab === 'chats' && state.openGroup) { hydrateGroupImages(); scrollBottom(); }
     if (state.tab === 'chats' && state.openChat) {
       const fam = state.openChat;
       markIncoming(fam, ((state.chats || {})[fam] || {}).messages, 'parent', true);
@@ -2461,6 +2465,63 @@
       '</button>';
   }
 
+  /* ---------------- photos in the admin group ----------------
+     Stored under media/adminGroup, not media/group: media/group holds the
+     announcement photos, which parents are allowed to read. Images load after
+     the render and are cached so a re-render does not refetch them. */
+  const mediaCache = {};
+
+  function msgImage(img) {
+    const path = String((img && img.path) || '');
+    if (!path) return '';
+    const data = mediaCache[path];
+    return '<button type="button" class="msg-img" data-act="img-open" data-path="' + esc(path) + '"' +
+      (data ? '' : ' data-need="1"') + ' title="افتح الصورة">' +
+      (data ? '<img src="' + esc(data) + '" alt="صورة">' : '<span class="msg-img-ph">' + I.image + '</span>') +
+      '</button>';
+  }
+
+  function paintImage(n, data) {
+    if (!n || !data || n.querySelector('img')) return;
+    const ph = n.querySelector('.msg-img-ph');
+    if (ph) ph.remove();
+    const im = document.createElement('img');
+    im.src = data;
+    im.alt = 'صورة';
+    n.appendChild(im);
+  }
+
+  async function hydrateGroupImages() {
+    const nodes = Array.prototype.slice.call(document.querySelectorAll('.msg-img[data-need]'));
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      const path = n.getAttribute('data-path');
+      if (!path) continue;
+      if (mediaCache[path]) { paintImage(n, mediaCache[path]); n.removeAttribute('data-need'); continue; }
+      n.removeAttribute('data-need');
+      try {
+        const data = await state.backend.getMedia(path);
+        if (data) { mediaCache[path] = data; paintImage(n, data); }
+        else { n.classList.add('msg-img--missing'); }
+      } catch (e) { n.classList.add('msg-img--missing'); }
+    }
+    /* a loaded photo makes the thread taller, so pin the view to the newest message again */
+    scrollBottom();
+  }
+
+  function openGroupImgSheet() {
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>إرسال صورة</h2>' +
+      '<p class="hint">الصورة بتتصغّر وبتتضغط قبل ما تتبعت، وبتظهر في الجروب مع الرسايل.</p>' +
+      '<div class="sheet-actions">' +
+        '<button class="btn btn--ghost btn--block" type="button" data-act="group-img-pick">' + I.image + ' اختار صورة من الجهاز</button>' +
+        '<button class="btn btn--primary btn--block" type="button" data-act="group-img-cam">' + I.camera + ' صوّر دلوقتي</button>' +
+        '<button class="btn btn--ghost btn--block" type="button" data-act="close-sheet">إلغاء</button>' +
+      '</div>'
+    );
+  }
+
   function viewAdminGroup() {
     const msgs = sortByAtDesc(coll(state.adminGroup)).reverse();
     const me = (state.auth && state.auth.uid) || '';
@@ -2477,16 +2538,21 @@
             const mine = m.byUid === me;
             return '<div class="bubble ' + (mine ? 'bubble--me' : 'bubble--them') + '">' +
               (mine ? '' : '<span class="bubble-name">' + esc(m.byName || 'الإدارة') + '</span>') +
-              '<span class="bubble-text">' + esc(m.text) + '</span>' +
+              (m.text ? '<span class="bubble-text">' + esc(m.text) + '</span>' : '') +
+              (m.img && m.img.path ? msgImage(m.img) : '') +
               '<span class="t">' + esc(fmtTime(m.at)) + '</span>' +
             '</div>';
           }).join('')
-            : '<div class="bubble bubble--system">لسه مفيش كلام. أي حاجة بينك وبين المشرفين اكتبها هنا.</div>') +
+            : '<div class="bubble bubble--system">لسه مفيش كلام. أي حاجة بينك وبين المشرفين اكتبها هنا، وتقدر تبعت صورة كمان.</div>') +
         '</div>' +
+        attachPill('group') +
         '<form class="chat-form" id="groupForm">' +
+          '<button type="button" class="attach-btn attach-btn--ico" data-act="group-img" title="صورة أو تصوير">' + I.image + '</button>' +
           '<input class="input" name="text" placeholder="اكتب للمشرفين…" autocomplete="off" maxlength="2000">' +
           '<button class="send-btn" type="submit" title="إرسال">' + I.send + '</button>' +
         '</form>' +
+        '<input type="file" accept="image/*" id="groupImgPick" hidden>' +
+        '<input type="file" accept="image/*" id="groupImgCam" capture="environment" hidden>' +
       '</div>' +
     '</div>';
   }
@@ -2908,7 +2974,7 @@
   ];
 
   function attachPill(kind) {
-    const p = kind === 'ann' ? state.pendingAnn : state.pendingChat;
+    const p = kind === 'ann' ? state.pendingAnn : (kind === 'group' ? state.pendingGroup : state.pendingChat);
     if (!p) return '';
     return '<div class="attach-pill">' + I.image + ' صورة مرفقة · ' +
       Math.max(1, Math.round(p.size / 1024)) + ' ك.ب' +
@@ -3801,6 +3867,7 @@
     }
     if (act === 'clear-img') {
       if (el.dataset.kind === 'ann') state.pendingAnn = null;
+      else if (el.dataset.kind === 'group') state.pendingGroup = null;
       else state.pendingChat = null;
       render();
       return;
@@ -3865,6 +3932,7 @@
     }
     if (act === 'anngroup-back') { state.openAnnGroup = false; render(); return; }
     if (act === 'group-back') { state.openGroup = false; render(); return; }
+    if (act === 'group-img') { openGroupImgSheet(); return; }
     if (act === 'pay-seg') { state.paySeg = id; state.ledgerFam = null; render(); return; }
     if (act === 'ledger-fam') { state.ledgerFam = id || null; render(); return; }
     if (act === 'ledger-back') { state.ledgerFam = null; render(); return; }
@@ -4148,12 +4216,14 @@
       e.preventDefault();
       const f = e.target;
       const txt = String(f.text.value || '').trim();
-      if (!txt) return;
+      const gimg = state.pendingGroup;
+      if (!txt && !gimg) return;
       const btn = f.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
       try {
-        await state.backend.sendAdminGroupMessage(txt, adminName());
+        await state.backend.sendAdminGroupMessage(txt, adminName(), { img: gimg });
         f.text.value = '';
+        state.pendingGroup = null;
         render();
       } catch (err) { toast(errText(err), true); }
       if (btn) btn.disabled = false;
@@ -4266,6 +4336,18 @@
       el.value = '';
       return;
     }
+    if (el.id === 'groupImgPick' || el.id === 'groupImgCam') {
+      const gfile = el.files && el.files[0];
+      if (!gfile) return;
+      try {
+        const gres = await compressImage(gfile);
+        state.pendingGroup = gres;
+        render();
+        toast('الصورة اتجهزت · ' + Math.max(1, Math.round(gres.size / 1024)) + ' ك.ب');
+      } catch (gerr) { toast(errText(gerr), true); render(); }
+      el.value = '';
+      return;
+    }
     if (el.id === 'annImg' || el.id === 'chatImg') {
       const file = el.files && el.files[0];
       if (!file) return;
@@ -4332,6 +4414,12 @@
     if (!el) return;
     const act = el.dataset.act;
     const id = el.dataset.id;
+    if (act === 'group-img-pick' || act === 'group-img-cam') {
+      closeSheet();
+      const inp = document.getElementById(act === 'group-img-pick' ? 'groupImgPick' : 'groupImgCam');
+      if (inp) inp.click();
+      return;
+    }
     if (act === 'del-student' && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
     if (act === 'ledger-kind') {

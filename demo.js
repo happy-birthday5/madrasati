@@ -854,15 +854,27 @@
     watchLedger(cb) { return this._watch('ledger', cb); }
     watchAdminGroup(cb) { return this._watch('adminGroup', cb); }
 
-    async sendAdminGroupMessage(text, byName) {
+    async sendAdminGroupMessage(text, byName, opts) {
+      opts = opts || {};
       const t = String(text || '').trim();
-      if (!t) throw new Error('EMPTY');
+      const hasImg = !!(opts.img && opts.img.data);
+      if (!t && !hasImg) throw new Error('EMPTY');
       this.store.adminGroup = this.store.adminGroup || {};
       const mid = 'g' + Date.now();
-      this.store.adminGroup[mid] = {
+      let img = null;
+      if (hasImg) {
+        this.store.media = this.store.media || {};
+        this.store.media.adminGroup = this.store.media.adminGroup || {};
+        const gid = 'g' + Date.now();
+        this.store.media.adminGroup[gid] = opts.img.data;
+        img = { path: 'media/adminGroup/' + gid, w: opts.img.w || 0, h: opts.img.h || 0, size: opts.img.size || 0 };
+      }
+      const entry = {
         text: t.slice(0, 2000), at: Date.now(),
         byUid: this.uid || 'demo-admin', byName: String(byName || 'الإدارة')
       };
+      if (img) entry.img = img;
+      this.store.adminGroup[mid] = entry;
       this._emit();
       return mid;
     }

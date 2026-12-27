@@ -2463,3 +2463,19 @@ html[data-theme="blue"] .admin{
 }
 .pin-strip-tag svg{ width:11px; height:11px; }
 .pin-strip + .chat-wrap{ height:calc(100dvh - 296px); }
+
+/* ---------- photos in the admin group ---------- */
+.msg-img{
+  display:block; margin:7px 0 2px; padding:0;
+  width:100%; max-width:220px;
+  border-radius:12px; overflow:hidden;
+  border:1px solid var(--line);
+  background:var(--tile-bg); cursor:pointer;
+}
+.msg-img img{ display:block; width:100%; height:auto; max-height:260px; object-fit:cover; }
+.msg-img-ph{ display:grid; place-items:center; width:100%; height:120px; color:var(--muted); }
+.msg-img-ph svg{ width:22px; height:22px; }
+.msg-img--missing{ display:none; }
+.bubble--me .msg-img{ border-color:rgba(0,0,0,.18); background:rgba(0,0,0,.10); }
+.chat-form .attach-btn--ico{ padding:0; }
+.chat-wrap > .attach-pill{ margin-top:0; margin-bottom:9px; }

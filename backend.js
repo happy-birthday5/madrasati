@@ -999,16 +999,35 @@
     watchAdminGroup(cb) { return this._watch('adminGroup', cb); }
 
     /* جروب الإدارة والمشرفين: القواعد بتفرض إن byUid هو الكاتب */
-    async sendAdminGroupMessage(text, byName) {
+    /* Photos go to media/adminGroup: parents have no read there, unlike
+       media/group which holds the announcement photos they must see. */
+    async sendAdminGroupMessage(text, byName, opts) {
+      opts = opts || {};
       const t = String(text || '').trim();
-      if (!t) throw new Error('EMPTY');
+      const hasImg = !!(opts.img && opts.img.data);
+      if (!t && !hasImg) throw new Error('EMPTY');
+
       const mid = this.db.ref('adminGroup').push().key;
-      await this.db.ref('adminGroup/' + mid).set({
+      let img = null;
+      if (hasImg) {
+        const mediaId = this.db.ref('media/adminGroup').push().key;
+        await this.db.ref('media/adminGroup/' + mediaId).set(opts.img.data);
+        img = {
+          path: 'media/adminGroup/' + mediaId,
+          w: Number(opts.img.w) || 0,
+          h: Number(opts.img.h) || 0,
+          size: Number(opts.img.size) || 0
+        };
+      }
+
+      const entry = {
         text: t.slice(0, 2000),
         at: Date.now(),
         byUid: this._uid(),
         byName: String(byName || 'الإدارة').slice(0, 80)
-      });
+      };
+      if (img) entry.img = img;
+      await this.db.ref('adminGroup/' + mid).set(entry);
       this._notifyPush('admingroup', mid);
       return mid;
     }

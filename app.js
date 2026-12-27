@@ -605,6 +605,8 @@
     students: null,
     anns: null,
     chats: null,
+    archive: null,
+    archiveView: null,
     chatSeen: {},
     annSeen: null,
     openChat: null,
@@ -768,6 +770,17 @@
     setTimeout(() => { refreshPushState(); }, 0);
     state.isOwner = !!(res && res.role === 'admin' && res.level === 'owner');
 
+    /* ولي أمر مقفول نهائياً: بنطلّعه بره فوراً وبنقولّه السبب على شاشة الدخول */
+    if (res && res.role === 'blockedParent') {
+      resetWatchers();
+      state._parentAttached = false;
+      state.loginError = 'حسابك في «' + APP + '» اتقفل بعد ما الطالب اتشال من الخدمة، ومش هتقدر تدخل تاني. لو ده حصل بالغلط كلّم الإدارة.';
+      state.auth = null;
+      try { state.backend.signOut(); } catch (e) {}
+      render();
+      return;
+    }
+
     if (res && res.role === 'admin') {
       splashAdmin();
       attachAdmin();
@@ -812,6 +825,7 @@
     const B = state.backend;
     if (B && B._clearRefs) B._clearRefs();
     state.students = null; state.anns = null; state.chats = null;
+    state.archive = null; state.archiveView = null;
     state.chatSeen = {}; state.annSeen = null; state.openChat = null;
     state.openGroup = false; state.openAnnGroup = false;
     state.chatFam = ''; state.chatChild = '';
@@ -855,6 +869,7 @@
     if (B.watchPayRequests) B.watchPayRequests(v => { state.payReq = v || {}; render(); });
     if (B.watchLedger) B.watchLedger(v => { state.ledger = v || {}; render(); });
     if (B.watchAdminGroup) B.watchAdminGroup(v => { state.adminGroup = v || {}; render(); });
+    if (state.isOwner && B.watchArchive) B.watchArchive(v => { state.archive = v || {}; render(); });
   }
 
   function attachParent(res) {
@@ -1012,6 +1027,7 @@
       if (a.role === 'admin') return renderAdmin();
       if (a.role === 'parent') return renderParent();
       if (a.role === 'blocked') return renderBlocked();
+      if (a.role === 'blockedParent') return renderBlockedParent();
       if (a.role === 'unclaimed') return renderClaim();
       if (a.role === 'orphan') return renderOrphan();
       return renderLogin();
@@ -1174,6 +1190,21 @@
           '<div style="margin-top:16px"><button class="btn btn--ghost btn--block" data-act="signout">خروج</button></div>' +
         '</div>' +
       '</div>';
+  }
+
+  /* ولي أمر اتشال مع طالبه: شاشة مقفولة، ومفيش أي بيانات بتترسم وراها */
+  function renderBlockedParent() {
+    document.body.classList.remove('is-admin');
+    appEl.innerHTML =
+      '<div class="login"><div class="brand">' +
+        '<div class="brand-mark">' + I.lock + '</div>' +
+        '<h1>' + esc(APP) + '</h1>' +
+        '<p>حسابك في «' + esc(APP) + '» اتقفل، ومش هتقدر تدخل تاني. لو ده حصل بالغلط، كلّم إدارة الخدمة.</p>' +
+        '<div class="stack" style="margin-top:18px">' +
+          '<button class="btn btn--ghost btn--block" data-act="signout">تسجيل الخروج</button>' +
+        '</div>' +
+      '</div></div>';
+    hideSplash();
   }
 
   function renderBlocked() {
@@ -1351,6 +1382,10 @@
     if (state.tab === 'students') return viewStudents();
     if (state.tab === 'payments') return viewPayments();
     if (state.tab === 'ann') return viewAnnChats();
+    if (state.tab === 'archive') {
+      if (!state.isOwner) return viewAdminHome();
+      return state.archiveView ? viewArchiveDetail(state.archiveView) : viewArchive();
+    }
     if (state.tab === 'chats') {
       if (state.openAnnGroup) return viewAnnGroup('anngroup-back', '');
       if (state.openGroup) return viewAdminGroup();
@@ -1519,11 +1554,107 @@
         (state.isOwner ? row('tab', 'reports', I.chart, 'التقارير والإحصائيات', '') : '') +
         row('tab', 'settings', I.gear, 'الإعدادات', '') +
         (state.isOwner ? row('tab', 'admins', I.users, 'المشرفين', (state.admins && Object.keys(state.admins).length) ? String(Object.keys(state.admins).length) : '') : '') +
+        (state.isOwner ? row('tab', 'archive', I.clock, 'الأرشيف', (state.archive && Object.keys(state.archive).length) ? String(Object.keys(state.archive).length) : '') : '') +
       '</div>' +
       '<div class="a-card a-menu">' +
         row('install-open', '', I.install, 'تثبيت التطبيق على الموبايل', '') +
         row('signout', '', I.logout, 'تسجيل الخروج', '') +
       '</div>' +
+    '</div>';
+  }
+
+  /* ---------------- الأرشيف (المالك بس) ----------------
+     كل طالب بيتحذف بيتحفظ هنا بملفه ومدفوعاته وحركاته وطلباته.
+     ده المكان اللي بترجع له لو عايز سجل دفع طالب اتشال. */
+  function archiveRows() {
+    return coll(state.archive || {}).sort((x, y) => ((y.meta && y.meta.archivedAt) || 0) - ((x.meta && x.meta.archivedAt) || 0));
+  }
+
+  function payMethodName(id) {
+    const hit = PAY_METHODS.filter(m => m.id === id)[0];
+    return hit ? hit.label : 'طريقة أخرى';
+  }
+
+  function viewArchive() {
+    const rows = archiveRows();
+    const items = rows.map(r => {
+      const m = r.meta || {};
+      return '<li class="a-row" data-act="archive-open" data-id="' + esc(r.id) + '">' +
+          '<div class="a-ava">' + esc(initial(m.name || '؟')) + '</div>' +
+          '<div class="a-row-t"><div class="a-name">' + esc(m.name || 'من غير اسم') + '</div>' +
+            '<div class="a-sub-t">' + esc(m.family || m.parentPhone || 'من غير رقم') + ' · ' +
+              'مدفوعات: ' + String(Number(m.paymentsCount) || 0) +
+              ((Number(m.ledgerCount) || 0) ? ' · حركات: ' + String(Number(m.ledgerCount)) : '') + '</div></div>' +
+          '<span class="a-tag a-tag--off">' + esc(shortWhen(m.archivedAt)) + '</span>' +
+        '</li>';
+    }).join('');
+
+    return '<div class="stack">' +
+      adminBack('الأرشيف') +
+      '<div class="notice">' + I.clock + '<span>الطلاب اللي اتحذفوا بيتحفظوا هنا بملفاتهم ومدفوعاتهم. مفيش حاجة بتضيع، وتقدر ترجّع أي طالب للقايمة النشطة.</span></div>' +
+      (rows.length ? '<ul class="a-list">' + items + '</ul>'
+        : '<div class="a-empty">' + I.clock + '<b>الأرشيف فاضي</b><p>أي طالب تحذفه هيتحفظ هنا هو ومدفوعاته.</p></div>') +
+    '</div>';
+  }
+
+  function viewArchiveDetail(sid) {
+    const rec = (state.archive || {})[sid];
+    if (!rec) return '<div class="stack">' + adminBack('الأرشيف') + '<div class="a-empty">' + I.clock + '<b>مش موجود في الأرشيف</b></div></div>';
+    const m = rec.meta || {};
+    const st = rec.student || {};
+    const pays = st.payments || {};
+    const payKeys = Object.keys(pays).sort();
+    const led = coll(rec.ledger || {}).sort((x, y) => (y.at || 0) - (x.at || 0));
+    const reqs = coll(rec.payRequests || {}).sort((x, y) => (y.at || 0) - (x.at || 0));
+
+    const payRows = payKeys.map(k => {
+      const p = pays[k] || {};
+      return '<li class="a-row"><div class="grow">' +
+          '<div class="a-name">' + esc(monthLabel(k)) + '</div>' +
+          '<div class="a-sub-t">' + (p.at ? esc(fmtWhen(p.at)) : 'من غير تاريخ') +
+            (p.by ? ' · ' + esc(p.by) : '') + '</div></div>' +
+          '<span class="a-tag ' + (p.paid ? 'a-tag--ok' : 'a-tag--off') + '">' +
+            esc(p.amount != null ? String(p.amount) + ' جنيه' : (p.paid ? 'مدفوع' : 'غير مدفوع')) + '</span>' +
+        '</li>';
+    }).join('');
+
+    const ledRows = led.map(e => {
+      const add = e.kind === 'add';
+      return '<li class="a-row"><div class="grow">' +
+          '<div class="a-name">' + esc(e.reason || (add ? 'إضافة' : 'خصم')) + '</div>' +
+          '<div class="a-sub-t">' + esc(fmtWhen(e.at)) + (e.byName ? ' · ' + esc(e.byName) : '') + '</div></div>' +
+          '<span class="a-tag ' + (add ? 'a-tag--ok' : 'a-tag--off') + '">' + (add ? '+' : '−') + esc(String(e.amount || 0)) + '</span>' +
+        '</li>';
+    }).join('');
+
+    const reqRows = reqs.map(r => {
+      const ok = r.status === 'approved';
+      return '<li class="a-row"><div class="grow">' +
+          '<div class="a-name">' + esc(String(r.amount || 0)) + ' جنيه</div>' +
+          '<div class="a-sub-t">' + esc(fmtWhen(r.at)) + ' · ' + esc(payMethodName(r.method)) +
+            (r.proof ? ' · فيها صورة' : '') + '</div></div>' +
+          '<span class="a-tag ' + (ok ? 'a-tag--ok' : (r.status === 'rejected' ? 'a-tag--off' : '')) + '">' +
+            esc(ok ? 'مؤكدة' : (r.status === 'rejected' ? 'مرفوضة' : 'منتظرة')) + '</span>' +
+        '</li>';
+    }).join('');
+
+    return '<div class="stack">' +
+      adminBack('الأرشيف') +
+      '<div class="a-card">' +
+        '<div class="row-top"><div class="a-name" style="font-size:17px">' + esc(m.name || 'من غير اسم') + '</div>' +
+          '<span class="a-tag a-tag--off">اتأرشف ' + esc(fmtWhen(m.archivedAt)) + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">ولي الأمر</span><span class="a-line-v">' + esc(m.parentName || '—') + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">رقم العائلة</span><span class="a-line-v">' + esc(m.family || m.parentPhone || '—') + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">الصف</span><span class="a-line-v">' + esc(m.grade || '—') + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">الاشتراك</span><span class="a-line-v">' + esc(m.fee != null ? String(m.fee) + ' جنيه' : '—') + '</span></div>' +
+        '<div class="a-line"><span class="a-line-l">اتأرشف بواسطة</span><span class="a-line-v">' + esc(m.archivedByName || 'الإدارة') + '</span></div>' +
+      '</div>' +
+      '<div class="a-card"><div class="card-title">' + I.cash + ' المدفوعات شهر بشهر</div>' +
+        (payKeys.length ? '<ul class="a-list a-list--flat">' + payRows + '</ul>' : '<p class="hint">مفيش مدفوعات مسجلة للطالب ده.</p>') +
+      '</div>' +
+      (ledRows ? '<div class="a-card"><div class="card-title">' + I.chart + ' حركات الحساب</div><ul class="a-list a-list--flat">' + ledRows + '</ul></div>' : '') +
+      (reqRows ? '<div class="a-card"><div class="card-title">' + I.cash + ' طلبات الدفع</div><ul class="a-list a-list--flat">' + reqRows + '</ul></div>' : '') +
+      '<button class="btn btn--ghost btn--block" data-act="archive-restore" data-id="' + esc(sid) + '">' + I.swap + ' رجّع الطالب للقايمة النشطة</button>' +
     '</div>';
   }
 
@@ -3933,6 +4064,24 @@
     if (act === 'anngroup-back') { state.openAnnGroup = false; render(); return; }
     if (act === 'group-back') { state.openGroup = false; render(); return; }
     if (act === 'group-img') { openGroupImgSheet(); return; }
+    if (act === 'archive-open') { state.archiveView = id; render(); return; }
+    if (act === 'archive-restore') {
+      const rec = (state.archive || {})[id];
+      const nm = (rec && rec.meta && rec.meta.name) || 'الطالب';
+      confirmSheet({
+        title: 'رجّع ' + nm + '؟',
+        body: 'هيرجع للقايمة النشطة بملفه ومدفوعاته وحركاته، وحساب ولي الأمر هيتفتح تاني.',
+        confirm: 'رجّعه',
+        onConfirm: async () => {
+          try {
+            await state.backend.restoreArchived(id);
+            state.archiveView = null;
+            toast('تم رجوع ' + nm);
+          } catch (err) { toast(errText(err), true); }
+        }
+      });
+      return;
+    }
     if (act === 'pay-seg') { state.paySeg = id; state.ledgerFam = null; render(); return; }
     if (act === 'ledger-fam') { state.ledgerFam = id || null; render(); return; }
     if (act === 'ledger-back') { state.ledgerFam = null; render(); return; }
@@ -4515,13 +4664,15 @@
       const st = (state.students || {})[id];
       if (!st) return;
       confirmSheet({
-        title: 'حذف ' + st.name + '؟',
-        body: 'هيتشال ملفه ومدفوعاته وربطه بحساب ولي الأمر. المحادثة ورسايلها بتفضل محفوظة زي ما هي.',
-        confirm: 'احذف الطالب',
+        title: 'حذف ' + st.name + ' وأرشفته؟',
+        body: 'الطالب هيتشال من قايمة الطلاب، لكن ملفه ومدفوعاته وحركاته وطلباته هتفضل محفوظة في «الأرشيف» وتقدر ترجّعه منها في أي وقت. وولي الأمر هيتقفل حسابه نهائياً ومش هيعرف يدخل التطبيق تاني.',
+        confirm: 'احذف وأرشف',
         danger: true,
         onConfirm: async () => {
-          await state.backend.deleteStudent(id);
-          toast('تم حذف ' + st.name);
+          try {
+            await state.backend.deleteStudent(id, { byName: adminName() });
+            toast('تم حذف ' + st.name + ' وأرشفته');
+          } catch (err) { toast(errText(err), true); }
         }
       });
       return;

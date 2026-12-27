@@ -240,6 +240,19 @@
         };
       }
 
+      /* ولي أمر اتشال نهائياً مع طالب: الحساب مرفوض من غير ما يشوف حاجة.
+         القواعد كمان بتمنعه من كل قراية، والفحص ده عشان يعرف السبب. */
+      let blockedRec = null;
+      try {
+        const bl = await this.db.ref('blockedUids/' + user.uid).get();
+        blockedRec = bl.exists() ? bl.val() : null;
+      } catch (e) { blockedRec = null; }
+      if (blockedRec) {
+        this.role = 'blockedParent';
+        this.level = null;
+        return { role: 'blockedParent', uid: user.uid, email: user.email || '', at: Number(blockedRec.at) || 0 };
+      }
+
       if (!adminUid) {
         return { role: 'unclaimed', uid: user.uid, email: user.email || '' };
       }
@@ -880,21 +893,75 @@
       return Object.assign({ sid: sid }, next);
     }
 
-    async deleteStudent(sid) {
+    /* الحذف بقى أرشفة: بناخد نسخة كاملة من الطالب ومدفوعاته وحركاته وطلباته
+       ونسجلها في archive/<sid>، وبعدها بنشيله من الطلبة النشطين زي الأول.
+       ولي الأمر بيتقفل نهائياً: blockedUids/<uid> عشان التطبيق يرفضه،
+       و blockedFams/<phone> عشان القواعد تمنع إن حد يعيد تسجيل نفس الرقم. */
+    async deleteStudent(sid, opts) {
+      opts = opts || {};
       let st = null;
       try {
         const s = await this.db.ref('students/' + sid).get();
         st = s.exists() ? s.val() : null;
       } catch (e) { st = null; }
 
+      let ledger = null, payReq = null;
+      try { const s = await this.db.ref('ledger/' + sid).get(); ledger = s.exists() ? s.val() : null; } catch (e) { ledger = null; }
+      try { const s = await this.db.ref('payRequests/' + sid).get(); payReq = s.exists() ? s.val() : null; } catch (e) { payReq = null; }
+
+      const famKey = normPhone((st && (st.family || st.parentPhone)) || '');
+      let famRec = null, famUid = '';
+      if (famKey) {
+        famRec = await this._family(famKey);
+        famUid = String((famRec && famRec.uid) || '');
+      }
+
+      const now = Date.now();
+      const payKeys = (st && st.payments) ? Object.keys(st.payments) : [];
+      const ledKeys = ledger ? Object.keys(ledger) : [];
+      const reqKeys = payReq ? Object.keys(payReq) : [];
+      const archive = {
+        meta: {
+          sid: sid,
+          name: String((st && st.name) || ''),
+          family: famKey,
+          parentName: String((st && st.parentName) || ''),
+          parentPhone: String((st && st.parentPhone) || ''),
+          grade: String((st && st.grade) || ''),
+          fee: (st && st.fee != null) ? st.fee : null,
+          archivedAt: now,
+          archivedBy: this._uid(),
+          archivedByName: String(opts.byName || '').slice(0, 80),
+          paymentsCount: payKeys.length,
+          ledgerCount: ledKeys.length,
+          requestsCount: reqKeys.length
+        },
+        student: st || null,
+        family: famRec || null,
+        ledger: ledger,
+        payRequests: payReq
+      };
+
+      const arcUpdates = {};
+      arcUpdates['archive/' + sid] = archive;
+      if (famUid) {
+        arcUpdates['blockedUids/' + famUid] = { fam: famKey, at: now, byUid: this._uid(), name: String((st && st.parentName) || '') };
+      }
+      if (famKey) {
+        arcUpdates['blockedFams/' + famKey] = { uid: famUid || null, at: now, byUid: this._uid(), sid: sid };
+      }
+
       /* المحادثة مش بتتمسح: مفتاحها العائلة مش الطالب، وطلب المستخدم إن الشات يفضل
          موجود وقابل للقراءة بعد حذف الطالب. سجل الطالب ومدفوعاته وربطه بس هما اللي بيشيلوا. */
       const updates = {};
+      Object.assign(updates, arcUpdates);
       updates['students/' + sid] = null;
       updates['dir/' + sid] = null;
       updates['seen/announcements/' + sid] = null;
       updates['notifications/' + sid] = null;
       updates['media/' + sid] = null;
+      updates['ledger/' + sid] = null;
+      updates['payRequests/' + sid] = null;
       /* أجهزة العائلة: من غير كده العائلة المحذوفة تفضل تستقبل كل إعلان */
       updates['tokens/' + sid] = null;
 
@@ -914,6 +981,40 @@
         }
       }
       await this.db.ref().update(updates);
+      return archive.meta;
+    }
+
+    watchArchive(cb) { return this._watch('archive', cb); }
+
+    /* رجوع الطالب من الأرشيف: بيمسح القفل عن ولي الأمر وبيرجع الملف والعائلة */
+    async restoreArchived(sid) {
+      const snap = await this.db.ref('archive/' + sid).get();
+      if (!snap.exists()) throw new Error('NOT_FOUND');
+      const rec = snap.val() || {};
+      const st = rec.student || null;
+      if (!st) throw new Error('NOT_FOUND');
+      const fam = rec.family || null;
+      const famKey = normPhone(st.family || st.parentPhone || '');
+      const uid = String((fam && fam.uid) || '');
+      const now = Date.now();
+
+      const updates = {};
+      updates['students/' + sid] = st;
+      updates['dir/' + sid] = { name: String(st.name || ''), at: now };
+      if (famKey && fam) {
+        updates['families/' + famKey] = fam;
+        updates['familyLinks/' + famKey] = { uid: fam.uid || '', at: now };
+        updates['blockedFams/' + famKey] = null;
+      }
+      if (uid) {
+        updates['uids/' + uid + '/' + sid] = true;
+        updates['blockedUids/' + uid] = null;
+      }
+      if (rec.ledger) updates['ledger/' + sid] = rec.ledger;
+      if (rec.payRequests) updates['payRequests/' + sid] = rec.payRequests;
+      updates['archive/' + sid] = null;
+      await this.db.ref().update(updates);
+      return true;
     }
 
     /* كود جديد للعائلة كلها: الكود القديم يبقى ملغي لكل الطلاب */

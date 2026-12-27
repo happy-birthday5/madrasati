@@ -256,6 +256,13 @@
       this.sid = null;
       this.uid = null;
       this._mode = params.get('as') || '';
+      /* عرض بس: ?blocked=1 بيسجّل قفل على عيلة الطالب عشان شاشة الرفض تتشاف */
+      if (params.get('blocked') === '1') {
+        const s0 = this.store.students[params.get('sid') || 's1'] || this.store.students.s1 || {};
+        const f0 = global.MH.normPhone(s0.family || s0.parentPhone || '');
+        this.store.blockedUids = this.store.blockedUids || {};
+        this.store.blockedUids['demo-uid-' + f0] = { fam: f0, at: Date.now(), byUid: 'demo-admin' };
+      }
       this._tab = params.get('tab') || '';
       this._chat = params.get('chat') === '1';
     }
@@ -278,6 +285,10 @@
           cb({ role: 'blocked', uid: 'demo-staff2', email: '' });
         } else if (mode === 'parent') {
           const sid = params.get('sid') || 's1';
+          const stx = this.store.students[sid] || this.store.students.s1 || {};
+          const famx = global.MH.normPhone(stx.family || stx.parentPhone || '');
+          const bu = (this.store.blockedUids || {})['demo-uid-' + famx];
+          if (bu) { this.role = 'blockedParent'; cb({ role: 'blockedParent', uid: 'demo-uid-' + famx, at: bu.at }); return; }
           const st = this.store.students[sid] || this.store.students.s1;
           const fam = (st && st.family) || '01012345678';
           const ids = Object.keys(this.store.students).filter(k => this.store.students[k].family === fam);
@@ -697,7 +708,61 @@
       return { code: code, uid: fam.uid };
     }
 
-    async deleteStudent(sid) {
+    async deleteStudent(sid, opts) {
+      opts = opts || {};
+      const st = (this.store.students || {})[sid] || null;
+      if (st) {
+        this.store.archive = this.store.archive || {};
+        const fam = (this.store.families || {})[global.MH.normPhone(st.family || st.parentPhone || '')] || null;
+        const now = Date.now();
+        this.store.archive[sid] = {
+          meta: {
+            sid: sid, name: st.name || '', family: global.MH.normPhone(st.family || st.parentPhone || ''),
+            parentName: st.parentName || '', parentPhone: st.parentPhone || '', grade: st.grade || '',
+            fee: st.fee == null ? null : st.fee, archivedAt: now,
+            archivedBy: this.uid || 'demo-admin', archivedByName: String(opts.byName || ''),
+            paymentsCount: st.payments ? Object.keys(st.payments).length : 0,
+            ledgerCount: ((this.store.ledger || {})[sid]) ? Object.keys(this.store.ledger[sid]).length : 0,
+            requestsCount: ((this.store.payRequests || {})[sid]) ? Object.keys(this.store.payRequests[sid]).length : 0
+          },
+          student: st, family: fam,
+          ledger: ((this.store.ledger || {})[sid]) || null,
+          payRequests: ((this.store.payRequests || {})[sid]) || null
+        };
+        const famKey = global.MH.normPhone(st.family || st.parentPhone || '');
+        const uid = fam && fam.uid ? fam.uid : '';
+        this.store.blockedUids = this.store.blockedUids || {};
+        this.store.blockedFams = this.store.blockedFams || {};
+        if (uid) this.store.blockedUids[uid] = { fam: famKey, at: now, byUid: this.uid || 'demo-admin' };
+        if (famKey) this.store.blockedFams[famKey] = { uid: uid || null, at: now, byUid: this.uid || 'demo-admin', sid: sid };
+        if (this.store.ledger) delete this.store.ledger[sid];
+        if (this.store.payRequests) delete this.store.payRequests[sid];
+      }
+      return this._demoDeleteStudent(sid);
+    }
+
+    watchArchive(cb) { return this._watch('archive', cb); }
+
+    async restoreArchived(sid) {
+      const rec = (this.store.archive || {})[sid];
+      if (!rec) throw new Error('NOT_FOUND');
+      this.store.students = this.store.students || {};
+      this.store.students[sid] = rec.student;
+      this.store.families = this.store.families || {};
+      const famKey = global.MH.normPhone(rec.student.family || rec.student.parentPhone || '');
+      if (rec.family) this.store.families[famKey] = rec.family;
+      if (this.store.blockedFams) delete this.store.blockedFams[famKey];
+      if (this.store.blockedUids && rec.family && rec.family.uid) delete this.store.blockedUids[rec.family.uid];
+      this.store.ledger = this.store.ledger || {};
+      if (rec.ledger) this.store.ledger[sid] = rec.ledger;
+      this.store.payRequests = this.store.payRequests || {};
+      if (rec.payRequests) this.store.payRequests[sid] = rec.payRequests;
+      delete this.store.archive[sid];
+      this._emit();
+      return true;
+    }
+
+    async _demoDeleteStudent(sid) {
       const st = this.store.students[sid];
       delete this.store.students[sid];
       /* المحادثة بتفضل: مفتاحها العائلة مش الطالب */

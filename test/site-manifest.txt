@@ -8,6 +8,8 @@
 # picker fix 2026-12-26 20:43 EET: nav bar clearance so the month picker is not covered
 # backup change 2026-12-27 14:18 EET: backup + restore screen for owner, staff and parent
 #   (backup.js + backup.css new, index.html loads them, service worker moves to v32)
+# backup fixes 2026-12-27 14:45 EET: auto toggle works (click handler no longer cancels
+#   form controls), 15 MB per copy, owner accounts screen, merge restore, 50 copies per account
 # baseline before the change: 6db2195af275a750c4c4a92ed22bd17253034d4f (v30)
 # service worker cache: madrasati-v32 (bumped for the backup shell; worker is network-first)
 #
@@ -17,8 +19,8 @@
 
 sha256                                                            bytes    file
 918b10df9c638a15a7d8e9e3dde8b7b28d3037911ae57185012a6253a6b44ca9   230537   app.js
-bbb4a40db5addb9f0c734cf53158f24708f68ada3cc239f9a6c023f4fff2d99c    56047   backup.js
-a70501283e2c9712973bcd92d8052d098af7272ea7c9ada8e26aa97d68034c72    11806   backup.css
+1b57d618ede499445148ed6d6241d601ca1f78bd299608d64529a8ff2be50ca6    78576   backup.js
+79d78f7c77ab31b761f07cde28d987e6ec17a5cbc65f3e678ff56170d539b600    13096   backup.css
 aa43df81c1e9587effd118629dca6c8a07a6321cc2e51e32200c9d1f8e0bed6f     1725   index.html
 aa3a8f32d4177e82e37d19946df76e60d9e71eed40c90bcf006c222b5a130ed2    75554   backend.js
 ec39a16ea3e037461e0225f45d044968e02288247ed72796f37c9d0b602ce99e    57901   demo.js
@@ -26,5 +28,5 @@ b091ac98f7ed0eb09d224c8dc970dc52ae03e9481f70ed62a499d2b2558be9c3    93761   styl
 e989d661dac3f3b537447d901b7e324eb1ccb6e157824ad3cb8b03c867fdd715     4426   sw-app.js
 6dd7a8fa6830cdeb3473b31b90e9747cd135ed291f33b308c2b12e6caa8a4945    12282   rules.json
 
-# upload for this change: backup.js, backup.css, index.html, app.js, sw-app.js, test/site-manifest.txt.
-# backend.js, demo.js, styles.css, rules.json unchanged by it.
+# upload for this change: backup.js, backup.css, test/site-manifest.txt.
+# app.js, index.html, sw-app.js, backend.js, demo.js, styles.css, rules.json unchanged by it.

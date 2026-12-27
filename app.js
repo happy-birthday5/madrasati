@@ -769,6 +769,9 @@
     state.auth = res;
     setTimeout(() => { refreshPushState(); }, 0);
     state.isOwner = !!(res && res.role === 'admin' && res.level === 'owner');
+    /* المشرف ليه نفس صلاحيات المالك في الشغل اليومي (طلاب، مدفوعات، دفتر، إعلانات، أرشيف).
+       اللي بيفضل للمالك بس: إدارة المشرفين، الإعدادات، النسخ الاحتياطي. */
+    state.canManage = state.isOwner || !!(res && res.role === 'admin' && res.level === 'staff');
 
     /* ولي أمر مقفول نهائياً: بنطلّعه بره فوراً وبنقولّه السبب على شاشة الدخول */
     if (res && res.role === 'blockedParent') {
@@ -844,8 +847,12 @@
     state._adminAttached = true;
 
     /* المشرف بيقرا «دليل» من غير أكواد؛ المالك بيقرا سجلات الطلاب نفسها */
-    if (state.isOwner) B.watchStudents(v => { state.students = v || {}; render(); });
+    if (state.canManage) B.watchStudents(v => { state.students = v || {}; render(); });
     else if (B.watchDir) B.watchDir(v => { state.students = v || {}; render(); });
+    /* المشرف: لو القواعد مش سامحة بقراءة سجلات الطلاب الكاملة، الدليل بيفضل يغذّي القايمة */
+    if (state.canManage && !state.isOwner && B.watchDir) {
+      B.watchDir(v => { state.students = Object.assign({}, v || {}, state.students || {}); render(); });
+    }
     B.watchAnnouncements(v => { state.anns = v || {}; render(); });
     B.watchSettings(v => { state.settings = v || {}; render(); });
     /* المحادثات مشتركة بين كل المشرفين النشطين زي المالك؛ البلاغات للمالك بس */
@@ -857,10 +864,10 @@
       B.watchAlerts(v => { state.alerts = v || {}; render(); });
       if (B.watchRequests) B.watchRequests(v => { state.requests = v || {}; render(); });
     }
-    if (state.isOwner && B.watchStaffCodes) {
+    if (state.canManage && B.watchStaffCodes) {
       B.watchStaffCodes(v => { state.staffCodes = v || {}; render(); });
     }
-    if (state.isOwner && B.watchFamilies) {
+    if (state.canManage && B.watchFamilies) {
       B.watchFamilies(v => { state.families = v || {}; render(); });
     }
     if (B.watchAdmins && state.auth && state.auth.level === 'owner') {
@@ -869,7 +876,7 @@
     if (B.watchPayRequests) B.watchPayRequests(v => { state.payReq = v || {}; render(); });
     if (B.watchLedger) B.watchLedger(v => { state.ledger = v || {}; render(); });
     if (B.watchAdminGroup) B.watchAdminGroup(v => { state.adminGroup = v || {}; render(); });
-    if (state.isOwner && B.watchArchive) B.watchArchive(v => { state.archive = v || {}; render(); });
+    if (state.canManage && B.watchArchive) B.watchArchive(v => { state.archive = v || {}; render(); });
   }
 
   function attachParent(res) {
@@ -1372,8 +1379,8 @@
   function adminBody() {
     /* التقارير للمالك بس (بتحسب من الأقساط والمدفوعات، والمشرف بيقرا «دليل» مفيهوش الأرقام دي).
        مركز الإشعارات مفتوح للمشرف: بيقرا المحادثات وعلامة «قريت» زي المالك. */
-    if (!state.isOwner && state.tab === 'reports') return viewAdminHome();
-    if (!state.isOwner && state.tab === 'ann') return viewAnnAdmin();
+    if (!state.canManage && state.tab === 'reports') return viewAdminHome();
+    if (!state.canManage && state.tab === 'ann') return viewAdminHome();
     if (state.studentView) return viewStudentDetail(state.studentView);
     if (state.tab === 'backup' && BK) return BK.html(bkCtx());
     if (state.tab === 'settings') return viewSettings();
@@ -1383,7 +1390,7 @@
     if (state.tab === 'payments') return viewPayments();
     if (state.tab === 'ann') return viewAnnChats();
     if (state.tab === 'archive') {
-      if (!state.isOwner) return viewAdminHome();
+      if (!state.canManage) return viewAdminHome();
       return state.archiveView ? viewArchiveDetail(state.archiveView) : viewArchive();
     }
     if (state.tab === 'chats') {
@@ -1471,7 +1478,7 @@
   }
 
   function viewStudentDetail(sid) {
-    if (!state.isOwner) return viewStaffStudent(sid);
+    if (!state.canManage) return viewStaffStudent(sid);
     const s = (state.students || {})[sid];
     if (!s) return adminBack('تفاصيل الطالب') + '<div class="a-empty">' + I.users + '<b>الطالب مش موجود</b></div>';
     const active = stuFilterOf(s) === 'active';
@@ -1549,12 +1556,12 @@
         row('tab', 'payments', I.cash, 'الاشتراكات والمدفوعات', countOf(coll(state.students).filter(s => !s.paid).length, 'studentNotPaid')) +
         row('tab', 'ann', I.megaphone, 'الإعلانات والمحادثات', countOf(coll(state.anns).length, 'ann')) +
         row('tab', 'chats', I.chat, 'المحادثات الخاصة', unread ? countOf(unread, 'chatNew') : '') +
-        (state.isOwner ? row('tab', 'requests', I.plus, 'طلبات الإضافة', (state.requests && Object.keys(state.requests).length) ? String(Object.keys(state.requests).length) : '') : '') +
-        (state.isOwner ? row('tab', 'notifs', I.bell, 'مركز الإشعارات', alertCount() ? countOf(alertCount(), 'msg') : '') : '') +
-        (state.isOwner ? row('tab', 'reports', I.chart, 'التقارير والإحصائيات', '') : '') +
+        (state.canManage ? row('tab', 'requests', I.plus, 'طلبات الإضافة', (state.requests && Object.keys(state.requests).length) ? String(Object.keys(state.requests).length) : '') : '') +
+        (state.canManage ? row('tab', 'notifs', I.bell, 'مركز الإشعارات', alertCount() ? countOf(alertCount(), 'msg') : '') : '') +
+        (state.canManage ? row('tab', 'reports', I.chart, 'التقارير والإحصائيات', '') : '') +
         row('tab', 'settings', I.gear, 'الإعدادات', '') +
-        (state.isOwner ? row('tab', 'admins', I.users, 'المشرفين', (state.admins && Object.keys(state.admins).length) ? String(Object.keys(state.admins).length) : '') : '') +
-        (state.isOwner ? row('tab', 'archive', I.clock, 'الأرشيف', (state.archive && Object.keys(state.archive).length) ? String(Object.keys(state.archive).length) : '') : '') +
+        (state.canManage ? row('tab', 'admins', I.users, 'المشرفين', (state.admins && Object.keys(state.admins).length) ? String(Object.keys(state.admins).length) : '') : '') +
+        (state.canManage ? row('tab', 'archive', I.clock, 'الأرشيف', (state.archive && Object.keys(state.archive).length) ? String(Object.keys(state.archive).length) : '') : '') +
       '</div>' +
       '<div class="a-card a-menu">' +
         row('install-open', '', I.install, 'تثبيت التطبيق على الموبايل', '') +
@@ -1834,7 +1841,7 @@
         quick('tab', 'students', I.users, 'إدارة الطلاب') +
         quick('tab', 'chats', I.chat, 'المحادثات') +
         quick('tab', 'payments', I.cash, 'الاشتراكات') +
-        (state.isOwner ? quick('tab', 'reports', I.chart, 'التقارير') : '') +
+        (state.canManage ? quick('tab', 'reports', I.chart, 'التقارير') : '') +
       '</div>' +
     '</div>';
   }
@@ -2123,7 +2130,7 @@
         '<div class="sub nowrap">' + esc(fmtWhen(e.at)) + '</div></div>' +
       '<span class="chip ' + (e.kind === 'add' ? 'chip--ok' : 'chip--warn') + '">' +
         esc(ledgerSigned(e)) + ' ج.م</span>' +
-      (state.isOwner
+      (state.canManage
         ? '<button class="icon-btn icon-btn--xs" type="button" data-act="ledger-del" data-id="' + esc(e.sid) + '" data-eid="' + esc(e.id) + '" title="حذف الحركة" aria-label="حذف الحركة">' + I.trash + '</button>'
         : '') +
     '</li>';
@@ -2424,7 +2431,7 @@
   function viewAnnAdmin() {
     /* المشرف بيشوف الإعلانات بس: النشر والحذف والتثبيت للمالك لحد ما يتقرر غير كده،
        والقواعد بترفض كتابة المشرف على announcements، فمينفعش نوريه خانة نشر ميتة. */
-    const canEdit = !!state.isOwner;
+    const canEdit = !!state.canManage;
     const q = state.qAnnAdmin || '';
     const nq = MH.normName(q);
     let list = sortByAtDesc(coll(state.anns));
@@ -3349,7 +3356,7 @@
 
   /* ---------------- الإعدادات ---------------- */
   function viewSettings() {
-    if (!state.isOwner) return viewStaffSettings();
+    if (!state.canManage) return viewStaffSettings();
     const s = state.settings || {};
     const sc = s.schedule || {};
     const sub = s.subscription || {};
@@ -3569,7 +3576,7 @@
 
   /* ---------------- المشرفين ---------------- */
   function viewAdmins() {
-    if (!state.isOwner) {
+    if (!state.canManage) {
       return adminBack('المشرفين', 'tab', 'more') + '<div class="a-empty">' + I.lock + '<b>الصفحة دي للمالك بس</b></div>';
     }
     const list = coll(state.admins).sort(byName);
@@ -3907,11 +3914,8 @@
     }
 
     /* أوامر المالك بس — الواجهة بس، والحماية الحقيقية في rules.json */
-    const OWNER_ONLY = {
-      'trip-new': 1, 'trip-edit': 1, 'trip-add-student': 1, 'trip-unassign': 1,
-      'vehicle-new': 1, 'vehicle-edit': 1, 'del-student': 1, 'holiday-del': 1,
-      'admin-add': 1, 'admin-toggle': 1, 'admin-del': 1, 'pw-reset': 1, 'ledger-del': 1
-    };
+    /* مفيش أمر بقى للمالك بس غير مفتاح الملكية نفسه (config/adminUid) ومحدش بيغيّره من الواجهة */
+    const OWNER_ONLY = {};
     if (OWNER_ONLY[act] && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
     if (act === 'login-mode') {
@@ -4169,7 +4173,7 @@
       catch (err) { toast(errText(err), true); }
       return;
     }
-    if (act === 'student-add') { if (state.isOwner) openStudentSheet(null); else openAddRequestSheet(); return; }
+    if (act === 'student-add') { if (state.canManage) openStudentSheet(null); else openAddRequestSheet(); return; }
     if (act === 'staff-pay') {
       const s = (state.students || {})[id] || {};
       try {
@@ -4286,7 +4290,7 @@
     }
     if (e.target.id === 'payReminderForm') {
       e.preventDefault();
-      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+      if (!state.canManage) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
       const f = e.target;
       const fromDay = Math.round(Number(f.querySelector('[name="fromDay"]').value));
       const toDay = Math.round(Number(f.querySelector('[name="toDay"]').value));
@@ -4322,7 +4326,7 @@
     }
     if (e.target.id === 'settingsForm') {
       e.preventDefault();
-      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+      if (!state.canManage) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
       const f = e.target;
       const btn = f.querySelector('button[type="submit"]');
       const days = Array.from(f.querySelectorAll('input[name="day"]:checked')).map(i => Number(i.value));
@@ -4353,7 +4357,7 @@
     }
     if (e.target.id === 'holidayForm') {
       e.preventDefault();
-      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+      if (!state.canManage) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
       const f = e.target;
       const d = String(f.date.value || '').trim();
       const label = String(f.label.value || '').trim();
@@ -4574,7 +4578,7 @@
       if (inp) inp.click();
       return;
     }
-    if (act === 'del-student' && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+    if (act === 'del-student' && !state.canManage) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
     if (act === 'ledger-kind') {
       state.ledgerKind = id === 'deduct' ? 'deduct' : 'add';
@@ -4824,7 +4828,7 @@
     if (act === 'ann-seg') { state.annSeg = id; state.openChat = null; render(); return; }
     if (act === 'report-detail') { openReportDetail(); return; }
     if (act === 'pw-change') {
-      if (!state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+      if (!state.canManage) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
       openPwSheet();
       return;
     }

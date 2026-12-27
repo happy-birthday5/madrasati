@@ -590,6 +590,7 @@
     ledgerFam: null,
     adminGroup: null,
     openGroup: false,
+    openAnnGroup: false,
     pendingProof: null,
     payGid: null,
     theme: 'gold',
@@ -810,6 +811,7 @@
     if (B && B._clearRefs) B._clearRefs();
     state.students = null; state.anns = null; state.chats = null;
     state.chatSeen = {}; state.annSeen = null; state.openChat = null;
+    state.openGroup = false; state.openAnnGroup = false;
     state.chatFam = ''; state.chatChild = '';
     state.annsReady = false; state.lastAnnAt = 0; state.lastMarkedAt = 0;
     state.settings = null; state.notifs = null; state.tripLog = null; state.alerts = null;
@@ -1346,6 +1348,7 @@
     if (state.tab === 'payments') return viewPayments();
     if (state.tab === 'ann') return viewAnnChats();
     if (state.tab === 'chats') {
+      if (state.openAnnGroup) return viewAnnGroup('anngroup-back', '');
       if (state.openGroup) return viewAdminGroup();
       return state.openChat ? viewAdminThread(state.openChat) : viewChatList();
     }
@@ -2354,38 +2357,110 @@
         (r.meta.unread ? '<span class="badge">' + r.meta.unread + '</span>' : '') +
       '</li>').join('');
 
-    /* جروب الإدارة والمشرفين: صف مستقل فوق إعلانات المدرسة */
-    const grpMsgs = sortByAtDesc(coll(state.adminGroup));
-    const grpLast = grpMsgs[0];
-    const adminGroupRow =
-      '<li class="card row row--tap" data-act="group-open">' +
-        '<div class="avatar">' + I.lock + '</div>' +
-        '<div class="grow"><div class="row-top"><div class="name">جروب الإدارة</div>' +
-          (grpLast ? '<span class="when">' + esc(shortWhen(grpLast.at)) + '</span>' : '') + '</div>' +
-          '<div class="sub nowrap">' + (grpLast
-            ? esc(grpLast.byName || 'الإدارة') + ': ' + esc(String(grpLast.text || '').replace(/\s+/g, ' ').slice(0, 60))
-            : 'بينك وبين المشرفين بس — أولياء الأمور مش بيشوفوه') + '</div></div>' +
-      '</li>';
-
-    /* الجروب في أول القائمة للمالك والمشرف: نفس شاشة الإعلانات الموجودة، مش نسخة تانية.
-       المشرف بيدخل على viewAnnAdmin من adminBody، والقراءة متاحة له في القواعد. */
-    const groupRow = '<li class="card row row--tap" data-act="tab" data-id="ann">' +
-        '<div class="avatar">' + I.megaphone + '</div>' +
-        '<div class="grow"><div class="row-top"><div class="name">الجروب</div></div>' +
-          '<div class="sub nowrap">إعلانات المدرسة لكل أولياء الأمور</div></div>' +
-      '</li>';
-
-    const alertsHtml = '';
-
     return '<div class="stack">' +
-      alertsHtml +
       '<div class="notice">' + I.chat + '<span>لكل ولي أمر محادثة واحدة لكل أولاده على نفس الرقم، ومحادثة ولي أمر تانية مش بتظهر له. فريق الإدارة، يعني المالك والمشرفين اللي معاهم صلاحية، بيشوفوا كل المحادثات من صندوق الإدارة.</span></div>' +
-      (rows.length ? '<ul class="list">' + adminGroupRow + groupRow + items + '</ul>'
+      pinnedConvs() +
+      '<div class="sect-head"><b>محادثات أولياء الأمور</b>' +
+        (rows.length ? '<span class="chip chip--mute">' + rows.length + '</span>' : '') + '</div>' +
+      (rows.length ? '<ul class="list">' + items + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.chat + '</div><b>مفيش أولياء أمور لسه</b><p>ضيف طالب الأول.</p></div>') +
       '</div>';
   }
 
-  /* ---------------- جروب الإدارة والمشرفين ---------------- */
+  /* ---------------- المحادثتان المثبتتان ----------------
+     جروب الإدارة: المالك والمشرفين النشطين بس. القواعد بتمنع ولي الأمر من
+     قراءته (adminGroup .read بيسأل عن المالك أو مشرف نشط)، والصف ده مش
+     بيترسم لولي الأمر أصلاً.
+     جروب الإعلانات: لكل اللي بيشوف الإعلانات — المالك والمشرفين وأولياء الأمور.
+     بيقرا نفس node الإعلانات، فالإعلان الجديد بيظهر فيه على طول. */
+  function pinnedRow(act, icon, name, sub, when) {
+    return '<li class="card row row--tap row--pin" data-act="' + act + '">' +
+        '<div class="avatar avatar--pin">' + icon + '</div>' +
+        '<div class="grow">' +
+          '<div class="row-top"><div class="name nowrap">' + esc(name) + '</div>' +
+            (when ? '<span class="when">' + esc(when) + '</span>' : '') + '</div>' +
+          '<div class="sub nowrap">' + esc(sub) + '</div>' +
+        '</div>' +
+      '</li>';
+  }
+
+  /* نفس الصفين دايماً، حتى لو فاضيين، وحتى لو مفيش ولا محادثة ولي أمر */
+  function pinnedConvs() {
+    const grpLast = sortByAtDesc(coll(state.adminGroup))[0] || null;
+    const anns = sortByAtDesc(coll(state.anns));
+    const annLast = anns[0] || null;
+
+    const grpSub = grpLast
+      ? String(grpLast.byName || 'الإدارة') + ': ' + String(grpLast.text || '').replace(/\s+/g, ' ')
+      : 'بينك وبين المشرفين بس — أولياء الأمور مش بيشوفوه';
+    const annSub = annLast
+      ? annAuthor(annLast) + ': ' + String(annLast.text || 'إعلان بصورة').replace(/\s+/g, ' ')
+      : 'إعلانات المدرسة لكل أولياء الأمور — مفيش إعلانات لسه';
+
+    return '<div class="pin-block">' +
+        '<div class="pin-lbl">' + I.pin + ' مثبّت في الأعلى</div>' +
+        '<ul class="list">' +
+          pinnedRow('group-open', I.lock, 'جروب الإدارة', grpSub, grpLast ? shortWhen(grpLast.at) : '') +
+          pinnedRow('anngroup-open', I.megaphone, 'جروب الإعلانات', annSub, annLast ? shortWhen(annLast.at) : '') +
+        '</ul>' +
+      '</div>';
+  }
+
+  /* جروب الإعلانات في شكل محادثة: نفس إعلانات المدرسة، الأحدث فوق،
+     وكل إعلان رسالة من صاحبه (أو «الإدارة»). للقراءة بس — النشر من تاب الإعلانات. */
+  function viewAnnGroup(backAct, backId) {
+    const all = sortByAtDesc(coll(state.anns));   /* الأحدث الأول */
+    const bubbles = all.length
+      ? all.map(a =>
+          '<div class="bubble bubble--them bubble--ann">' +
+            '<span class="bubble-name">' + esc(annAuthor(a)) + '</span>' +
+            (a.important ? '<span class="urgent-tag">إعلان مهم</span>' : '') +
+            (a.text ? '<span class="bubble-text">' + esc(a.text) + '</span>' : '') +
+            (a.img && a.img.path ? imgChip(a.img.path) : '') +
+            '<span class="t">' + esc(fmtWhen(a.at)) + '</span>' +
+          '</div>').join('')
+      : '<div class="bubble bubble--system">مفيش إعلانات لسه. أول ما الإدارة تنشر حاجة هتلاقيها هنا.</div>';
+
+    const adminView = !!(state.auth && state.auth.role === 'admin');
+    const foot = adminView
+      ? '<div class="ann-group-foot"><span>للنشر، انشر إعلان من تاب الإعلانات.</span>' +
+          '<button class="btn btn--ghost btn--sm" data-act="tab" data-id="ann">' + I.megaphone + ' الإعلانات</button></div>'
+      : '<div class="ann-group-foot"><span>الجروب للقراءة فقط. أي استفسار ابعته للإدارة.</span>' +
+          '<button class="btn btn--ghost btn--sm" data-act="ptab" data-id="chat">' + I.chat + ' كلّم الإدارة</button></div>';
+
+    return '<div class="thread">' +
+      '<div class="thread-head">' +
+        '<button class="icon-btn" data-act="' + backAct + '" data-id="' + esc(backId || '') + '" title="رجوع">' + I.back + '</button>' +
+        '<div class="avatar avatar--sm">' + I.megaphone + '</div>' +
+        '<div class="grow"><div class="name">جروب الإعلانات</div>' +
+          '<div class="sub">إعلانات المدرسة — الأحدث فوق</div></div>' +
+      '</div>' +
+      '<div class="chat-wrap chat-wrap--ann">' +
+        '<div class="bubbles">' + bubbles + '</div>' +
+        foot +
+      '</div>' +
+    '</div>';
+  }
+
+  /* شريط مثبت في تاب المحادثات عند ولي الأمر: جروب الإعلانات بس.
+     جروب الإدارة مش بيترسم لولي الأمر خالص. */
+  function parentPinStrip() {
+    const anns = sortByAtDesc(coll(state.anns));
+    const last = anns[0] || null;
+    const seen = state.annSeen || 0;
+    const unread = anns.filter(a => (a.at || 0) > seen).length;
+    const sub = last
+      ? annAuthor(last) + ': ' + String(last.text || 'إعلان بصورة').replace(/\s+/g, ' ')
+      : 'مفيش إعلانات لسه';
+    return '<button type="button" class="pin-strip" data-act="pview" data-id="anngroup">' +
+        '<span class="pin-strip-ico">' + I.megaphone + '</span>' +
+        '<span class="pin-strip-t"><b>جروب الإعلانات</b><span>' + esc(sub) + '</span></span>' +
+        (unread
+          ? '<span class="badge">' + (unread > 9 ? '9+' : unread) + '</span>'
+          : '<span class="pin-strip-tag">' + I.pin + ' مثبّت</span>') +
+      '</button>';
+  }
+
   function viewAdminGroup() {
     const msgs = sortByAtDesc(coll(state.adminGroup)).reverse();
     const me = (state.auth && state.auth.uid) || '';
@@ -2655,11 +2730,12 @@
     const unread = parentUnread();
 
     let body;
-    if (state.pview === 'notif') body = viewParentNotif(st);
+    if (state.pview === 'anngroup') body = viewAnnGroup('pview', '');
+    else if (state.pview === 'notif') body = viewParentNotif(st);
     else if (state.pview === 'schedule') body = viewParentSchedule();
     else if (state.pview === 'sub') body = viewParentSub(st);
     else if (state.pview === 'backup' && BK) body = BK.html(bkCtx());
-    else if (state.parentTab === 'chat') body = viewParentChat(state.chatFam || famOf(st));
+    else if (state.parentTab === 'chat') body = parentPinStrip() + viewParentChat(state.chatFam || famOf(st));
     else if (state.parentTab === 'group') body = viewParentGroup(st);
     else if (state.parentTab === 'me') body = viewParentMe(st, sid);
     else body = viewParentHome(st);
@@ -3682,6 +3758,8 @@
     if (act === 'tab') {
       state.tab = id;
       state.openChat = null;
+      state.openGroup = false;
+      state.openAnnGroup = false;
       state.tripView = '';
       state.vehiclesOpen = false;
       state.studentView = null;
@@ -3776,7 +3854,16 @@
       } catch (err) { toast(errText(err), true); }
       return;
     }
-    if (act === 'group-open') { state.openGroup = true; state.openChat = null; render(); return; }
+    if (act === 'group-open') {
+      /* جروب الإدارة للمالك والمشرفين بس. القواعد بتمنع ولي الأمر من قراءته،
+         وده حاجز زيادة في الواجهة فوق منع القواعد. */
+      if (!(state.auth && state.auth.role === 'admin')) return;
+      state.openGroup = true; state.openAnnGroup = false; state.openChat = null; render(); return;
+    }
+    if (act === 'anngroup-open') {
+      state.openAnnGroup = true; state.openGroup = false; state.openChat = null; render(); return;
+    }
+    if (act === 'anngroup-back') { state.openAnnGroup = false; render(); return; }
     if (act === 'group-back') { state.openGroup = false; render(); return; }
     if (act === 'pay-seg') { state.paySeg = id; state.ledgerFam = null; render(); return; }
     if (act === 'ledger-fam') { state.ledgerFam = id || null; render(); return; }

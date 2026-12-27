@@ -1821,7 +1821,7 @@
       '<div class="a-hello">' +
         '<div class="a-ava a-ava--ring">' + esc(initial(adminName())) + '</div>' +
         '<div class="grow"><div class="a-hello-hi">' + (hasAdminName() ? 'مرحبا ' + esc(adminName()) : 'مرحبا بك') + '</div>' +
-          '<div class="a-hello-sub">مدير المدرسة</div></div>' +
+          '<div class="a-hello-sub">' + (state.isOwner ? 'مدير المدرسة' : 'مشرف') + '</div></div>' +
       '</div>' +
       '<div class="a-tiles">' +
         tile(I.users, students.length, 'إجمالي الطلاب', '', 'tab', 'students') +
@@ -2405,7 +2405,9 @@
           '<div class="sub nowrap">' + esc(feeOf(s)) + ' ج.م' +
             (hasOwnFee(s) ? '' : ' · افتراضي') + '</div></div>' +
         '<span class="chip ' + meta.cls + '">' + esc(meta.label) + '</span>' +
-        '<label class="switch"><input type="checkbox" data-act="pay-toggle" data-id="' + s.id + '"' + (s.paid ? ' checked' : '') + '><span></span></label>' +
+        (state.isOwner
+          ? '<label class="switch"><input type="checkbox" data-act="pay-toggle" data-id="' + s.id + '"' + (s.paid ? ' checked' : '') + '><span></span></label>'
+          : '<label class="switch switch--off" title="تسجيل الدفع للمالك بس"><input type="checkbox" disabled' + (s.paid ? ' checked' : '') + '><span></span></label>') +
       '</li>';
     }).join('');
 
@@ -2415,13 +2417,19 @@
         '<div class="stat card stat--warn"><b>' + unpaid.length + '</b><span>لم يُدفع</span></div>' +
         '<div class="stat card"><b>' + all.length + '</b><span>الإجمالي</span></div>' +
       '</div>' +
-      '<p class="hint">شهر <b>' + esc(monthLabel(monthKey())) + '</b> — دوس على المفتاح لتسجيل الدفع. كل تغيير بيتسجل في سجل المدفوعات عند ولي الأمر، وبيوصل له إشعار.</p>' +
+      '<p class="hint">شهر <b>' + esc(monthLabel(monthKey())) + '</b> — ' +
+        (state.isOwner
+          ? 'دوس على المفتاح لتسجيل الدفع. كل تغيير بيتسجل في سجل المدفوعات عند ولي الأمر، وبيوصل له إشعار.'
+          : 'تسجيل الدفع بيد المالك، وإنت بتشوف الحالة بس.') + '</p>' +
       (all.length ? '<ul class="list">' + rows + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.cash + '</div><b>مفيش طلاب لسه</b><p>ضيف طلاب من تاب الطلاب الأول.</p></div>') +
       '</div>';
   }
 
   function viewAnnAdmin() {
+    /* المشرف بيشوف الإعلانات بس: النشر والحذف والتثبيت للمالك لحد ما يتقرر غير كده،
+       والقواعد بترفض كتابة المشرف على announcements، فمينفعش نوريه خانة نشر ميتة. */
+    const canEdit = !!state.isOwner;
     const q = state.qAnnAdmin || '';
     const nq = MH.normName(q);
     let list = sortByAtDesc(coll(state.anns));
@@ -2429,32 +2437,34 @@
 
     const items = list.map(a =>
       '<li class="card ann' + (a.important ? ' ann--imp' : '') + '">' +
-        '<div class="ann-tools">' +
+        (canEdit ? '<div class="ann-tools">' +
           '<button class="icon-btn icon-btn--xs' + (a.pinned ? ' on' : '') + '" data-act="ann-pin" data-id="' + a.id + '" title="' + (a.pinned ? 'إلغاء التثبيت' : 'تثبيت في الأعلى') + '">' + I.pin + '</button>' +
           '<button class="icon-btn icon-btn--xs' + (a.important ? ' on' : '') + '" data-act="ann-imp" data-id="' + a.id + '" title="إعلان مهم">' + I.alert + '</button>' +
           '<button class="icon-btn icon-btn--xs" data-act="ann-del" data-id="' + a.id + '" title="حذف">' + I.trash + '</button>' +
-        '</div>' +
+        '</div>' : '') +
         (a.pinned ? '<span class="pin-badge">' + I.pin + ' مثبّت</span>' : '') +
         annInner(a) +
       '</li>').join('');
 
     return '<div class="stack">' +
-      '<form class="card composer" id="annForm">' +
-        '<textarea class="textarea" name="text" placeholder="اكتب إعلان لكل أولياء الأمور…" maxlength="2000"></textarea>' +
-        '<div class="composer-row">' +
-          '<label class="btn btn--ghost btn--sm attach-btn">' + I.image + ' صورة' +
-            '<input type="file" accept="image/*" id="annImg" hidden></label>' +
-          '<label class="chk"><input type="checkbox" name="important"><span>إعلان مهم</span></label>' +
-          '<button class="btn btn--primary btn--sm" type="submit">نشر</button>' +
-        '</div>' +
-        attachPill('ann') +
-      '</form>' +
+      (canEdit
+        ? '<form class="card composer" id="annForm">' +
+            '<textarea class="textarea" name="text" placeholder="اكتب إعلان لكل أولياء الأمور…" maxlength="2000"></textarea>' +
+            '<div class="composer-row">' +
+              '<label class="btn btn--ghost btn--sm attach-btn">' + I.image + ' صورة' +
+                '<input type="file" accept="image/*" id="annImg" hidden></label>' +
+              '<label class="chk"><input type="checkbox" name="important"><span>إعلان مهم</span></label>' +
+              '<button class="btn btn--primary btn--sm" type="submit">نشر</button>' +
+            '</div>' +
+            attachPill('ann') +
+          '</form>'
+        : '<p class="hint">الإعلانات بيكتبها المالك. إنت بتشوفها هنا للقراءة بس.</p>') +
       '<div class="card searchbar">' + I.search +
         '<input id="qAnnAdmin" placeholder="ابحث في الإعلانات" value="' + esc(q) + '" autocomplete="off">' +
         '<span class="chip chip--mute">' + list.length + '</span>' +
       '</div>' +
       (list.length ? '<ul class="feed">' + items + '</ul>'
-        : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>' + (nq ? 'مفيش نتايج' : 'مفيش إعلانات لسه') + '</b><p>' + (nq ? 'جرب كلمة تانية.' : 'اكتب أول إعلان فوق.') + '</p></div>') +
+        : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>' + (nq ? 'مفيش نتايج' : 'مفيش إعلانات لسه') + '</b><p>' + (nq ? 'جرب كلمة تانية.' : (canEdit ? 'اكتب أول إعلان فوق.' : 'أول ما المالك ينشر إعلان هتلاقيه هنا.')) + '</p></div>') +
       '</div>';
   }
 

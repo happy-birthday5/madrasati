@@ -2484,3 +2484,7 @@ html[data-theme="blue"] .admin{
    كان بيلزق في هيدر الصفحة (الهيدر sticky وفوقه منحنى)، فأول كارت كان
    حرفه العلوي بيتغطى. المسافة دي بتخلي الكارت كله يبان تحت الهيدر. */
 .stack > .hello-row:first-child{ margin-top:12px; }
+
+/* مفتاح مش متاح: بيتشاف كأنه مقفول بدل ما يبان زرار شغال */
+.switch--off{ opacity:.45; cursor:not-allowed; }
+.switch--off input{ pointer-events:none; }

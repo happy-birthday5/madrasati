@@ -2405,9 +2405,7 @@
           '<div class="sub nowrap">' + esc(feeOf(s)) + ' ج.م' +
             (hasOwnFee(s) ? '' : ' · افتراضي') + '</div></div>' +
         '<span class="chip ' + meta.cls + '">' + esc(meta.label) + '</span>' +
-        (state.isOwner
-          ? '<label class="switch"><input type="checkbox" data-act="pay-toggle" data-id="' + s.id + '"' + (s.paid ? ' checked' : '') + '><span></span></label>'
-          : '<label class="switch switch--off" title="تسجيل الدفع للمالك بس"><input type="checkbox" disabled' + (s.paid ? ' checked' : '') + '><span></span></label>') +
+        '<label class="switch"><input type="checkbox" data-act="pay-toggle" data-id="' + s.id + '"' + (s.paid ? ' checked' : '') + '><span></span></label>' +
       '</li>';
     }).join('');
 
@@ -2417,10 +2415,7 @@
         '<div class="stat card stat--warn"><b>' + unpaid.length + '</b><span>لم يُدفع</span></div>' +
         '<div class="stat card"><b>' + all.length + '</b><span>الإجمالي</span></div>' +
       '</div>' +
-      '<p class="hint">شهر <b>' + esc(monthLabel(monthKey())) + '</b> — ' +
-        (state.isOwner
-          ? 'دوس على المفتاح لتسجيل الدفع. كل تغيير بيتسجل في سجل المدفوعات عند ولي الأمر، وبيوصل له إشعار.'
-          : 'تسجيل الدفع بيد المالك، وإنت بتشوف الحالة بس.') + '</p>' +
+      '<p class="hint">شهر <b>' + esc(monthLabel(monthKey())) + '</b> — دوس على المفتاح لتسجيل الدفع. كل تغيير بيتسجل في سجل المدفوعات عند ولي الأمر، وبيوصل له إشعار.</p>' +
       (all.length ? '<ul class="list">' + rows + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.cash + '</div><b>مفيش طلاب لسه</b><p>ضيف طلاب من تاب الطلاب الأول.</p></div>') +
       '</div>';

@@ -479,11 +479,21 @@
         if (typeof u.getIdToken !== 'function') return;
         Promise.resolve(u.getIdToken()).then(tok => {
           if (!tok) return null;
-          return fetch(url + '/send', {
+          /* الإشعار لكل الأجهزة ممكن يعدّي سقف الطلب الواحد في الـWorker:
+             الـWorker بيرجّع next، وإحنا بنكمّل الدفعات ورا بعض. */
+          const chunked = kind === 'noticeall' || kind === 'announcement';
+          const send = (skip) => fetch(url + '/send', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-            body: JSON.stringify({ kind: kind, id: id })
-          });
+            body: JSON.stringify({ kind: kind, id: id, skip: skip || 0 })
+          }).then(res => {
+            if (!chunked) return null;
+            return res.json().then(d => {
+              if (d && typeof d.next === 'number' && d.next > (skip || 0)) return send(d.next);
+              return null;
+            }).catch(() => null);
+          }).catch(() => null);
+          return send(0);
         }).catch(() => {});
       } catch (e) {}
     }

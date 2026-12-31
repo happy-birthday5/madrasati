@@ -878,7 +878,7 @@
     if (state.canManage && B.watchFamilies) {
       B.watchFamilies(v => { state.families = v || {}; render(); });
     }
-    if (B.watchAdmins && state.auth && state.auth.level === 'owner') {
+    if (B.watchAdmins && state.auth && (state.auth.level === 'owner' || state.auth.level === 'super')) {
       B.watchAdmins(v => { state.admins = v || {}; render(); });
     }
     if (B.watchPayRequests) B.watchPayRequests(v => { state.payReq = v || {}; render(); });
@@ -1853,7 +1853,7 @@
       '<div class="a-sec-t">أقسام سريعة</div>' +
       '<div class="a-quicks">' +
         quick('tab', 'students', I.users, 'إدارة الطلاب') +
-        quick('tab', 'chats', I.chat, 'المحادثات') +
+        (state.isSuper ? '' : quick('tab', 'chats', I.chat, 'المحادثات')) +
         quick('tab', 'payments', I.cash, 'الاشتراكات') +
         (state.canManage ? quick('tab', 'reports', I.chart, 'التقارير') : '') +
       '</div>' +
@@ -3661,7 +3661,7 @@
       '</div>' +
       '<div class="a-card">' +
         '<div class="a-card-h">' + I.lock + ' حسابك الأساسي</div>' +
-        '<div class="a-line"><span class="a-line-l">الدور</span><span class="a-line-v">المالك — كل الصلاحيات</span></div>' +
+        '<div class="a-line"><span class="a-line-l">الدور</span><span class="a-line-v">' + (state.isSuper ? 'المالك الأعلى — كل الصلاحيات' : 'المالك — كل الصلاحيات') + '</span></div>' +
         '<div class="a-line"><span class="a-line-l">البريد</span><span class="a-line-v">' + esc((state.auth && state.auth.email) || '—') + '</span></div>' +
       '</div>' +
       '<div class="a-card">' +

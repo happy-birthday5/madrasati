@@ -341,6 +341,8 @@
   }
 
   const ERR = {
+    EMAIL_REQUIRED: 'اكتب بريد إلكتروني صحيح.',
+    SUPER_EXISTS: 'البريد ده مستخدم بكلمة سر تانية. جرب كلمة السر الصح أو بريد تاني.',
     BAD_LOGIN: 'رقم الهاتف أو الكود غلط. راجع البيانات، أو كلم الإدارة لو متأكد إنها صح.',
     NO_ROLE: 'دخلت صح، بس الحساب ده مش مربوط بأي أسرة ولا بسجل مشرف. الإدارة لازم تضيفه الأول عشان تقدر تستخدم التطبيق.',
     PHONE_REQUIRED: 'اكتب رقم هاتف ولي الأمر.',
@@ -581,6 +583,9 @@
     auth: null,
     booted: false,
     isOwner: false,
+    isSuper: false,
+    isTrueOwner: false,
+    superEmail: '',
     admins: null,
     staffCodes: null,
     payReq: null,
@@ -768,7 +773,9 @@
     state.booted = true;
     state.auth = res;
     setTimeout(() => { refreshPushState(); }, 0);
-    state.isOwner = !!(res && res.role === 'admin' && res.level === 'owner');
+    state.isTrueOwner = !!(res && res.role === 'admin' && res.level === 'owner');
+    state.isSuper = !!(res && res.role === 'admin' && res.level === 'super');
+    state.isOwner = !!(res && res.role === 'admin' && (res.level === 'owner' || res.level === 'super'));
     /* المشرف ليه نفس صلاحيات المالك في الشغل اليومي (طلاب، مدفوعات، دفتر، إعلانات، أرشيف).
        اللي بيفضل للمالك بس: إدارة المشرفين، الإعدادات، النسخ الاحتياطي. */
     state.canManage = state.isOwner || !!(res && res.role === 'admin' && res.level === 'staff');
@@ -853,13 +860,14 @@
     if (state.canManage && !state.isOwner && B.watchDir) {
       B.watchDir(v => { state.students = Object.assign({}, v || {}, state.students || {}); render(); });
     }
-    B.watchAnnouncements(v => { state.anns = v || {}; render(); });
+    /* المالك الأعلى مالوش إعلانات ولا محادثات: القواعد بتمنعه والقشرة مش بتقرا */
+    if (!state.isSuper) B.watchAnnouncements(v => { state.anns = v || {}; render(); });
     B.watchSettings(v => { state.settings = v || {}; render(); });
     /* المحادثات مشتركة بين كل المشرفين النشطين زي المالك؛ البلاغات للمالك بس */
-    B.watchChats(v => { state.chats = v || {}; render(); });
+    if (!state.isSuper) B.watchChats(v => { state.chats = v || {}; render(); });
     /* علامة «قريت» بتتقرا للمشرف كمان: من غيرها عداد الرسائل بيفضل واقف على رقم واحد
        ومش بينزل أبداً، والقواعد بتسمح للمشرف النشط يقراها ويكتبها. */
-    if (B.watchChatSeen) B.watchChatSeen(v => { state.chatSeen = v || {}; render(); });
+    if (!state.isSuper && B.watchChatSeen) B.watchChatSeen(v => { state.chatSeen = v || {}; render(); });
     if (state.isOwner) {
       B.watchAlerts(v => { state.alerts = v || {}; render(); });
       if (B.watchRequests) B.watchRequests(v => { state.requests = v || {}; render(); });
@@ -875,7 +883,8 @@
     }
     if (B.watchPayRequests) B.watchPayRequests(v => { state.payReq = v || {}; render(); });
     if (B.watchLedger) B.watchLedger(v => { state.ledger = v || {}; render(); });
-    if (B.watchAdminGroup) B.watchAdminGroup(v => { state.adminGroup = v || {}; render(); });
+    if (!state.isSuper && B.watchAdminGroup) B.watchAdminGroup(v => { state.adminGroup = v || {}; render(); });
+    if (B.watchConfig) B.watchConfig(v => { state.superEmail = String((v && v.superEmail) || ''); render(); });
     if (state.canManage && B.watchArchive) B.watchArchive(v => { state.archive = v || {}; render(); });
   }
 
@@ -1346,7 +1355,7 @@
     /* المحادثات في النص: أسرع وصول للمحادثات المشتركة بدل ما تكون جوه «المزيد» بس */
     const chatDot = adminUnread() > 0;
     const chats = { id: 'chats', label: 'المحادثات', icon: I.chat, dot: chatDot };
-    const items = state.isOwner
+    const items = (state.isOwner
       ? [
           { id: 'home', label: 'الرئيسية', icon: I.home },
           chats,
@@ -1358,7 +1367,7 @@
           chats,
           { id: 'students', label: 'الطلاب', icon: I.users },
           { id: 'more', label: 'المزيد', icon: I.more }
-        ];
+        ]).filter(function (t) { return !(state.isSuper && t.id === 'chats'); });
     const on = id => {
       if (id === 'more') return ['more', 'payments', 'ann', 'notifs', 'reports', 'settings', 'backup'].indexOf(state.tab) >= 0;
       if (id === 'students') return state.tab === 'students';
@@ -1382,6 +1391,8 @@
   function adminBody() {
     /* التقارير للمالك بس (بتحسب من الأقساط والمدفوعات، والمشرف بيقرا «دليل» مفيهوش الأرقام دي).
        مركز الإشعارات مفتوح للمشرف: بيقرا المحادثات وعلامة «قريت» زي المالك. */
+    /* المالك الأعلى: مفيش محادثات ولا إعلانات في حسابه */
+    if (state.isSuper && (state.tab === 'chats' || state.tab === 'ann')) return viewAdminHome();
     if (!state.canManage && state.tab === 'reports') return viewAdminHome();
     if (!state.canManage && state.tab === 'ann') return viewAdminHome();
     if (state.studentView) return viewStudentDetail(state.studentView);
@@ -1557,8 +1568,8 @@
     return '<div class="stack">' +
       '<div class="a-card a-menu">' +
         row('tab', 'payments', I.cash, 'الاشتراكات والمدفوعات', countOf(coll(state.students).filter(s => !s.paid).length, 'studentNotPaid')) +
-        row('tab', 'ann', I.megaphone, 'الإعلانات والمحادثات', countOf(coll(state.anns).length, 'ann')) +
-        row('tab', 'chats', I.chat, 'المحادثات الخاصة', unread ? countOf(unread, 'chatNew') : '') +
+        (state.isSuper ? '' : row('tab', 'ann', I.megaphone, 'الإعلانات والمحادثات', countOf(coll(state.anns).length, 'ann'))) +
+        (state.isSuper ? '' : row('tab', 'chats', I.chat, 'المحادثات الخاصة', unread ? countOf(unread, 'chatNew') : '')) +
         (state.canManage ? row('tab', 'requests', I.plus, 'طلبات الإضافة', (state.requests && Object.keys(state.requests).length) ? String(Object.keys(state.requests).length) : '') : '') +
         (state.canManage ? row('tab', 'notifs', I.bell, 'مركز الإشعارات', alertCount() ? countOf(alertCount(), 'msg') : '') : '') +
         (state.canManage ? row('tab', 'reports', I.chart, 'التقارير والإحصائيات', '') : '') +
@@ -1831,12 +1842,12 @@
       '<div class="a-hello">' +
         '<div class="a-ava a-ava--ring">' + esc(initial(adminName())) + '</div>' +
         '<div class="grow"><div class="a-hello-hi">' + (hasAdminName() ? 'مرحبا ' + esc(adminName()) : 'مرحبا بك') + '</div>' +
-          '<div class="a-hello-sub">' + (state.isOwner ? 'مدير المدرسة' : 'مشرف') + '</div></div>' +
+          '<div class="a-hello-sub">' + (state.isSuper ? 'المالك الأعلى' : state.isOwner ? 'مدير المدرسة' : 'مشرف') + '</div></div>' +
       '</div>' +
       '<div class="a-tiles">' +
         tile(I.users, students.length, 'إجمالي الطلاب', '', 'tab', 'students') +
         tile(I.cash, pm.count, 'مدفوعات هذا الشهر', 'gold', 'tab', 'payments') +
-        tile(I.chat, unread, 'رسائل جديدة', '', 'tab', 'chats') +
+        (state.isSuper ? '' : tile(I.chat, unread, 'رسائل جديدة', '', 'tab', 'chats')) +
         tile(I.cash, students.filter(x => !currentMonthPaid(x)).length, 'متأخر هذا الشهر', '', 'tab', 'payments') +
       '</div>' +
       '<div class="a-sec-t">أقسام سريعة</div>' +
@@ -2483,7 +2494,7 @@
         ? (last.from === 'admin' ? 'أنت: ' : '') + String(last.text || '').replace(/\s+/g, ' ')
         : 'ابدأ محادثة';
       const kids = famChildNames(g);
-      return { g: g, meta: meta, sub: sub, kids: kids, at: last ? last.at : 0 };
+      return { g: g, meta: meta, sub: sub, kids: kids, pname: famParentName(g), at: last ? last.at : 0 };
     }).sort((a, b) => {
       if (a.meta.unread !== b.meta.unread) return b.meta.unread - a.meta.unread;
       if (a.at !== b.at) return b.at - a.at;
@@ -2496,8 +2507,8 @@
         '<div class="grow">' +
           '<div class="row-top"><div class="name nowrap">' + esc(r.meta.title) + '</div>' +
             (r.at ? '<span class="when">' + esc(shortWhen(r.at)) + '</span>' : '') + '</div>' +
-          (r.kids.length > 1
-            ? '<div class="sub nowrap">' + esc(r.kids.map(n => String(n).split(/\s+/)[0]).join('، ')) + '</div>'
+          (r.pname
+            ? '<div class="sub nowrap">ولي أمر ' + esc(r.pname) + '</div>'
             : '') +
           (r.kids.length === 0
             ? '<div class="sub nowrap">مفيش طلاب مسجلين — المحادثة محفوظة</div>'
@@ -2768,12 +2779,26 @@
       { fam: fam, students: [], meta: ((state.chats || {})[fam] || {}).meta || null };
   }
 
-  function famTitle(g) {
+  /* أرقام عربية للعرض */
+  function arNum(n) {
+    return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; });
+  }
+
+  function famParentName(g) {
     const kids = g.students || [];
     const named = kids.filter(s => String(s.parentName || '').trim())[0];
-    const pn = (named && named.parentName) || (g.meta && g.meta.parentName) || '';
-    if (pn) return String(pn);
-    if (kids.length) return 'ولي أمر ' + String(kids[0].name || '').split(/\s+/)[0];
+    return String(((named && named.parentName) || (g.meta && g.meta.parentName) || '')).trim();
+  }
+
+  /* اسم المحادثة = اسم الطالب مش اسم ولي الأمر.
+     أكتر من طالب على نفس الرقم: اسم أول طالب + عدد الباقي. */
+  function famTitle(g) {
+    const kids = g.students || [];
+    const names = kids.map(s => String(s.name || '').trim()).filter(Boolean);
+    if (names.length === 1) return names[0];
+    if (names.length > 1) return names[0] + ' +' + arNum(names.length - 1);
+    const pn = famParentName(g);
+    if (pn) return pn;
     return 'ولي أمر ' + String((g.meta && g.meta.phone) || g.fam || '');
   }
 
@@ -3274,8 +3299,18 @@
     '</div>';
   }
 
+  /* كود ولي الأمر: من السجل لو موجود، وإلا الكود اللي كتبه بنفسه وقت الدخول على الجهاز ده */
+  function parentOwnCode(st) {
+    const own = st && st.code ? String(st.code) : '';
+    if (own) return own;
+    const fam = famOf(st);
+    if (!fam) return '';
+    try { return String(localStorage.getItem('madrasati.pcode.' + fam) || ''); } catch (e) { return ''; }
+  }
+
   function viewParentMe(st, sid) {
     const phone = ((state.settings && state.settings.contact) || {}).phone || '';
+    const myCode = parentOwnCode(st);
     return '<div class="stack">' +
       '<div class="card prof">' +
         '<div class="avatar avatar--lg">' + esc(initial(st.name)) + '</div>' +
@@ -3284,8 +3319,8 @@
       '</div>' +
       '<div class="card">' +
         '<div class="card-title">كود الدخول</div>' +
-        (st.code
-          ? '<div class="row"><div class="grow"><div class="code-big">' + esc(st.code) + '</div>' +
+        (myCode
+          ? '<div class="row"><div class="grow"><div class="code-big">' + esc(myCode) + '</div>' +
               '<div class="sub">الكود ده بيستخدم للدخول. متبعتهوش لحد.</div></div>' +
               '<button class="btn btn--ghost" data-act="copy-code" data-id="' + esc(sid) + '">' + I.copy + ' نسخ</button></div>'
           : '<div class="row"><div class="grow"><div class="code-big">••••••</div>' +
@@ -3614,6 +3649,17 @@
     return '<div class="stack">' +
       adminBack('المشرفين', 'tab', 'more') +
       '<div class="a-card">' +
+        '<div class="a-card-h">' + I.lock + ' حساب المالك الأعلى</div>' +
+        (state.superEmail
+          ? '<div class="a-line"><span class="a-line-l">البريد</span><span class="a-line-v">' + esc(state.superEmail) + '</span></div>' +
+            '<p class="hint">الحساب ده فوق حسابك: بيدير كل حاجة ما عدا المحادثات والإعلانات. مش بيقدر يعيّن نفسه ولا حد تاني مالك أعلى.</p>' +
+            (state.isTrueOwner ? '<button class="a-btn a-btn--ghost" type="button" data-act="super-del">إزالة حساب المالك الأعلى</button>' : '')
+          : (state.isTrueOwner
+            ? '<p class="hint">مفيش حساب مالك أعلى. لو عيّنته بيبقى فوق حسابك وبيوصل لكل حاجة ما عدا المحادثات والإعلانات.</p>' +
+              '<button class="a-btn a-btn--gold" type="button" data-act="super-add">تعيين حساب مالك أعلى</button>'
+            : '<p class="hint">مفيش حساب مالك أعلى.</p>')) +
+      '</div>' +
+      '<div class="a-card">' +
         '<div class="a-card-h">' + I.lock + ' حسابك الأساسي</div>' +
         '<div class="a-line"><span class="a-line-l">الدور</span><span class="a-line-v">المالك — كل الصلاحيات</span></div>' +
         '<div class="a-line"><span class="a-line-l">البريد</span><span class="a-line-v">' + esc((state.auth && state.auth.email) || '—') + '</span></div>' +
@@ -3627,6 +3673,46 @@
       '<div style="height:86px"></div>' +
       '<button class="a-btn a-btn--gold a-btn--fixed" type="button" data-act="admin-add">' + I.plus + ' إضافة مشرف جديد</button>' +
     '</div>';
+  }
+
+  function openSuperSheet() {
+    openSheet(
+      '<div class="sheet-grip"></div>' +
+      '<h2>تعيين حساب المالك الأعلى</h2>' +
+      '<p class="sheet-sub">الحساب ده بيدخل من شاشة الدخول بنفس البريد وكلمة السر، وبيبقى فوق حسابك في كل حاجة ما عدا المحادثات والإعلانات.</p>' +
+      '<form id="superForm" novalidate>' +
+        '<div class="field"><label>البريد الإلكتروني</label>' +
+          '<input class="input" name="email" dir="ltr" inputmode="email" autocomplete="off" placeholder="name@gmail.com" maxlength="80" required></div>' +
+        '<div class="field"><label>كلمة السر</label>' +
+          '<input class="input" name="password" dir="ltr" type="password" autocomplete="new-password" minlength="8" maxlength="64" required>' +
+          '<p class="hint">٨ حروف على الأقل. لو الحساب مش موجود في Firebase بيتعمل تلقائيًا.</p></div>' +
+        '<div class="sheet-actions">' +
+          '<button class="btn btn--primary" type="submit">تعيين الحساب</button>' +
+          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
+        '</div>' +
+      '</form>'
+    );
+  }
+
+  async function submitSuper(e) {
+    e.preventDefault();
+    const form = e.target;
+    const B = state.backend;
+    const btn = form.querySelector('button[type="submit"]');
+    const email = String(form.email.value || '').trim();
+    const password = String(form.password.value || '');
+    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
+    try {
+      if (!email) throw new Error('EMAIL_REQUIRED');
+      if (password.length < 8) throw new Error('ADMIN_CODE_SHORT');
+      await B.setSuperAccount(email, password);
+      state.superEmail = email;
+      closeSheet();
+      toast('تم تعيين حساب المالك الأعلى');
+    } catch (err) {
+      toast(errText(err), true);
+      if (btn) { btn.disabled = false; btn.textContent = 'تعيين الحساب'; }
+    }
   }
 
   function staffCode(uid) {
@@ -3922,6 +4008,8 @@
     /* إدارة المشرفين للمالك بس، ومفتاح الملكية (config/adminUid) محدش بيغيّره من الواجهة أصلاً */
     const OWNER_ONLY = { 'admin-add': 1, 'admin-toggle': 1, 'admin-del': 1, 'pw-reset': 1 };
     if (OWNER_ONLY[act] && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
+    /* تعيين/إزالة المالك الأعلى للمالك الحقيقي بس — لا للمشرف ولا للمالك الأعلى نفسه */
+    if ((act === 'super-add' || act === 'super-del') && !state.isTrueOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
     if (act === 'login-mode') {
       state.loginMode = id;
@@ -4042,6 +4130,22 @@
     }
     if (act === 'admin-settings') { state.tab = 'settings'; render(); return; }
     if (act === 'admin-add') { openAdminSheet(); return; }
+    if (act === 'super-add') { openSuperSheet(); return; }
+    if (act === 'super-del') {
+      confirmSheet({
+        title: 'إزالة حساب المالك الأعلى؟',
+        body: 'الحساب هيفقد كل صلاحياته فورًا. الحساب نفسه بيفضل موجود في Firebase، وتقدر تعيّنه تاني في أي وقت.',
+        confirm: 'إزالة',
+        danger: true,
+        onConfirm: async () => {
+          await state.backend.removeSuperAccount();
+          state.superEmail = '';
+          toast('تمت إزالة حساب المالك الأعلى');
+          render();
+        }
+      });
+      return;
+    }
     if (act === 'regen-req-code') {
       const inp = modalRoot.querySelector('#reqForm input[name="code"]');
       if (inp) inp.value = MH.randCode(6);
@@ -4795,6 +4899,7 @@
     }
     if (e.target.id === 'studentForm') { submitStudent(e); return; }
     if (e.target.id === 'adminForm') { submitAdmin(e); return; }
+    if (e.target.id === 'superForm') { submitSuper(e); return; }
     if (e.target.id === 'reqForm') { submitAddRequest(e); return; }
     if (e.target.id === 'reportForm') {
       e.preventDefault();

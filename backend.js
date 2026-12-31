@@ -212,6 +212,18 @@
         adminUid = snap.exists() ? snap.val() : null;
       } catch (e) { /* rules may deny before setup */ }
 
+      /* المالك الأعلى: config/superUid — فوق المالك، وكل حاجة ما عدا المحادثات والإعلانات */
+      let superUid = null;
+      try {
+        const sup = await this.db.ref('config/superUid').get();
+        superUid = sup.exists() ? sup.val() : null;
+      } catch (e) { superUid = null; }
+      if (superUid && superUid === user.uid) {
+        this.role = 'admin';
+        this.level = 'super';
+        return { role: 'admin', level: 'super', uid: user.uid, email: user.email || '' };
+      }
+
       /* المالك: الحساب المكتوب في config/adminUid — كل الصلاحيات */
       if (adminUid && adminUid === user.uid) {
         this.role = 'admin';
@@ -377,6 +389,9 @@
         }
       }
 
+      /* كود ولي الأمر بيتحفظ على الجهاز ده بس، عشان يظهر له صريح في «كود الدخول» */
+      try { localStorage.setItem('madrasati.pcode.' + key, cleanCode); } catch (e) {}
+
       /* الدور بيتحدد من السيرفر بعد الدخول: مالك، مشرف، أو ولي أمر.
          المشرف مالوش طلاب، فمينفعش الشرط القديم (لازم يكون عنده طالب). */
       const res = await this._resolve(this.auth.currentUser);
@@ -496,9 +511,47 @@
       await this.db.ref('tokens/' + scope + '/' + tid).remove();
     }
 
+    /* ---------- المالك الأعلى (تعيين/إزالة من المالك الحقيقي بس) ---------- */
+    watchConfig(cb) { return this._watch('config', cb); }
+
+    async setSuperAccount(email, password) {
+      const em = String(email || '').trim().toLowerCase();
+      const pw = String(password || '');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw new Error('EMAIL_REQUIRED');
+      if (pw.length < 8) throw new Error('ADMIN_CODE_SHORT');
+      let uid = null;
+      try {
+        uid = await this._createAuthUser(em, pw);
+      } catch (e) {
+        const c = (e && e.code) || '';
+        if (c === 'auth/email-already-in-use') {
+          uid = await this._existingUid(em, pw);
+          if (!uid) throw new Error('SUPER_EXISTS');
+        } else if (c === 'auth/weak-password') {
+          throw new Error('ADMIN_CODE_SHORT');
+        } else if (c === 'auth/operation-not-allowed') {
+          throw new Error('PROVIDER_OFF');
+        } else {
+          throw new Error('AUTH_CREATE');
+        }
+      }
+      const updates = {};
+      updates['config/superUid'] = uid;
+      updates['config/superEmail'] = em;
+      await this.db.ref().update(updates);
+      return { uid: uid, email: em };
+    }
+
+    async removeSuperAccount() {
+      const updates = {};
+      updates['config/superUid'] = null;
+      updates['config/superEmail'] = null;
+      await this.db.ref().update(updates);
+    }
+
     /* ---------- المشرفين (المالك بس) ---------- */
 
-    isOwner() { return this.level === 'owner'; }
+    isOwner() { return this.level === 'owner' || this.level === 'super'; }
 
     watchAdmins(cb) { return this._watch('admins', cb); }
     /* أكواد المشرفين: المالك بس اللي بيقراها (القواعد بتمنع غير كده) */
@@ -1159,6 +1212,7 @@
       updates[path + '/decidedByName'] = name;
 
       const nid = this.db.ref('notifications/' + sid).push().key;
+      const pushIds = [];
       if (decision === 'rejected') {
         const why = String(reason || '').trim();
         if (why.length < 2) throw new Error('REASON_REQUIRED');
@@ -1170,6 +1224,7 @@
         kids.forEach(k => {
           const kidNid = this.db.ref('notifications/' + k.sid).push().key;
           const head = (multi && k.name) ? ('لم يتم تأكيد دفعة ' + k.name) : 'لم يتم تأكيد الدفعة';
+          pushIds.push(k.sid + '/' + kidNid);
           updates['notifications/' + k.sid + '/' + kidNid] = {
             type: 'payment',
             text: (head + ': ' + why.slice(0, 150)).slice(0, 300),
@@ -1188,11 +1243,13 @@
         updates['students/' + sid + '/updatedAt'] = now;
         updates['dir/' + sid + '/paid'] = true;
         updates['dir/' + sid + '/paidAt'] = Number(req.paidAt) || now;
+        pushIds.push(sid + '/' + nid);
         updates['notifications/' + sid + '/' + nid] = {
           type: 'payment', text: 'تم تأكيد دفعتك ' + amount + ' ج.م. شكراً.', at: now, read: false, target: 'sub'
         };
       }
       await this.db.ref().update(updates);
+      pushIds.forEach(pid => this._notifyPush('notice', pid));
       return { status: decision };
     }
 
@@ -1301,6 +1358,7 @@
       const skipped = pending.filter(x => !isLive(x.sid)).map(x => String((x.req && x.req.name) || '')).filter(Boolean);
       if (!liveOnes.length) throw new Error('NOT_FOUND');
       const multi = liveOnes.length > 1;
+      const pushIds = [];
       liveOnes.forEach(x => {
         const path = 'payRequests/' + x.sid + '/' + x.rid;
         updates[path + '/status'] = decision;
@@ -1309,6 +1367,7 @@
         updates[path + '/decidedByName'] = name;
         if (skipped.length) updates[path + '/skipped'] = skipped.join(' · ').slice(0, 200);
         const nid = this.db.ref('notifications/' + x.sid).push().key;
+        pushIds.push(x.sid + '/' + nid);
         if (decision === 'rejected') {
           updates[path + '/reason'] = why.slice(0, 200);
           const head = (multi && x.req.name) ? ('لم يتم تأكيد دفعة ' + String(x.req.name).slice(0, 40)) : 'لم يتم تأكيد الدفعة';
@@ -1333,6 +1392,7 @@
         }
       });
       await this.db.ref().update(updates);
+      pushIds.forEach(pid => this._notifyPush('notice', pid));
       return { status: decision, count: liveOnes.length, skipped: skipped };
     }
 
@@ -1596,6 +1656,7 @@
         type: 'trip', text: tripText(state, st.name), at: now, read: false, target: 'home'
       };
       await this.db.ref().update(updates);
+      this._notifyPush('notice', sid + '/' + nid);
       return entry;
     }
 
@@ -1864,14 +1925,19 @@
         read: false,
         target: String(target || 'home').slice(0, 16)
       });
+      /* كل إشعار جوه التطبيق بيوصل كمان على الموبايل والتليفون مقفول.
+         رد المحادثة له إشعار محادثة مخصص بالفعل، فمش بنكرره. */
+      if (String(type || '') !== 'reply') this._notifyPush('notice', sid + '/' + nid);
       return nid;
     }
 
     async notifyAll(sids, type, text, target) {
       const now = Date.now();
       const updates = {};
+      let firstNid = null, firstSid = null;
       (sids || []).forEach(sid => {
         const nid = this.db.ref('notifications/' + sid).push().key;
+        if (!firstNid) { firstNid = nid; firstSid = sid; }
         updates['notifications/' + sid + '/' + nid] = {
           type: String(type || 'info').slice(0, 24),
           text: String(text || '').slice(0, 300),
@@ -1879,6 +1945,8 @@
         };
       });
       if (Object.keys(updates).length) await this.db.ref().update(updates);
+      /* إشعار جماعي (مواعيد/إجازة): دفعة واحدة لكل الأجهزة المسجلة */
+      if (firstNid) this._notifyPush('noticeall', firstSid + '/' + firstNid);
     }
 
     async markNotifRead(sid, nid) {

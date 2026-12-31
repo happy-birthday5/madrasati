@@ -884,7 +884,6 @@
     if (B.watchPayRequests) B.watchPayRequests(v => { state.payReq = v || {}; render(); });
     if (B.watchLedger) B.watchLedger(v => { state.ledger = v || {}; render(); });
     if (!state.isSuper && B.watchAdminGroup) B.watchAdminGroup(v => { state.adminGroup = v || {}; render(); });
-    if (B.watchConfig) B.watchConfig(v => { state.superEmail = String((v && v.superEmail) || ''); render(); });
     if (state.canManage && B.watchArchive) B.watchArchive(v => { state.archive = v || {}; render(); });
   }
 
@@ -3649,17 +3648,6 @@
     return '<div class="stack">' +
       adminBack('المشرفين', 'tab', 'more') +
       '<div class="a-card">' +
-        '<div class="a-card-h">' + I.lock + ' حساب المالك الأعلى</div>' +
-        (state.superEmail
-          ? '<div class="a-line"><span class="a-line-l">البريد</span><span class="a-line-v">' + esc(state.superEmail) + '</span></div>' +
-            '<p class="hint">الحساب ده فوق حسابك: بيدير كل حاجة ما عدا المحادثات والإعلانات. مش بيقدر يعيّن نفسه ولا حد تاني مالك أعلى.</p>' +
-            (state.isTrueOwner ? '<button class="a-btn a-btn--ghost" type="button" data-act="super-del">إزالة حساب المالك الأعلى</button>' : '')
-          : (state.isTrueOwner
-            ? '<p class="hint">مفيش حساب مالك أعلى. لو عيّنته بيبقى فوق حسابك وبيوصل لكل حاجة ما عدا المحادثات والإعلانات.</p>' +
-              '<button class="a-btn a-btn--gold" type="button" data-act="super-add">تعيين حساب مالك أعلى</button>'
-            : '<p class="hint">مفيش حساب مالك أعلى.</p>')) +
-      '</div>' +
-      '<div class="a-card">' +
         '<div class="a-card-h">' + I.lock + ' حسابك الأساسي</div>' +
         '<div class="a-line"><span class="a-line-l">الدور</span><span class="a-line-v">' + (state.isSuper ? 'المالك الأعلى — كل الصلاحيات' : 'المالك — كل الصلاحيات') + '</span></div>' +
         '<div class="a-line"><span class="a-line-l">البريد</span><span class="a-line-v">' + esc((state.auth && state.auth.email) || '—') + '</span></div>' +
@@ -3673,46 +3661,6 @@
       '<div style="height:86px"></div>' +
       '<button class="a-btn a-btn--gold a-btn--fixed" type="button" data-act="admin-add">' + I.plus + ' إضافة مشرف جديد</button>' +
     '</div>';
-  }
-
-  function openSuperSheet() {
-    openSheet(
-      '<div class="sheet-grip"></div>' +
-      '<h2>تعيين حساب المالك الأعلى</h2>' +
-      '<p class="sheet-sub">الحساب ده بيدخل من شاشة الدخول بنفس البريد وكلمة السر، وبيبقى فوق حسابك في كل حاجة ما عدا المحادثات والإعلانات.</p>' +
-      '<form id="superForm" novalidate>' +
-        '<div class="field"><label>البريد الإلكتروني</label>' +
-          '<input class="input" name="email" dir="ltr" inputmode="email" autocomplete="off" placeholder="name@gmail.com" maxlength="80" required></div>' +
-        '<div class="field"><label>كلمة السر</label>' +
-          '<input class="input" name="password" dir="ltr" type="password" autocomplete="new-password" minlength="8" maxlength="64" required>' +
-          '<p class="hint">٨ حروف على الأقل. لو الحساب مش موجود في Firebase بيتعمل تلقائيًا.</p></div>' +
-        '<div class="sheet-actions">' +
-          '<button class="btn btn--primary" type="submit">تعيين الحساب</button>' +
-          '<button class="btn btn--ghost" type="button" data-act="close-sheet">إلغاء</button>' +
-        '</div>' +
-      '</form>'
-    );
-  }
-
-  async function submitSuper(e) {
-    e.preventDefault();
-    const form = e.target;
-    const B = state.backend;
-    const btn = form.querySelector('button[type="submit"]');
-    const email = String(form.email.value || '').trim();
-    const password = String(form.password.value || '');
-    if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
-    try {
-      if (!email) throw new Error('EMAIL_REQUIRED');
-      if (password.length < 8) throw new Error('ADMIN_CODE_SHORT');
-      await B.setSuperAccount(email, password);
-      state.superEmail = email;
-      closeSheet();
-      toast('تم تعيين حساب المالك الأعلى');
-    } catch (err) {
-      toast(errText(err), true);
-      if (btn) { btn.disabled = false; btn.textContent = 'تعيين الحساب'; }
-    }
   }
 
   function staffCode(uid) {
@@ -4008,8 +3956,6 @@
     /* إدارة المشرفين للمالك بس، ومفتاح الملكية (config/adminUid) محدش بيغيّره من الواجهة أصلاً */
     const OWNER_ONLY = { 'admin-add': 1, 'admin-toggle': 1, 'admin-del': 1, 'pw-reset': 1 };
     if (OWNER_ONLY[act] && !state.isOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
-    /* تعيين/إزالة المالك الأعلى للمالك الحقيقي بس — لا للمشرف ولا للمالك الأعلى نفسه */
-    if ((act === 'super-add' || act === 'super-del') && !state.isTrueOwner) { toast(errText({ message: 'OWNER_ONLY' }), true); return; }
 
     if (act === 'login-mode') {
       state.loginMode = id;
@@ -4130,22 +4076,6 @@
     }
     if (act === 'admin-settings') { state.tab = 'settings'; render(); return; }
     if (act === 'admin-add') { openAdminSheet(); return; }
-    if (act === 'super-add') { openSuperSheet(); return; }
-    if (act === 'super-del') {
-      confirmSheet({
-        title: 'إزالة حساب المالك الأعلى؟',
-        body: 'الحساب هيفقد كل صلاحياته فورًا. الحساب نفسه بيفضل موجود في Firebase، وتقدر تعيّنه تاني في أي وقت.',
-        confirm: 'إزالة',
-        danger: true,
-        onConfirm: async () => {
-          await state.backend.removeSuperAccount();
-          state.superEmail = '';
-          toast('تمت إزالة حساب المالك الأعلى');
-          render();
-        }
-      });
-      return;
-    }
     if (act === 'regen-req-code') {
       const inp = modalRoot.querySelector('#reqForm input[name="code"]');
       if (inp) inp.value = MH.randCode(6);
@@ -4899,7 +4829,6 @@
     }
     if (e.target.id === 'studentForm') { submitStudent(e); return; }
     if (e.target.id === 'adminForm') { submitAdmin(e); return; }
-    if (e.target.id === 'superForm') { submitSuper(e); return; }
     if (e.target.id === 'reqForm') { submitAddRequest(e); return; }
     if (e.target.id === 'reportForm') {
       e.preventDefault();

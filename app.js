@@ -1121,11 +1121,13 @@
 
     appEl.innerHTML =
       '<div class="lx-login">' +
-        '<div class="lx-medal"><img src="./logo-mark.png" alt="' + esc(APP) + '"></div>' +
+        '<div class="lx-medal"><img class="lx-laurel" src="./luxe-laurel.png" alt="">' +
+          '<span class="lx-medal-in"><img class="lx-crest" src="./luxe-crest.png" alt="' + esc(APP) + '"></span></div>' +
         '<div class="lx-brand">' + esc(APP) + '</div>' +
         '<div class="lx-tag">Your Child, Safely to School</div>' +
         '<div class="lx-rule"></div>' +
         '<form class="lx-card" id="loginForm" novalidate>' +
+          '<i class="lx-corner lx-c1"></i><i class="lx-corner lx-c2"></i><i class="lx-corner lx-c3"></i><i class="lx-corner lx-c4"></i>' +
           '<h2>تسجيل الدخول</h2>' +
           '<p class="lx-card-sub">مرحبًا، أدخل بياناتك للمتابعة بأمان</p>' +
           (support ? '<a class="lx-help" href="tel:' + esc(support) + '">' + I.phone + '<span>تواصل مع الإدارة</span></a>' : '') +

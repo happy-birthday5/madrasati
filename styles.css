@@ -3354,30 +3354,30 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 .lx-top-in{ flex-direction:row-reverse !important; }
 
 /* ===== ADMIN SHELL → هوية واجهة ولي الأمر (كريمي + كحلي + ذهبي) ===== */
-.admin{ --nav-bg:rgba(251,247,238,.98); --nav-line:rgba(201,164,74,.35); }
-.admin .a-nav{ background:rgba(251,247,238,.98); border-top:1px solid rgba(201,164,74,.35);
+.admin .a-nav{ background:var(--nav-bg); border-top:1px solid var(--nav-line);
   padding:6px 8px calc(6px + env(safe-area-inset-bottom));
-  box-shadow:0 -12px 26px -22px rgba(120,90,30,.55); }
-.admin .a-nav-b{ color:#6B6252; border-radius:16px; }
-.admin .a-nav-b.on{ color:#0E2342;
-  background:linear-gradient(160deg,#F7E3A6 0%,#E6C25A 55%,#C9A44A 100%);
-  box-shadow:0 10px 20px -16px rgba(160,120,30,.85); }
+  box-shadow:0 -12px 26px -22px rgba(120,90,30,.35); }
+.admin .a-nav-b{ color:var(--muted); border-radius:16px; }
+.admin .a-nav-b.on{ color:var(--on-brand);
+  background:linear-gradient(160deg,var(--brand-deep) 0%,var(--brand-2) 55%,var(--brand) 100%);
+  box-shadow:0 10px 20px -16px color-mix(in srgb, var(--brand) 60%, transparent); }
 .admin .a-nav-b.on .a-nav-i{ filter:none; }
-.admin .a-head{ margin:6px 8px 0; border-radius:15px; border:1px solid rgba(230,194,90,.45);
-  padding:8px 10px; box-shadow:0 14px 30px -24px rgba(11,31,58,.9); }
-.admin .a-tile, .admin .a-quick, .admin .a-hello{ border:1px solid rgba(201,164,74,.32);
-  background:linear-gradient(180deg,#FFFDF8 0%,#FBF7EE 100%); border-radius:15px; }
-.admin .a-tile--gold{ background:linear-gradient(180deg,#FFFDF8 0%,#FBF7EE 100%);
-  border-color:rgba(201,164,74,.32); }
-.admin .a-tile-v, .admin .a-tile--gold .a-tile-v{ color:#0E2342; }
-.admin .a-tile-l, .admin .a-quick-l{ color:#6B6252; }
-.admin .a-tile-i{ color:#B8862A; }
+.admin .a-head{ margin:6px 8px 0; border-radius:15px; border:1px solid var(--line2);
+  padding:8px 10px; box-shadow:0 14px 30px -24px rgba(11,31,58,.55); }
+.admin .a-tile, .admin .a-quick, .admin .a-hello{ border:1px solid var(--line);
+  background:linear-gradient(180deg,var(--card2) 0%,var(--card) 100%); border-radius:15px; }
+.admin .a-tile--gold{ background:linear-gradient(180deg,var(--card2) 0%,var(--card) 100%);
+  border-color:var(--line); }
+.admin .a-tile-v, .admin .a-tile--gold .a-tile-v{ color:var(--txt); }
+.admin .a-tile-l, .admin .a-quick-l{ color:var(--muted); }
+.admin .a-tile-i{ color:var(--gold); }
 /* شبكة ثلاث خانات: التالتة تاخد العرض كله بدل ما تبان ناقصة */
 .admin .a-tiles > .a-tile:nth-child(3):last-child{ grid-column:1 / -1; }
 .admin .a-quicks > .a-quick:nth-child(3):last-child{ grid-column:1 / -1; }
 
-/* ===== ADMIN: لوحة ألوان كريمية موحّدة على كل شاشات الإدارة ===== */
-.admin{
+
+/* ===== الثيم الافتراضي (ذهبي): واجهة الإدارة كريمي/كحلي/ذهبي ===== */
+html[data-theme="gold"] .admin{
   --bg:#F7F3EA; --bg2:#FBF7EE;
   --card:#FBF7EE; --card2:#FFFDF8;
   --surface:#FBF7EE; --surface-2:#FFFDF8;
@@ -3391,4 +3391,8 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
   --raise:rgba(201,164,74,.08); --tint:rgba(201,164,74,.05);
   --skeleton:#EFE9DC;
   --ok:#1E7A4E; --warn:#8A5F12; --danger:#B03A2E;
+  --nav-bg:rgba(251,247,238,.98); --nav-line:rgba(201,164,74,.35);
+  --head-bg:linear-gradient(160deg,#1B3A63 0%,#0E2342 70%,#0A1B33 100%);
+  --head-solid:#0E2342; --head-ink:#F7E7A8; --head-ink-2:rgba(247,231,168,.72);
+  --head-tile:rgba(255,255,255,.08); --head-tile-ink:#F3DF8B;
 }

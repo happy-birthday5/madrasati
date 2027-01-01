@@ -3309,3 +3309,11 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 .lx-top-logo{ background:none !important; object-fit:contain !important; border-radius:50% !important;
   width:38px !important; height:38px !important; padding:0 !important; }
 .lx-boot img{ width:96px !important; height:96px !important; border-radius:22px !important; object-fit:contain !important; }
+/* بطاقة الأمان: الصورة يمينًا وتتلاشى نحو اليسار، والنص بين الدرع والصورة */
+.lx-safe-art{ right:0 !important; left:auto !important; top:0 !important; bottom:0 !important;
+  width:132px !important; height:auto !important; z-index:0 !important;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 20%,#000 52%,#000 100%);
+  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 20%,#000 52%,#000 100%); }
+.lx-safe::before{ background:linear-gradient(90deg,rgba(9,24,45,.96) 0%,rgba(9,24,45,.9) 45%,rgba(9,24,45,.5) 72%,rgba(9,24,45,0) 92%) !important; }
+.lx-safe-in{ padding:0 118px 0 0 !important; }
+.lx-safe-tx{ text-align:right !important; }

@@ -1331,21 +1331,18 @@
   }
 
   /* الرحلة السارية على الطالب النهاردة: تعديل اليوم بيسبق التعديل الدايم */
+  /* v108: تحصيل الشهر comes from the same month record currentMonthPaid reads — one definition, no second one.
+     The old version counted payment records by the timestamp inside them, so a January record stamped
+     29 December was dropped and the total disagreed with the paid-student count on the same screen. */
   function paidMonth() {
-    const amount = Number((((state.settings || {}).subscription) || {}).amount || 0);
     const mk = monthKey();
     let n = 0, sum = 0;
     coll(state.students).forEach(st => {
-      const pays = st.payments || {};
-      Object.keys(pays).forEach(k => {
-        const p = pays[k];
-        if (p && p.paid && monthKey(p.at) === mk) { n++; sum += Number(p.amount == null ? amount : p.amount); }
-      });
+      if (monthStateOf(st, st.id) !== 'paid') return;
+      const p = (st.payments || {})[mk];
+      n++;
+      sum += Number((p && p.amount != null ? p.amount : feeOf(st)) || 0);
     });
-    if (!n) {
-      const paid = coll(state.students).filter(s => currentMonthPaid(s)).length;
-      n = paid; sum = paid * amount;
-    }
     return { count: n, sum: sum };
   }
 
@@ -1779,7 +1776,10 @@
   function viewReports() {
     const students = coll(state.students);
     const trips = coll(state.trips);
-    const paid = students.filter(s => currentMonthPaid(s)).length;
+    const stKeys = students.map(s => monthStateOf(s, s.id));
+    const paid = stKeys.filter(k => k === 'paid').length;
+    const lateN = stKeys.filter(k => k === 'late').length;
+    const pendN = stKeys.filter(k => k === 'pending').length;
     const pm = paidMonth();
     const amount = Number((((state.settings || {}).subscription) || {}).amount || 0);
 
@@ -1806,7 +1806,8 @@
         stat(students.length, 'إجمالي الطلاب') +
         stat(paid, 'مدفوع الاشتراك') +
         stat(pm.sum ? pm.sum.toLocaleString('en-US') + ' ج.م' : '—', 'تحصيل الشهر') +
-        stat(students.length - paid, 'متأخر') +
+        (pendN ? stat(pendN, 'قيد المراجعة') : '') +
+        stat(lateN, 'متأخر') +
       '</div>' +
     '</div>';
   }
@@ -1893,7 +1894,7 @@
       '<div class="a-tiles">' +
         tile(I.cash, pm.count, 'مدفوعات هذا الشهر', 'gold', 'tab', 'payments') +
         tile(I.users, students.length, 'إجمالي الطلاب', '', 'tab', 'students') +
-        tile(I.cash, students.filter(x => !currentMonthPaid(x)).length, 'متأخر هذا الشهر', '', 'tab', 'payments') +
+        tile(I.cash, students.filter(x => monthStateOf(x, x.id) === 'unpaid').length, 'لم يُدفع هذا الشهر', '', 'tab', 'payments') +
         (state.isSuper ? '' : tile(I.chat, unread, 'رسائل جديدة', '', 'tab', 'chats')) +
       '</div>' +
       '<div class="a-sec-t">أقسام سريعة</div>' +

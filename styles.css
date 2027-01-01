@@ -3571,3 +3571,12 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .admin .a-chips .a-chip-n{ font-size:9.5px !important; font-weight:900 !important; line-height:1 !important;
   padding:2px 4px !important; border-radius:999px !important; background:rgba(0,0,0,.10) !important;
   color:inherit !important; margin-inline-start:1px !important; }
+
+/* v108: below 400 the four sub-tabs shrink one more step so they still fit whole — no chip is ever cut */
+@media (max-width:400px){
+  .admin .a-chips{ gap:5px !important; }
+  .admin .a-chips .a-chip{ padding:4px 7px !important; font-size:10.5px !important; }
+  .admin .a-chips .a-chip-n{ font-size:9px !important; padding:1px 3px !important; }
+}
+.admin .a-chips{ scroll-snap-type:x proximity; }
+.admin .a-chips .a-chip{ scroll-snap-align:center; }

@@ -765,7 +765,7 @@
 
     /* تشغيل الكاش (PWA) — بس على https أو localhost */
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      navigator.serviceWorker.register('sw-app.js').catch(function () { /* مش مشكلة */ });
+      navigator.serviceWorker.register('sw-app.js',{updateViaCache:'none'}).catch(function () { /* مش مشكلة */ });
     }
   }
 
@@ -5032,7 +5032,7 @@
     if (!pushSupported()) return { ok: false, reason: 'unsupported' };
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') return { ok: false, reason: 'denied' };
-    const reg = await navigator.serviceWorker.register('./sw-app.js');
+    const reg = await navigator.serviceWorker.register('./sw-app.js',{updateViaCache:'none'});
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {

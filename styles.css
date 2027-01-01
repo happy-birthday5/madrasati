@@ -3349,3 +3349,6 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 .lx-mcard-wm::before{ content:none !important; }
 .lx-sub-chip{ flex-direction:row-reverse; }
 .lx-sub-shield{ background-size:contain !important; background-repeat:no-repeat !important; }
+
+/* ===== ترويسة المرجع 27594: الشعار يسار، الحساب يمين ===== */
+.lx-top-in{ flex-direction:row-reverse !important; }

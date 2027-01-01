@@ -3,7 +3,7 @@
    ملاحظة مهمة: مش بنلمس أي طلب رايح لـ Firebase (قاعدة البيانات أو الدخول)
    عشان مانخزّنش بيانات حساسة ولا نكسر التحديث اللحظي. */
 
-const CACHE = 'madrasati-v76';
+const CACHE = 'madrasati-v77';
 
 const SHELL = [
   './',
@@ -76,7 +76,7 @@ self.addEventListener('fetch', event => {
         }
         return res;
       }).catch(() => {
-        return caches.match(req).then(hit => {
+        return caches.match(req, { ignoreSearch: true }).then(hit => {
           if (hit) return hit;
           if (req.mode === 'navigate') return caches.match('./index.html');
           return undefined;

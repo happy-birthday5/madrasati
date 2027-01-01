@@ -3290,3 +3290,18 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 .lx-sub{ padding-right:14px !important; }
 .lx-top-logo{ width:38px !important; height:38px !important; }
 .lx-ava{ width:38px !important; height:38px !important; font-size:14px !important; }
+/* ===== بطاقة الأمان: إعادة بناء من المرجع ===== */
+.lx-safe{ position:relative !important; padding:10px 12px !important; overflow:hidden !important;
+  background:linear-gradient(105deg,#0B1F3A 0%,#102A4E 55%,#173A66 100%) !important; border-radius:15px !important; }
+.lx-safe::before{ content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:linear-gradient(90deg, rgba(9,24,45,.97) 0%, rgba(9,24,45,.94) 42%, rgba(9,24,45,.55) 66%, rgba(9,24,45,0) 88%); }
+.lx-safe-in{ position:relative !important; inset:auto !important; width:auto !important; height:100% !important;
+  display:flex !important; align-items:center !important; gap:8px !important; padding:0 !important; z-index:2; }
+.lx-safe-shield{ flex:0 0 auto !important; width:60px !important; height:76px !important; }
+.lx-safe-tx{ flex:1 1 auto !important; min-width:0 !important; text-align:right !important; margin:0 !important; }
+.lx-safe-tx h3{ font-size:15px !important; line-height:1.35 !important; margin:0 0 4px !important; color:#F3D98B !important; }
+.lx-safe-tx p{ font-size:10.5px !important; line-height:1.5 !important; margin:0 !important; color:rgba(240,235,222,.92) !important; }
+.lx-safe-art{ position:absolute !important; top:0 !important; bottom:0 !important; left:0 !important; right:auto !important;
+  width:118px !important; height:auto !important; z-index:0 !important;
+  -webkit-mask-image:linear-gradient(90deg,#000 0%,#000 62%,rgba(0,0,0,.35) 82%,transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0%,#000 62%,rgba(0,0,0,.35) 82%,transparent 100%); }

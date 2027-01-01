@@ -206,18 +206,15 @@
         return { role: null };
       }
       this.uid = user.uid;
-      let adminUid = null;
-      try {
-        const snap = await this.db.ref('config/adminUid').get();
-        adminUid = snap.exists() ? snap.val() : null;
-      } catch (e) { /* rules may deny before setup */ }
-
-      /* المالك الأعلى: config/superUid — فوق المالك، وكل حاجة ما عدا المحادثات والإعلانات */
-      let superUid = null;
-      try {
-        const sup = await this.db.ref('config/superUid').get();
-        superUid = sup.exists() ? sup.val() : null;
-      } catch (e) { superUid = null; }
+      /* قراءات متوازية عشان الدخول ما يطولش */
+      const [adminSnap, superSnap, staffSnap, blockedSnap] = await Promise.all([
+        this.db.ref('config/adminUid').get().catch(() => null),
+        this.db.ref('config/superUid').get().catch(() => null),
+        this.db.ref('admins/' + user.uid).get().catch(() => null),
+        this.db.ref('blockedUids/' + user.uid).get().catch(() => null)
+      ]);
+      const adminUid = adminSnap && adminSnap.exists() ? adminSnap.val() : null;
+      const superUid = superSnap && superSnap.exists() ? superSnap.val() : null;
       if (superUid && superUid === user.uid) {
         this.role = 'admin';
         this.level = 'super';
@@ -233,11 +230,7 @@
 
       /* مشرف معيّن من المالك: سجله في admins/<uid>.
          لو القاعدة لسه مش منشورة أو مفيش سجل، بيكمل كولي أمر عادي. */
-      let staff = null;
-      try {
-        const rec = await this.db.ref('admins/' + user.uid).get();
-        staff = rec.exists() ? rec.val() : null;
-      } catch (e) { staff = null; }
+      const staff = staffSnap && staffSnap.exists() ? staffSnap.val() : null;
       if (staff) {
         if (staff.active === false) {
           this.role = 'blocked';
@@ -254,11 +247,7 @@
 
       /* ولي أمر اتشال نهائياً مع طالب: الحساب مرفوض من غير ما يشوف حاجة.
          القواعد كمان بتمنعه من كل قراية، والفحص ده عشان يعرف السبب. */
-      let blockedRec = null;
-      try {
-        const bl = await this.db.ref('blockedUids/' + user.uid).get();
-        blockedRec = bl.exists() ? bl.val() : null;
-      } catch (e) { blockedRec = null; }
+      const blockedRec = blockedSnap && blockedSnap.exists() ? blockedSnap.val() : null;
       if (blockedRec) {
         this.role = 'blockedParent';
         this.level = null;

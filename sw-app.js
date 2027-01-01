@@ -3,7 +3,7 @@
    ملاحظة مهمة: مش بنلمس أي طلب رايح لـ Firebase (قاعدة البيانات أو الدخول)
    عشان مانخزّنش بيانات حساسة ولا نكسر التحديث اللحظي. */
 
-const CACHE = 'madrasati-v125';
+const CACHE = 'madrasati-v127';
 
 const SHELL = [
   './',
@@ -17,16 +17,18 @@ const SHELL = [
   './demo.js',
   './firebase-config.js',
   './manifest.webmanifest',
-  './logo-mark.png',
+  './logo-v126.png',
+  './ref-home-banner-v127.jpg',
+  './ref-kids-hero-v127.jpg',
   './luxe-bg.jpg',
   './luxe-laurel.png',
   './luxe-crest.png',
   './luxe-corner.png',
   './ref-marble.jpg',
   './ref-corner-orn.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png'
+  './icon-v126-192.png',
+  './icon-v126-512.png',
+  './icon-maskable-v126-512.png'
 ];
 
 /* النطاقات المسموح نخزّن منها (مكتبات Firebase) */
@@ -67,6 +69,15 @@ self.addEventListener('fetch', event => {
      بنستخدم cache: 'no-cache' عشان نتفادى كاش المتصفح نفسه (GitHub Pages
      بيحط max-age=600) — يعني كل ملف بيتأكد من السيرفر قبل الاستخدام،
      ولو ما اتغيرش بيرجع 304 من غير تحميل. */
+  if (url.origin === self.location.origin && /\.(png|jpg|jpeg|webp|svg)$/i.test(url.pathname)) {
+    event.respondWith(
+      caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+        return res;
+      }))
+    );
+    return;
+  }
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(req, { cache: 'no-cache' }).then(res => {
@@ -112,8 +123,8 @@ self.addEventListener('push', event => {
     tag: d.tag || 'madrasati',
     dir: 'rtl',
     lang: 'ar',
-    icon: './icon-192.png',
-    badge: './icon-192.png',
+    icon: './icon-v126-192.png',
+    badge: './icon-v126-192.png',
     data: d.data || {}
   }));
 });

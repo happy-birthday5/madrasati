@@ -228,7 +228,7 @@
     splashEl.setAttribute('id', 'splash');
     splashEl.innerHTML =
       '<div class="splash-inner">' +
-        '<div class="splash-mark">' + I.bus + '</div>' +
+        '<div class="splash-mark"><img src="logo-v126.png" alt=""></div>' +
         '<div class="splash-name">' + esc(APP) + '</div>' +
         '<div class="splash-sub" id="splashSub">توصيل الطلاب من وإلى المدرسة</div>' +
       '</div>' +
@@ -242,7 +242,7 @@
     if (splashEl) {
       splashEl.classList.add('splash--admin');
       const mark = splashEl.querySelector('.splash-mark');
-      if (mark) mark.innerHTML = '<img src="icon-192.png" alt="">';
+      if (mark) mark.innerHTML = '<img src="logo-v126.png" alt="">';
     }
   }
 
@@ -251,7 +251,7 @@
     if (state.splashHold) return;
     const el = splashEl;
     splashEl = null; splashSubEl = null;
-    const wait = Math.max(0, 700 - (Date.now() - splashAt));
+    const wait = Math.max(0, 250 - (Date.now() - splashAt));
     setTimeout(() => {
       el.classList.add('splash--out');
       setTimeout(() => { try { el.remove(); } catch (e) {} }, 340);
@@ -762,6 +762,7 @@
     try { B.init(); } catch (e) { renderSetupNeeded(); return; }
     if (window.BK && window.BK.attach) window.BK.attach(appEl);
     B.onAuth(handleAuth);
+    setTimeout(() => { if (!state.booted) { try { renderLogin(); hideSplash(); } catch (e) {} } }, 3500);
 
     /* تشغيل الكاش (PWA) — بس على https أو localhost */
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

@@ -4295,17 +4295,9 @@ body{ overscroll-behavior-x:none !important; }
 .lx-kids-leadline{ margin:4px 0 0 !important; }
 
 .lx-kid-med span{ font-size:7.9vw !important; letter-spacing:0 !important; }
-
-/* v161 · الميدالية: حرف عربي حقيقي بخط Amiri (مضمّن في fonts.css) في نص القرص، ٤٨٪ من قطره */
-.lx-kid-med span{
-  font-family:"Amiri","Noto Naskh Arabic",serif !important;
-  font-weight:700 !important; font-size:7.65vw !important; line-height:1 !important;
-  letter-spacing:0 !important; transform:none !important;
-  background:linear-gradient(180deg,#FFF4CE 0%,#F0D07A 45%,#C9A24A 100%) !important;
-  -webkit-background-clip:text !important; background-clip:text !important;
-  -webkit-text-fill-color:transparent !important; color:#F0D07A !important;
-  filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));
-}
-
-/* v162 · الميدالية: الحرف ٤٨٪ من قطر القرص بالظبط ومتوسّط */
-.lx-kid-med span{ font-size:10.6vw !important; transform:translateY(-1px) !important; }
+/* v161: announcement text readable on white cards */
+.card.ann, .card.ann .ann-text, .card.ann p{ color:#0E2342 !important; }
+.card.ann .ann-text{ font-size:15px !important; line-height:1.75 !important; font-weight:600 !important; }
+.card.ann .meta{ color:#5B6B82 !important; }
+.card.ann .meta .who{ color:#8A5F12 !important; }
+.card.ann .imp-badge{ background:#FBF3DE !important; color:#8A5F12 !important; border:1px solid rgba(184,134,11,.45) !important; }

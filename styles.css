@@ -4277,3 +4277,19 @@ body{ overscroll-behavior-x:none !important; }
   background-image:radial-gradient(130% 70% at 50% 0%, rgba(20,40,72,.55) 0%, rgba(9,20,38,.94) 55%, rgba(7,16,32,.98) 100%), url("./kids-bg-v127.jpg") !important;
   background-size:cover !important; background-position:center !important; background-color:#0B1B33 !important;
 }
+
+/* ===== v159 · أبنائي: no divider, medallion letter whole inside the disc, shorter banner ===== */
+.lx-kid-foot{ border-top:0 !important; }
+.lx-kid-top{ border-bottom:0 !important; }
+.lx-kid-med{ display:grid !important; place-items:center !important; overflow:visible !important; }
+.lx-kid-med span{
+  font-family:"Cairo","Noto Kufi Arabic","Tajawal",sans-serif !important;
+  font-size:9.6vw !important; line-height:1 !important; font-weight:900 !important;
+  display:block !important; transform:translateY(1px);
+  background:linear-gradient(180deg,#FFF4CE 0%,#F0D07A 50%,#C9A24A 100%) !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  -webkit-text-fill-color:transparent !important; color:#F0D07A !important;
+  text-shadow:none !important; filter:drop-shadow(0 2px 4px rgba(0,0,0,.55));
+}
+.lx-kids-orn{ height:18px !important; margin:0 auto 2px !important; }
+.lx-kids-leadline{ margin:4px 0 0 !important; }

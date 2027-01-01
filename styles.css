@@ -3040,3 +3040,8 @@ html[data-theme="blue"] .admin{
 .lx-kids{ min-height:calc(100dvh - 96px);
   background:linear-gradient(180deg,#0A1830 0%,#0C1D38 40%,#0A1830 100%); margin:-8px -12px -116px; padding:8px 12px 116px; }
 .lx-kids-hero{ margin:0 -12px 14px; }
+.lx-safe-art{ width:38%; }
+.lx-safe-in{ width:63%; padding:12px 8px 12px 10px; }
+.lx-safe-tx h3{ font-size:14px; }
+.lx-safe-tx p{ font-size:10px; }
+.lx-safe-shield{ width:46px; height:46px; }

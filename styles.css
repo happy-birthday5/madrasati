@@ -4210,3 +4210,7 @@ body{ overscroll-behavior-x:none !important; }
 /* ===== v148 · المحادثات: deeper fade so no bubble line is ever cut at the pinned card ===== */
 .chat-wrap > .bubbles{ -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 26px) !important;
   mask-image:linear-gradient(180deg,transparent 0,#000 26px) !important; }
+
+/* ===== v149 · المحادثات: opaque fade strip pinned at the top of the list ===== */
+.chat-wrap > .bubbles{ background-image:linear-gradient(180deg,#F9F4E9 0%,rgba(249,244,233,.92) 45%,rgba(249,244,233,0) 100%) !important;
+  background-repeat:no-repeat !important; background-size:100% 26px !important; background-attachment:scroll !important; }

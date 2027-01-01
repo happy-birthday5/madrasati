@@ -1343,7 +1343,7 @@
       });
     });
     if (!n) {
-      const paid = coll(state.students).filter(s => s.paid).length;
+      const paid = coll(state.students).filter(s => currentMonthPaid(s)).length;
       n = paid; sum = paid * amount;
     }
     return { count: n, sum: sum };
@@ -1503,7 +1503,7 @@
   function viewStaffStudent(sid) {
     const s = (state.students || {})[sid];
     if (!s) return adminBack('الطلاب', 'tab', 'students') + '<div class="a-empty">' + I.users + '<b>الطالب مش موجود</b></div>';
-    const on = !!s.paid;
+    const on = currentMonthPaid(s);
     return adminBack('الطلاب', 'tab', 'students') +
       '<div class="stack">' +
         '<div class="a-profile">' +
@@ -1602,7 +1602,7 @@
 
     return '<div class="stack">' +
       '<div class="a-card a-menu">' +
-        row('tab', 'payments', I.cash, 'الاشتراكات والمدفوعات', countOf(coll(state.students).filter(s => !s.paid).length, 'studentNotPaid')) +
+        row('tab', 'payments', I.cash, 'الاشتراكات والمدفوعات', countOf(coll(state.students).filter(s => !currentMonthPaid(s)).length, 'studentNotPaid')) +
         (state.isSuper ? '' : row('tab', 'ann', I.megaphone, 'الإعلانات والمحادثات', countOf(coll(state.anns).length, 'ann'))) +
         (state.isSuper ? '' : row('tab', 'chats', I.chat, 'المحادثات الخاصة', unread ? countOf(unread, 'chatNew') : '')) +
         (state.canManage ? row('tab', 'requests', I.plus, 'طلبات الإضافة', (state.requests && Object.keys(state.requests).length) ? String(Object.keys(state.requests).length) : '') : '') +
@@ -1768,7 +1768,7 @@
   function viewReports() {
     const students = coll(state.students);
     const trips = coll(state.trips);
-    const paid = students.filter(s => s.paid).length;
+    const paid = students.filter(s => currentMonthPaid(s)).length;
     const pm = paidMonth();
     const amount = Number((((state.settings || {}).subscription) || {}).amount || 0);
 
@@ -2441,8 +2441,8 @@
   function viewPaySubs() {
     if (!state.students) return '<div class="skeleton"></div>';
     const all = coll(state.students);
-    const paid = all.filter(s => s.paid);
-    const unpaid = all.filter(s => !s.paid);
+    const paid = all.filter(s => currentMonthPaid(s));
+    const unpaid = all.filter(s => !currentMonthPaid(s));
     const fee = Number((((state.settings || {}).subscription) || {}).amount || 0);
     const payInfo = s => {
       const mk = monthKey();
@@ -2460,9 +2460,9 @@
         '<div class="grow"><div class="name nowrap">' + esc(s.name) + '</div>' +
           '<div class="sub nowrap">' + esc(payInfo(s) || s.parentName || storedParentName(s) || '—') + '</div>' +
           '<div class="sub nowrap">' + esc(feeOf(s)) + ' ج.م' +
-            (hasOwnFee(s) ? '' : ' · افتراضي') + (s.paid ? '' : ' · مستحق') + '</div></div>' +
+            (hasOwnFee(s) ? '' : ' · افتراضي') + (currentMonthPaid(s) ? '' : ' · مستحق') + '</div></div>' +
         '<span class="chip ' + meta.cls + '">' + esc(meta.label) + '</span>' +
-        '<label class="switch"><input type="checkbox" data-act="pay-toggle" data-id="' + s.id + '"' + (s.paid ? ' checked' : '') + '><span></span></label>' +
+        '<label class="switch"><input type="checkbox" data-act="pay-toggle" data-id="' + s.id + '"' + (currentMonthPaid(s) ? ' checked' : '') + '><span></span></label>' +
       '</li>';
     }).join('');
 
@@ -4353,8 +4353,8 @@
     if (act === 'staff-pay') {
       const s = (state.students || {})[id] || {};
       try {
-        await B.markPaidStaff(id, !s.paid, adminName());
-        toast(s.paid ? 'اتشال تسجيل الدفع' : 'تم تسجيل الدفع');
+        await B.markPaidStaff(id, !currentMonthPaid(s), adminName());
+        toast(currentMonthPaid(s) ? 'اتشال تسجيل الدفع' : 'تم تسجيل الدفع');
       } catch (err) { toast(errText(err), true); }
       return;
     }

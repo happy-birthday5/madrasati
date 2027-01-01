@@ -3551,3 +3551,10 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .lx-kids-orn{ width:88% !important; max-width:440px !important; margin:0 auto 6px !important;
   aspect-ratio:798/74 !important;
   background:url("./ref-kids-orn.png") center/contain no-repeat !important; }
+
+/* v102: the four sub-tabs on الاشتراكات stay on one row at 430 instead of wrapping الإحصائيات onto its own line */
+.admin .a-chips{ flex-wrap:nowrap !important; overflow-x:auto !important; scrollbar-width:none;
+  -ms-overflow-style:none; padding-bottom:2px; }
+.admin .a-chips::-webkit-scrollbar{ display:none; height:0; }
+.admin .a-chips .a-chip{ flex:0 0 auto !important; white-space:nowrap !important;
+  padding:6px 10px !important; font-size:12px !important; }

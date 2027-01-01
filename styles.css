@@ -3663,3 +3663,10 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 
 /* v118: «م» جوه دايرة اسم الطالب — الحرف على مقاس الدايرة زي ما المستخدم طلب (كان 15px = 0.167 من القطر) */
 .lx-kid-med{ font-size:36px !important; line-height:1 !important; }
+
+/* v120: ميدالية الطالب من تصميم المستخدم نفسه — الإكليل والحلقة والقرص من 27596، والحرف الحي فوقهم.
+   القطر 165 من 1056 = 15.6% من عرض الشاشة زي ما قاسه، والحرف 0.79 من القطر لأن حرفه بيملا القرص. */
+.lx-kid-med{ width:15.6vw !important; height:15.6vw !important; min-width:0 !important;
+  background:url("./ref-kids-medal.png") center/contain no-repeat !important;
+  border:0 !important; box-shadow:none !important; color:#F0D9A0 !important;
+  font-size:12.3vw !important; line-height:15.6vw !important; }

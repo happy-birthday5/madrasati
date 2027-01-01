@@ -3086,8 +3086,8 @@
     const sub = subCfg;
     const renew = nextRenewal(subCfg.renewalDay || 1);
     const lastAnnText = anns.length ? String(anns[0].text || '').replace(/\s+/g, ' ').slice(0, 42) : 'مفيش إعلانات لسه';
-    const svc = (act, id, icon, title, sub, badge) =>
-      '<button class="lx-svc" data-act="' + act + '" data-id="' + esc(id) + '">' +
+    const svc = (act, id, icon, title, sub, badge, cls) =>
+      '<button class="lx-svc' + (cls ? ' lx-svc--' + cls : '') + '" data-act="' + act + '" data-id="' + esc(id) + '">' +
         (badge ? '<span class="lx-badge">' + (badge > 9 ? '9+' : badge) + '</span>' : '') +
         '<span class="lx-svc-i">' + icon + '</span>' +
         '<span class="lx-svc-t">' + esc(title) + '</span>' +
@@ -3107,10 +3107,10 @@
       '<div class="lx-sec">' +
         '<div class="lx-sec-t">الخدمات</div>' +
         '<div class="lx-grid">' +
-          svc('pview', 'kids', LXI.kids, 'أبنائي', Object.keys(state.studentsMap || {}).length + ' طالب', 0) +
-          svc('ptab', 'chat', LXI.chat, 'المحادثات', chatUnread ? chatUnread + ' رسالة جديدة' : 'كلّم الإدارة', chatUnread) +
-          svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + (paidNow ? 'مدفوع' : 'غير مدفوع'), 0) +
-          svc('ptab', 'group', LXI.mega, 'الإعلانات', lastAnnText, annUnread) +
+          svc('pview', 'kids', LXI.kids, 'أبنائي', Object.keys(state.studentsMap || {}).length + ' طالب', 0, 'kids') +
+          svc('ptab', 'chat', LXI.chat, 'المحادثات', chatUnread ? chatUnread + ' رسالة جديدة' : 'كلّم الإدارة', chatUnread, 'chat') +
+          svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + (paidNow ? 'مدفوع' : 'غير مدفوع'), 0, 'sub') +
+          svc('ptab', 'group', LXI.mega, 'الإعلانات', lastAnnText, annUnread, 'ann') +
         '</div>' +
       '</div>' +
       '<div class="lx-sec">' +
@@ -3314,8 +3314,8 @@
       '<div class="lx-kids-hero">' +
         '<div class="lx-kids-badge"><img src="./logo-mark.png" alt=""></div>' +
         '<div class="lx-kids-wm"><b>Tharwat Car</b><span>Drive Your Child Safe</span></div>' +
-        '<h1 class="lx-kids-t">أبنائي</h1>' +
-        '<div class="lx-orn" aria-hidden="true"></div>' +
+        '<img class="lx-kids-t" src="./ref-kids-title.png" alt="أبنائي">' +
+        '<img class="lx-orn" src="./ref-orn.png" alt="">' +
         '<div class="lx-kids-sub">ولي أمر • إدارة أبنائك واشتراكاتهم</div>' +
       '</div>' +
       (ids.length ? '<div class="lx-kids-list">' + cards + '</div>'

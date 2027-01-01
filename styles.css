@@ -3056,3 +3056,27 @@ html[data-theme="blue"] .admin{
 .lx-nav::before{ content:""; position:absolute; inset:0; border-radius:22px;
   background:linear-gradient(160deg,#152F57 0%,#0A1B33 100%); z-index:0; }
 .lx-nav-b{ position:relative; z-index:1; }
+/* ===== استخدام رسومات المرجع نفسها ===== */
+.lx-svc-i{ background:none; box-shadow:none; width:74px; height:74px; }
+.lx-svc-i .lx-svg{ display:none; }
+.lx-svc--kids .lx-svc-i{ background:url("./ref-med-kids.png") center/contain no-repeat; }
+.lx-svc--chat .lx-svc-i{ background:url("./ref-med-chat.png") center/contain no-repeat; }
+.lx-svc--sub  .lx-svc-i{ background:url("./ref-med-sub.png") center/contain no-repeat; }
+.lx-svc--ann  .lx-svc-i{ background:url("./ref-med-ann.png") center/contain no-repeat; }
+.lx-safe-art{ background-image:url("./ref-photo.png"); background-size:cover; background-position:center;
+  -webkit-mask-image:none; mask-image:none; }
+.lx-safe-shield{ background:url("./ref-shield.png") center/contain no-repeat; }
+.lx-safe-shield .lx-svg{ display:none; }
+.lx-sub-shield{ background:url("./ref-shield-sm.png") center/contain no-repeat; width:40px; height:40px; }
+.lx-sub-shield .lx-svg{ display:none; }
+.lx-kids-hero{ background-image:linear-gradient(180deg, rgba(6,16,32,.15), rgba(6,16,32,.55)), url("./ref-kids-hero.png"); }
+.lx-kids-t{ display:block; width:74%; margin:10px auto 0; height:auto; }
+.lx-orn{ display:block; width:170px; height:auto; margin:8px auto 0; background:none; }
+.lx-kids-medal-wrap{ }
+.lx-kid-med{ background:url("./ref-kids-medal.png") center/contain no-repeat; border:0; box-shadow:none; width:62px; height:62px; }
+.lx-kid-med span{ color:#F7E7A8; font-size:18px; }
+.lx-sub-gear{ background:url("./ref-gear.png") center/contain no-repeat; width:26px; height:26px; }
+.lx-sub-gear .lx-svg{ display:none; }
+.lx-mcard-badge{ background:url("./ref-badge.png") center/contain no-repeat; width:74px; height:86px; }
+.lx-mcard-badge .lx-svg{ display:none; }
+.lx-mcard-badge b{ margin-top:34px; font-size:9.5px; }

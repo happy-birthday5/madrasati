@@ -3929,3 +3929,60 @@ body{ overflow-x:hidden !important; }
   letter-spacing:-.2px !important; line-height:1.3 !important; text-align:center !important; }
 .lx-svc-s{ font-size:10.5px !important; font-weight:700 !important; color:#1F2937 !important;
   margin-top:4px !important; line-height:1.35 !important; min-height:0 !important; text-align:center !important; }
+
+/* ===== v130 · الرئيسية pass B: type fit, coin gloss, status card, nav ===== */
+/* heading: his is bigger and sits on the card grid's right edge */
+.lx-sec{ margin-top:8px !important; }
+.lx-sec-t{ font-size:21px !important; margin:0 18.4px !important;
+  background:linear-gradient(180deg,#FFF1C9,#E6C25A 52%,#B8860B) !important;
+  -webkit-background-clip:text !important; background-clip:text !important; color:transparent !important; }
+.lx-sec-t::before{ width:65px !important; height:2.5px !important; right:18.4px !important; }
+.lx-grid{ margin-top:6px !important; }
+/* cards: his 137px box, one-line title, two-line subtitle */
+.lx-svc{ padding:9px 6px 10px !important; }
+.lx-svc-t{ font-size:13.5px !important; letter-spacing:-.35px !important; white-space:nowrap !important; }
+.lx-svc-s{ font-size:10.5px !important; display:-webkit-box !important; -webkit-line-clamp:2 !important;
+  -webkit-box-orient:vertical !important; overflow:hidden !important; }
+/* coin: his brighter gold, darker gold relief */
+.lx-svc-i{ background:radial-gradient(circle at 36% 26%, #FFF7DE 0%, #F2DCA2 32%, #D9B45C 64%, #A87E22 100%) !important; }
+.lx-svc-i svg g{ fill:#8A6410 !important; }
+/* status card: his light face, gold hairline, two-column foot */
+.lx-sub{ background:linear-gradient(180deg,#F9F9F8,#ECECEC) !important; color:#0B1220 !important;
+  border:1px solid rgba(201,162,39,.6) !important; border-radius:16px !important;
+  padding:11px 13px !important; margin:20px 18.4px 0 !important; min-height:87px !important;
+  box-shadow:0 0 0 1px rgba(255,242,205,.55), 0 18px 34px -26px rgba(6,16,32,.55), 0 0 26px -8px rgba(201,162,39,.5) !important; }
+.lx-sub::after{ display:none !important; }
+.lx-sub-name{ color:#B8860B !important; font-size:15.5px !important; font-weight:900 !important; }
+.lx-sub-meta{ color:#2F2F2F !important; font-size:10.5px !important; }
+.lx-sub-exp{ color:#6E6E6E !important; font-size:10px !important; }
+.lx-dot-warn{ background:#22A06B !important; }
+.lx-sub-shield{ background:radial-gradient(circle at 36% 26%, #FFF7DE, #F2DCA2 34%, #D9B45C 66%, #A87E22) !important;
+  border:0 !important; box-shadow:0 6px 14px -9px rgba(154,116,18,.8) !important; }
+.lx-sub-shield svg g{ fill:#8A6410 !important; }
+.lx-sub-foot{ display:grid !important; grid-template-columns:1fr auto !important;
+  grid-template-areas:"amt chip" "btn clock" !important; align-items:center !important; gap:3px 8px !important; margin-top:7px !important; }
+.lx-sub-foot .lx-chip{ grid-area:chip !important; justify-self:end !important; align-self:start !important;
+  background:linear-gradient(180deg,#F5E3B4,#DFBE६C) !important; }
+.lx-sub-foot .lx-chip{ background:linear-gradient(180deg,#F5E3B4,#DFBE6C) !important;
+  color:#4A3400 !important; border:0 !important; font-weight:900 !important; font-size:11px !important; }
+.lx-sub-foot .lx-sub-clock{ grid-area:clock !important; justify-self:end !important; color:#0B1220 !important;
+  font-size:12px !important; font-weight:900 !important; }
+.lx-sub-foot .lx-sub-clock b{ font-size:19px !important; }
+.lx-sub-foot .lx-sub-amt{ grid-area:amt !important; justify-self:start !important; align-self:center !important;
+  font-size:13px !important; font-weight:900 !important; background:none !important;
+  -webkit-text-fill-color:#96700F !important; color:#96700F !important; }
+.lx-sub-foot .lx-sub-btn{ grid-area:btn !important; justify-self:start !important; }
+/* bottom nav: his floating pill, gold icons, pill behind the active label only */
+.lx-nav{ width:min(366px, calc(100% - 64px)) !important; left:50% !important; transform:translateX(-50%) !important;
+  bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important; border-radius:24px !important;
+  border:1px solid rgba(230,194,90,.55) !important; padding:8px 10px !important; gap:6px !important;
+  background:linear-gradient(160deg,#16294A,#0B1B33 62%,#071120) !important;
+  box-shadow:0 20px 36px -24px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.07) !important; }
+.lx-nav-b{ color:#E9C878 !important; }
+.lx-nav-b .lx-nav-i svg g, .lx-nav-b .lx-nav-i svg path{ fill:#E9C878 !important; }
+.lx-nav-l{ color:#E9C878 !important; font-size:11px !important; font-weight:800 !important; }
+.lx-nav-b.on{ background:transparent !important; box-shadow:none !important; }
+.lx-nav-b.on .lx-nav-i{ filter:none !important; }
+.lx-nav-b.on .lx-nav-l{ background:linear-gradient(180deg,#F7E7BE,#E6C25A) !important; color:#3A2A06 !important;
+  border-radius:999px !important; padding:3px 11px !important; }
+.lx-nav-b .lx-nav-dot{ background:#E9C878 !important; color:#0B1B33 !important; }

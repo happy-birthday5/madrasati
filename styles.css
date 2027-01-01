@@ -3341,3 +3341,12 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
   background:url("./ref-corner-orn.png") center/contain no-repeat; transform:scaleX(-1); }
 .lx-mcard::after{ content:""; position:absolute; bottom:5px; inset-inline-start:5px; width:30px; height:30px; opacity:.92;
   background:url("./ref-corner-orn.png") center/contain no-repeat; transform:scaleY(-1); }
+/* ===== SUB PAGE FINISH 2 — ref 27597 ===== */
+.lx-sub-page{ background:linear-gradient(rgba(246,241,232,.74),rgba(246,241,232,.74)), url("./ref-marble.jpg") center top/cover no-repeat; }
+.lx-mcard-top{ flex-direction:row-reverse; }
+.lx-mcard-foot{ flex-direction:row-reverse; }
+.lx-mcard-wm{ text-align:start; }
+.lx-mcard-wm::before{ content:""; display:block; width:46px; height:46px; margin-bottom:5px;
+  background:url("./logo-mark.png") center/contain no-repeat; }
+.lx-sub-chip{ flex-direction:row-reverse; }
+.lx-sub-shield{ background-size:contain !important; background-repeat:no-repeat !important; }

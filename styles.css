@@ -3375,3 +3375,20 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 /* شبكة ثلاث خانات: التالتة تاخد العرض كله بدل ما تبان ناقصة */
 .admin .a-tiles > .a-tile:nth-child(3):last-child{ grid-column:1 / -1; }
 .admin .a-quicks > .a-quick:nth-child(3):last-child{ grid-column:1 / -1; }
+
+/* ===== ADMIN: لوحة ألوان كريمية موحّدة على كل شاشات الإدارة ===== */
+.admin{
+  --bg:#F7F3EA; --bg2:#FBF7EE;
+  --card:#FBF7EE; --card2:#FFFDF8;
+  --surface:#FBF7EE; --surface-2:#FFFDF8;
+  --line:rgba(201,164,74,.30); --line2:rgba(201,164,74,.50);
+  --txt:#0E2342; --muted:#6B6252; --ink:#0E2342; --ink-2:#3A3428;
+  --gold:#B8862A; --gold2:#8A5F12; --gold-d:#8A5F12;
+  --brand:#B8862A; --brand-2:#C9A44A; --brand-deep:#F7E3A6; --on-brand:#0E2342;
+  --brand-soft:rgba(201,164,74,.14);
+  --tile-bg:#FFFDF8; --tile-ink:#B8862A;
+  --line-strong:rgba(201,164,74,.45);
+  --raise:rgba(201,164,74,.08); --tint:rgba(201,164,74,.05);
+  --skeleton:#EFE9DC;
+  --ok:#1E7A4E; --warn:#8A5F12; --danger:#B03A2E;
+}

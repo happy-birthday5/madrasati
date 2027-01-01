@@ -4441,3 +4441,11 @@ body:has(.lx-sub-page), body:has(.lx-sub-page) .shell{
   width:min(360px,74vw) !important; height:min(360px,74vw) !important;
   opacity:.16 !important; bottom:-70px !important;
 }
+
+/* v171 · أبنائي: الكارت ٧١.٥٪ — تصغير النص ليناسب العرض زي نسب صورته */
+.lx-kid-top{ gap:8px !important; }
+.lx-kid-tx{ min-width:0 !important; }
+.lx-kid-n{ font-size:15.5px !important; line-height:1.25 !important; overflow-wrap:anywhere !important; }
+.lx-kid-g{ font-size:10px !important; line-height:1.35 !important; margin-top:3px !important; overflow-wrap:anywhere !important; }
+.lx-kid-pill{ font-size:9.5px !important; padding:4px 11px !important; margin-top:7px !important; }
+.lx-kid-med{ flex:0 0 auto !important; }

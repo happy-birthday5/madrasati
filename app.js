@@ -3411,6 +3411,7 @@
     payAsc.forEach((p, i) => { invoiceOf[p.key] = 'TRW-' + String(i + 1).padStart(4, '0'); });
     const lastPaid = payAsc.filter(p => p && p.paid).pop() || null;
     const kidCount = Object.keys(state.studentsMap || {}).length;
+    const kidTxt = kidCount === 1 ? 'ابن واحد' : (kidCount === 2 ? '2 ابن' : (kidCount <= 10 ? kidCount + ' أبناء' : kidCount + ' ابن'));
     const SIC = {
       info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11.2v5.2"/><circle cx="12" cy="7.9" r="1.1" fill="currentColor" stroke="none"/></svg>',
       doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="18" rx="2.4"/><path d="M8.4 8h7.2M8.4 12h7.2M8.4 16h4.4"/></svg>',
@@ -3431,7 +3432,7 @@
     return '<div class="stack lx-sub-page">' +
       '<div class="lx-sub-head"><span class="lx-sub-gear">' + LXI.gear + '</span>' +
         '<h2>الاشتراكات والمدفوعات</h2></div>' +
-      '<div class="lx-sub-chip"><span class="lx-sub-chip-av">' + esc(initial(st.name)) + '</span>' +
+      '<div class="lx-sub-chip"><span class="lx-sub-chip-av">' + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8.2" r="3.4"/><path d="M4.8 20c.9-3.9 3.7-5.9 7.2-5.9s6.3 2 7.2 5.9"/></svg>' + '</span>' +
         '<span>Tharwat Car • ولي أمر</span></div>' +
       '<div class="lx-mcard">' +
         '<span class="lx-mcard-frame"></span>' +
@@ -3441,7 +3442,7 @@
           '<div class="lx-mcard-badge">' + LXI.shield + '<b>' + (active ? 'اشتراك نشط' : 'اشتراك موقوف') + '</b></div>' +
         '</div>' +
         '<div class="lx-mcard-plan">اشتراك ' + esc(monthLabel(cur)) + '</div>' +
-        '<div class="lx-mcard-line">توصيل آمن لأبنائك من وإلى المدرسة</div>' +
+        '<div class="lx-mcard-line">آمن • موثوق • توصيل أبنائك للمدرسة</div>' +
         '<div class="lx-mcard-foot">' +
           '<div class="lx-mcard-days">' + daysBlock + '</div>' +
           '<div class="lx-mcard-exp"><span>تاريخ الانتهاء</span><b>' + esc(fmtDay(renew.getTime())) + '</b></div>' +
@@ -3452,7 +3453,7 @@
         '<div class="lx-sdet-r"><span class="lx-sdet-k">نوع الاشتراك:</span><span class="lx-sdet-ic">' + SIC.doc + '</span>' +
           '<b class="lx-sdet-v">' + esc((sub && (sub.plan || sub.name)) || 'الاشتراك الشهري') + '</b></div>' +
         '<div class="lx-sdet-r"><span class="lx-sdet-k">عدد الأبناء:</span><span class="lx-sdet-ic">' + SIC.people + '</span>' +
-          '<b class="lx-sdet-v">' + esc(String(kidCount)) + ' أبناء</b></div>' +
+          '<b class="lx-sdet-v">' + esc(kidTxt) + '</b></div>' +
         '<div class="lx-sdet-r"><span class="lx-sdet-k">المبلغ المدفوع:</span><span class="lx-sdet-ic">' + SIC.money + '</span>' +
           '<b class="lx-sdet-v">' + (lastPaid ? esc(String(lastPaid.amount || feeOf(st))) + ' ج.م' : 'لسه متسددش') + '</b>' +
           (lastPaid && (lastPaid.at || st.paidAt)
@@ -3462,10 +3463,9 @@
             ' • فاتورة #' + esc(invoiceOf[lastPaid.key]) + '</div>'
           : '<div class="lx-sdet-f">مفيش دفعات مسجلة لحد الآن</div>') +
       '</div>' +
-      '<div class="card">' +
-        '<div class="row"><div class="grow"><div class="name">حالة الاشتراك</div>' +
-          '<div class="sub">' + (active ? 'الخدمة شغالة' : 'الخدمة موقوفة — كلم الإدارة') + '</div></div>' +
-          '<span class="chip ' + (active ? 'chip--ok' : 'chip--warn') + '">' + (active ? 'نشط' : 'موقوف') + '</span></div>' +
+      '<div class="lx-sub-acts">' +
+        '<button class="lx-sub-b lx-sub-b--navy" type="button" data-act="lx-hist">' + SIC.doc + ' عرض الفواتير السابقة</button>' +
+        '<button class="lx-sub-b lx-sub-b--gold" type="button" data-act="pay-new">' + I.renew + ' طلب تجديد الاشتراك</button>' +
       '</div>' +
       '<div class="card">' +
         '<div class="row"><div class="grow"><div class="name">شهر ' + esc(monthLabel(cur)) + '</div>' +
@@ -3525,10 +3525,6 @@
           : '<p class="hint">مفيش سجل مدفوعات لسه.</p>') +
       '</div>' +
       '<p class="hint">لو دفعت، ابعت الدفعة من الزرار فوق وأرفق صورة الإثبات لو عندك.</p>' +
-      '<div class="lx-sub-acts">' +
-        '<button class="lx-sub-b lx-sub-b--navy" type="button" data-act="lx-hist">' + SIC.doc + ' عرض الفواتير السابقة</button>' +
-        '<button class="lx-sub-b lx-sub-b--gold" type="button" data-act="pay-new">' + I.renew + ' طلب تجديد الاشتراك</button>' +
-      '</div>' +
     '</div>';
   }
 

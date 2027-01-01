@@ -3521,3 +3521,12 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .row--pay .chip{ font-size:10.5px !important; padding:5px 8px !important; flex:none !important; }
 .row--pay .grow{ min-width:0 !important; }
 .row--pay .switch{ flex:none !important; }
+
+/* v98: admin الاشتراكات row — chip drops to its own line so the name and amount get full width,
+   and the meta lines wrap instead of being cut with an ellipsis */
+.row--pay{ flex-wrap:wrap !important; align-items:flex-start !important; row-gap:8px !important; }
+.row--pay .grow{ flex:1 1 auto !important; min-width:0 !important; }
+.row--pay .chip{ order:5 !important; }
+.row--pay .switch{ order:2 !important; }
+.row--pay .sub{ white-space:normal !important; overflow:visible !important; text-overflow:clip !important;
+  line-height:1.35 !important; font-size:11.5px !important; }

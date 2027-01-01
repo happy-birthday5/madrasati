@@ -2852,3 +2852,10 @@ html[data-theme="blue"] .admin{
 /* صفحات فرعية فاتحة: تمنع الشريط الغامق تحت المحتوى القصير */
 .lx-kids, .lx-sub-page{ background:linear-gradient(180deg,#F7F5F0 0%,#FBF9F5 60%,#F7F5F0 100%);
   min-height:calc(100dvh - 150px); border-radius:0 0 26px 26px; }
+/* home: صف المبلغ يتكسر لسطرين بدل ما الرقم يخرج بره الكارت */
+.lx-sub-row{ flex-wrap:wrap; align-items:center; gap:2px 10px; }
+.lx-sub-amt{ font-size:26px; }
+.lx-sub-note{ flex:1 1 100%; }
+/* أبنائي: منع العنوان من الدخول تحت الهيدر الثابت */
+.lx-kids{ padding-top:14px; }
+.lx-sub-page{ padding-top:8px; }

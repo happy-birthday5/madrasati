@@ -5133,6 +5133,22 @@
   async function pushSubscribe(scope) {
     const B = state.backend;
     if (!B || !scope) return { ok: false, reason: 'no-scope' };
+    /* جوا APK الأندرويد: توكن FCM من الجسر، وبيتحفظ بنفس خانات الأجهزة */
+    try {
+      const fcm = window.AndroidBridge && AndroidBridge.getFcmToken && AndroidBridge.getFcmToken();
+      if (fcm) {
+        let prevF = null;
+        try { prevF = localStorage.getItem('madrasati.push.' + scope); } catch (err) {}
+        if (prevF) { try { await B.deletePushToken(scope, prevF); } catch (err) {} }
+        let tidF = null;
+        for (let i = 1; i <= 5 && !tidF; i++) {
+          try { await B.savePushToken(scope, { fcm: fcm }, String(i)); tidF = String(i); } catch (err) {}
+        }
+        if (!tidF) return { ok: false, reason: 'slots-full' };
+        try { localStorage.setItem('madrasati.push.' + scope, tidF); } catch (err) {}
+        return { ok: true, tid: tidF, fcm: true };
+      }
+    } catch (err) {}
     if (!pushSupported()) return { ok: false, reason: 'unsupported' };
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') return { ok: false, reason: 'denied' };
@@ -5167,6 +5183,15 @@
 
   /* الحالة الحقيقية للجهاز: اشتراك المتصفح، وإلا التوكن المحفوظ */
   async function refreshPushState() {
+    try {
+      const fcm = window.AndroidBridge && AndroidBridge.getFcmToken && AndroidBridge.getFcmToken();
+      const scope0 = pushScope();
+      if (fcm && scope0 && !localStorage.getItem('madrasati.push.' + scope0)) {
+        const r = await pushSubscribe(scope0);
+        if (r && r.ok && state.pushOn !== true) { state.pushOn = true; render(); }
+        return;
+      }
+    } catch (err) {}
     let on = false;
     try {
       if (pushSupported() && navigator.serviceWorker && navigator.serviceWorker.getRegistration) {

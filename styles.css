@@ -4306,3 +4306,6 @@ body{ overscroll-behavior-x:none !important; }
   -webkit-text-fill-color:transparent !important; color:#F0D07A !important;
   filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));
 }
+
+/* v162 · الميدالية: الحرف ٤٨٪ من قطر القرص بالظبط ومتوسّط */
+.lx-kid-med span{ font-size:10.6vw !important; transform:translateY(-1px) !important; }

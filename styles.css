@@ -3711,3 +3711,141 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .admin .a-head .a-dot{ top:2px !important; }
 .lx-top .lx-dot{ top:2px !important; }
 .hint{ white-space:normal !important; overflow:visible !important; text-overflow:clip !important; }
+
+
+/* v125: تعديل شامل على المحادثات وحسابي وكل اللي جواهم — نفس هوية الفخامة
+   الكريمي/الكحلي/الدهبي، بطاقات بيضاء عائمة وحواف دهبية رفيعة. */
+/* --- المحادثات --- */
+.chat-wrap{ background:linear-gradient(180deg,#F7F3EA,#FBF7EE 45%,#F4F5F7) !important;
+  border:1px solid rgba(201,164,74,.35) !important; border-radius:24px !important;
+  padding:14px !important; box-shadow:0 18px 40px -26px rgba(11,31,58,.45) !important; }
+.thread-head{ background:linear-gradient(160deg,#1B3A63,#0E2342 70%,#0A1B33) !important;
+  border:1px solid rgba(230,194,90,.55) !important; border-radius:18px !important;
+  padding:12px 14px !important; color:#FFFDF8 !important;
+  box-shadow:0 14px 30px -20px rgba(11,31,58,.8) !important; }
+.thread-head .name{ color:#F3DF8B !important; font-size:16px !important; font-weight:900 !important; }
+.thread-head .sub{ color:rgba(255,253,248,.78) !important; font-size:12px !important; }
+.thread-head .avatar{ background:radial-gradient(120% 120% at 30% 20%,#FDF4DF,#E6C25A) !important;
+  color:#3a2a06 !important; border:1px solid rgba(184,134,11,.6) !important; font-weight:900 !important; }
+.bubbles{ padding:14px 4px !important; }
+.bubble{ border-radius:18px !important; padding:10px 14px !important; font-size:14.5px !important;
+  line-height:1.65 !important; box-shadow:0 8px 20px -14px rgba(11,31,58,.5) !important; max-width:82% !important; }
+.bubble--me{ background:linear-gradient(160deg,#1B3A63,#0E2342) !important; color:#FFFDF8 !important;
+  border:1px solid rgba(230,194,90,.5) !important; border-bottom-left-radius:6px !important; }
+.bubble--them{ background:#FFFFFF !important; color:#0E2342 !important;
+  border:1px solid rgba(201,164,74,.40) !important; border-bottom-right-radius:6px !important; }
+.bubble--system{ background:#FBF7EE !important; color:#6B6252 !important;
+  border:1px dashed rgba(201,164,74,.55) !important; box-shadow:none !important; }
+.bubble .t{ font-size:10.5px !important; opacity:.75 !important; }
+.bubble-tag{ background:rgba(230,194,90,.25) !important; color:#8A5F12 !important;
+  border-radius:999px !important; padding:1px 8px !important; font-size:10.5px !important; font-weight:800 !important; }
+.bubble--me .bubble-tag{ background:rgba(230,194,90,.3) !important; color:#F3DF8B !important; }
+.quick-chips{ gap:8px !important; padding:8px 2px !important; }
+.chip-btn{ background:#FFFFFF !important; color:#0E2342 !important;
+  border:1px solid rgba(201,164,74,.55) !important; border-radius:999px !important;
+  padding:8px 14px !important; font-size:12.5px !important; font-weight:800 !important;
+  box-shadow:0 6px 14px -10px rgba(11,31,58,.5) !important; }
+.chip-btn.on{ background:linear-gradient(180deg,#F7E7BE,#E6C25A) !important; color:#3a2a06 !important;
+  border-color:rgba(184,134,11,.7) !important; }
+.chat-form{ background:#FFFFFF !important; border:1px solid rgba(201,164,74,.5) !important;
+  border-radius:18px !important; padding:7px !important; gap:8px !important;
+  box-shadow:0 14px 30px -22px rgba(11,31,58,.55) !important; }
+.chat-form .input{ background:#FBF7EE !important; border:1px solid rgba(201,164,74,.35) !important;
+  border-radius:13px !important; color:#0E2342 !important; min-height:44px !important; padding:0 14px !important; }
+.chat-form .attach-btn{ width:44px !important; height:44px !important; border-radius:13px !important;
+  background:#FBF7EE !important; border:1px solid rgba(201,164,74,.45) !important; color:#B8862A !important; }
+.send-btn{ width:46px !important; height:46px !important; border-radius:14px !important; flex:none !important;
+  background:linear-gradient(160deg,#1B3A63,#0E2342) !important; color:#F3DF8B !important;
+  border:1px solid rgba(230,194,90,.6) !important;
+  box-shadow:0 10px 22px -12px rgba(11,31,58,.8) !important; }
+.attach-pill{ background:#FBF7EE !important; border:1px solid rgba(201,164,74,.5) !important;
+  color:#0E2342 !important; border-radius:999px !important; font-weight:800 !important; }
+.day-head{ color:#8A5F12 !important; font-weight:900 !important; font-size:12px !important;
+  background:#FBF7EE !important; border:1px solid rgba(201,164,74,.4) !important;
+  border-radius:999px !important; padding:4px 14px !important; width:fit-content !important;
+  margin:14px auto 10px !important; }
+.card.ann{ background:#FFFFFF !important; border:1px solid rgba(201,164,74,.4) !important;
+  border-radius:20px !important; box-shadow:0 14px 30px -22px rgba(11,31,58,.45) !important; }
+.card.ann--imp{ border-color:rgba(184,134,11,.8) !important;
+  background:linear-gradient(180deg,#FFFDF8,#FBF3DE) !important; }
+.pin-card{ border:1px solid rgba(184,134,11,.75) !important;
+  background:linear-gradient(180deg,#FFFDF8,#FBF3DE) !important; }
+.pin-lbl{ color:#8A5F12 !important; font-weight:900 !important; }
+.notice{ background:#FBF7EE !important; border:1px solid rgba(201,164,74,.45) !important;
+  color:#0E2342 !important; border-radius:16px !important; }
+.searchbar{ background:#FFFFFF !important; border:1px solid rgba(201,164,74,.5) !important;
+  border-radius:16px !important; color:#B8862A !important; }
+.searchbar input{ color:#0E2342 !important; }
+/* --- حسابي وكل اللي جواه --- */
+.card.prof{ background:linear-gradient(160deg,#1B3A63,#0E2342 70%,#0A1B33) !important;
+  border:1px solid rgba(230,194,90,.55) !important; border-radius:22px !important;
+  padding:18px !important; color:#FFFDF8 !important;
+  box-shadow:0 18px 38px -24px rgba(11,31,58,.85) !important; }
+.card.prof .name{ color:#F3DF8B !important; font-size:18px !important; font-weight:900 !important; }
+.card.prof .sub{ color:rgba(255,253,248,.78) !important; }
+.avatar--lg{ background:radial-gradient(120% 120% at 30% 20%,#FDF4DF,#E6C25A) !important;
+  color:#3a2a06 !important; border:2px solid rgba(230,194,90,.8) !important; font-weight:900 !important;
+  box-shadow:0 12px 24px -14px rgba(184,134,11,.9) !important; }
+.stack .card{ background:#FFFFFF !important; border:1px solid rgba(201,164,74,.38) !important;
+  border-radius:20px !important; box-shadow:0 14px 30px -24px rgba(11,31,58,.45) !important; }
+.stack .card-title{ color:#0E2342 !important; font-weight:900 !important; font-size:15px !important; }
+.code-big{ color:#0E2342 !important; font-weight:900 !important; letter-spacing:3px !important;
+  background:#FBF7EE !important; border:1px dashed rgba(201,164,74,.6) !important;
+  border-radius:13px !important; padding:8px 14px !important; width:fit-content !important; }
+.card.menu{ padding:6px !important; }
+.menu-row{ border-radius:15px !important; padding:13px 12px !important; min-height:52px !important;
+  color:#0E2342 !important; font-weight:800 !important; font-size:14.5px !important; }
+.menu-row + .menu-row{ border-top:1px solid rgba(201,164,74,.22) !important; }
+.menu-row > span:first-child{ width:38px !important; height:38px !important; flex:none !important;
+  display:grid !important; place-items:center !important; border-radius:12px !important;
+  background:radial-gradient(120% 120% at 30% 20%,#FDF4DF,#F3E3BC) !important;
+  border:1px solid rgba(201,164,74,.45) !important; }
+.menu-row svg{ color:#B8862A !important; width:19px !important; height:19px !important; }
+.menu-row .sub{ color:#6B7280 !important; font-weight:600 !important; }
+.menu-row .lc-arrow svg{ color:#C9A44A !important; }
+.btn--ghost{ background:#FBF7EE !important; border:1px solid rgba(201,164,74,.55) !important;
+  color:#0E2342 !important; border-radius:14px !important; font-weight:900 !important; min-height:46px !important; }
+.btn--primary{ background:linear-gradient(160deg,#1B3A63,#0E2342) !important; color:#F3DF8B !important;
+  border:1px solid rgba(230,194,90,.6) !important; border-radius:14px !important;
+  font-weight:900 !important; min-height:50px !important; }
+.theme-opt{ border:1px solid rgba(201,164,74,.45) !important; border-radius:16px !important;
+  background:#FFFFFF !important; }
+.theme-opt.on{ border-color:rgba(184,134,11,.9) !important;
+  box-shadow:0 10px 22px -16px rgba(184,134,11,.8) !important; }
+.card.empty{ text-align:center !important; padding:28px 18px !important; }
+.card.empty .ico{ color:#B8862A !important; }
+.card.empty b{ color:#0E2342 !important; }
+.notif{ background:#FFFFFF !important; border:1px solid rgba(201,164,74,.38) !important;
+  border-radius:18px !important; }
+.notif--unread{ border-color:rgba(184,134,11,.8) !important; background:#FFFDF8 !important; }
+.notif-ico{ background:radial-gradient(120% 120% at 30% 20%,#FDF4DF,#F3E3BC) !important;
+  color:#B8862A !important; border:1px solid rgba(201,164,74,.45) !important; border-radius:13px !important; }
+.notif-text{ color:#0E2342 !important; font-weight:700 !important; }
+.notif-dot{ background:#B8862A !important; }
+.subhead h2{ color:#0E2342 !important; font-weight:900 !important; }
+.icon-btn{ background:#FFFFFF !important; border:1px solid rgba(201,164,74,.5) !important;
+  color:#B8862A !important; border-radius:13px !important; }
+
+/* v125 إضافي: خلفية كريمي لكل شاشات ولي الأمر، شريط سفلي أبيض بلا تداخل،
+   إصلاح قص بطاقة الاشتراك وفائض الإعدادات. */
+body:has(.lx-top){ background:#F6F1E6 !important; }
+body:has(.lx-top) .shell{ background:#F6F1E6 !important; min-height:100vh !important; }
+nav.lx-nav{ background:rgba(255,253,248,.98) !important; height:auto !important;
+  min-height:64px !important; padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px)) !important;
+  border-top:1px solid rgba(201,164,74,.45) !important; }
+.lx-nav-b{ padding:6px 2px !important; gap:3px !important; border-radius:16px !important; }
+.lx-nav-i{ width:22px !important; height:22px !important; line-height:1 !important; }
+.lx-nav-l{ font-size:10.5px !important; line-height:1.3 !important; font-weight:800 !important; }
+.admin .a-nav{ height:auto !important; min-height:64px !important;
+  padding-bottom:calc(8px + env(safe-area-inset-bottom,0px)) !important; }
+.admin .a-nav-b{ padding:6px 2px !important; gap:3px !important; }
+.admin .a-nav-l{ line-height:1.3 !important; }
+.lx-mcard{ padding-bottom:22px !important; }
+.lx-mcard-corner{ opacity:.55 !important; transform:scale(.8) !important; }
+.lx-mcard-days span, .lx-mcard-exp b{ white-space:normal !important; }
+.menu-row .sub{ display:block !important; }
+.admin .card, .admin .a-card{ max-width:100% !important; overflow:hidden !important; }
+.admin input, .admin textarea, .admin select{ max-width:100% !important; width:100% !important;
+  box-sizing:border-box !important; }
+.admin .hint, .admin p{ white-space:normal !important; overflow-wrap:anywhere !important; }
+body{ overflow-x:hidden !important; }

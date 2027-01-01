@@ -2514,7 +2514,7 @@
         '<div class="stat card stat--warn"><b>' + unpaid.length + '</b><span>لم يُدفع</span></div>' +
         '<div class="stat card"><b>' + all.length + '</b><span>الإجمالي</span></div>' +
       '</div>' +
-      '<p class="hint">شهر <b>' + esc(monthLabel(monthKey())) + '</b> — دوس على المفتاح لتسجيل الدفع. كل تغيير بيتسجل في سجل المدفوعات عند ولي الأمر، وبيوصل له إشعار.</p>' +
+      '<p class="hint">شهر&nbsp;<b>' + esc(monthLabel(monthKey())) + '</b> — دوس على المفتاح لتسجيل الدفع. كل تغيير بيتسجل في سجل المدفوعات عند ولي الأمر، وبيوصل له إشعار.</p>' +
       (all.length ? '<ul class="list">' + rows + '</ul>'
         : '<div class="card empty"><div class="ico">' + I.cash + '</div><b>مفيش طلاب لسه</b><p>ضيف طلاب من تاب الطلاب الأول.</p></div>') +
       '</div>';
@@ -3169,7 +3169,7 @@
         '<div class="lx-safe-in">' +
           '<span class="lx-safe-shield">' + LXI.shield + '</span>' +
           '<div class="lx-safe-tx"><h3>أبناؤك في أمان<br>مع ثروت كار</h3>' +
-            '<p>مراقبة فورية · تنبيهات آمنة<br>متابعة لحظة بلحظة</p></div>' +
+            '<p>توصيل آمن من وإلى المدرسة</p></div>' +
         '</div>' +
         '<div class="lx-safe-art" aria-hidden="true"></div>' +
       '</div>' +
@@ -3521,8 +3521,9 @@
       '<div class="card">' +
         '<div class="card-title">كود الدخول</div>' +
         (myCode
-          ? '<div class="row"><div class="grow"><div class="code-big">' + esc(myCode) + '</div>' +
+          ? '<div class="row"><div class="grow"><div class="code-big" data-code="' + esc(myCode) + '">••••••</div>' +
               '<div class="sub">الكود ده بيستخدم للدخول. متبعتهوش لحد.</div></div>' +
+              '<button class="btn btn--ghost" data-act="reveal-code">' + I.eye + ' إظهار</button>' +
               '<button class="btn btn--ghost" data-act="copy-code" data-id="' + esc(sid) + '">' + I.copy + ' نسخ</button></div>'
           : '<div class="row"><div class="grow"><div class="code-big">••••••</div>' +
               '<div class="sub">الكود اللي استلمته من الإدارة هو كود الدخول. لو نسيته كلم الإدارة.</div></div></div>') +
@@ -4238,13 +4239,13 @@
     if (act === 'ptab') {
       state.parentTab = id;
       state.pview = '';
-      render();
+      render(); window.scrollTo(0, 0);
       return;
     }
     if (act === 'pick-student') { selectStudent(id); return; }
     if (act === 'pview') {
       state.pview = id || '';
-      render();
+      render(); window.scrollTo(0, 0);
       return;
     }
     if (act === 'notif-open') {
@@ -4288,6 +4289,11 @@
         await B.toggleImportant(id, !(a && a.important));
         toast(a && a.important ? 'اتشال وسم «إعلان مهم»' : 'اتحط وسم «إعلان مهم»');
       } catch (err) { toast(errText(err), true); }
+      return;
+    }
+    if (act === 'reveal-code') {
+      const el = document.querySelector('.code-big[data-code]');
+      if (el) { const shown = el.textContent !== '••••••'; el.textContent = shown ? '••••••' : el.getAttribute('data-code'); }
       return;
     }
     if (act === 'copy-code') {

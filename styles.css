@@ -3493,3 +3493,7 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .lx-kid-btn{ background:transparent !important; border:1px solid rgba(214,178,94,.6) !important;
   color:#F3D98B !important; border-radius:999px !important; font-weight:800 !important; }
 .lx-kid-empty{ color:rgba(255,255,255,.7) !important; }
+
+/* v94: kids field gets a soft navy wash on top so the field reads as glow rather than a repeated texture */
+.lx-kids{ background-image:radial-gradient(130% 70% at 50% 0%, rgba(20,40,72,.55) 0%, rgba(9,20,38,.92) 55%, rgba(7,16,32,.97) 100%), url("./kids-bg.png") !important;
+  background-size:cover, cover !important; background-position:center top, center top !important; background-repeat:no-repeat, no-repeat !important; }

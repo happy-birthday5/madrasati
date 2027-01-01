@@ -4219,3 +4219,6 @@ body{ overscroll-behavior-x:none !important; }
 /* v151 · chip rows that overflow scroll sideways: fade the right edge instead of a hard cut */
 .chat-wrap > .quick-chips:not(.kid-chips){ -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 16px),transparent 100%) !important;
   mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 16px),transparent 100%) !important; }
+
+/* ===== v152 · chips keep their natural width and scroll sideways instead of clipping their label ===== */
+.chat-wrap > .quick-chips > .chip{ flex:0 0 auto !important; white-space:nowrap !important; }

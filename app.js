@@ -3305,8 +3305,12 @@
     const cur = monthKey();
     const cards = ids.map(id => {
       const s = state.studentsMap[id] || {};
-      /* v103: the card speaks the same month state the office screen speaks — one source, same words */
-      const kState = subStateOf(s, !!pendingReq(id));
+      /* v103: the card speaks the same month state the office screen speaks — one source, same words.
+         A parent's client cannot read the office's payReq collection, so the pending request is read from
+         the parent's own myPayReq for this student. */
+      const pend = !!pendingReq(id) ||
+        !!(reqList((state.myPayReq || {})[id] || {}).filter(r => r.status === 'pending' && reqLive(r))[0]);
+      const kState = subStateOf(s, pend);
       const active = s.active !== false;
       const on = id === (state.auth && state.auth.sid);
       const line = [s.grade, s.school].filter(Boolean).map(esc).join(' • ');

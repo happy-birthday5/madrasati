@@ -3265,3 +3265,20 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 .lx-top-in{ min-height:0 !important; padding:0 !important; width:100% !important; }
 /* سطر تعريفي تحت شريط أبنائي بدل وضعه فوق الزخرفة */
 .lx-kids-lead{ text-align:center; color:#6B6252; font-size:11.5px; margin:2px 0 10px; letter-spacing:.2px; }
+/* ==== مقاسات الدوائر من المرجع (1056px عرض الصورة، معامل 2.058) ==== */
+.lx-svc-i{ width:65px !important; height:65px !important; padding:0 !important; margin-bottom:4px !important;
+  background-size:100% 100% !important; background-repeat:no-repeat !important; background-position:center !important; border-radius:50% !important; }
+.lx-svc--kids .lx-svc-i{ background-image:url("./ref-med-kids.png") !important; }
+.lx-svc--chat .lx-svc-i{ background-image:url("./ref-med-chat.png") !important; }
+.lx-top-logo{ width:44px !important; height:44px !important; padding:0 !important; border-radius:50% !important;
+  background:url("./ref-logo-badge.png") center/100% 100% no-repeat !important; font-size:0 !important; }
+.lx-top-logo img, .lx-top-logo svg{ display:none !important; }
+.lx-ava{ width:43px !important; height:43px !important; font-size:15px !important; }
+.lx-safe-shield{ width:72px !important; height:92px !important; padding:0 !important; background-size:100% 100% !important; }
+.lx-sub-shield{ width:41px !important; height:50px !important; padding:0 !important; border-radius:0 !important; background-size:100% 100% !important; }
+.lx-kid-med{ width:65px !important; height:65px !important; background-size:100% 100% !important; }
+/* زوايا المرجع: 15px للبطاقات وشريط الرأس */
+.lx-svc, .lx-sub, .lx-safe{ border-radius:15px !important; }
+.lx-top{ border-radius:15px !important; }
+.lx-top-in{ border-radius:15px !important; }
+.lx-kid{ border-radius:15px !important; }

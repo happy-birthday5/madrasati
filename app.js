@@ -2993,6 +2993,7 @@
     else if (state.pview === 'notif') body = viewParentNotif(st);
     else if (state.pview === 'schedule') body = viewParentSchedule();
     else if (state.pview === 'sub') body = viewParentSub(st);
+    else if (state.pview === 'kids') body = viewParentKids(st);
     else if (state.pview === 'backup' && BK) body = BK.html(bkCtx());
     else if (state.parentTab === 'chat') body = parentPinStrip() + viewParentChat(state.chatFam || famOf(st));
     else if (state.parentTab === 'group') body = viewParentGroup(st);
@@ -3087,6 +3088,7 @@
         '<div class="lx-grid">' +
           svc('ptab', 'chat', LXI.chat, 'المحادثات', chatUnread ? chatUnread + ' رسالة جديدة' : 'كلّم الإدارة', chatUnread) +
           svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + (paidNow ? 'مدفوع' : 'غير مدفوع'), 0) +
+          svc('pview', 'kids', LXI.kids, 'أبنائي', Object.keys(state.studentsMap || {}).length + ' طالب', 0) +
           svc('ptab', 'group', LXI.mega, 'الإعلانات', lastAnnText, annUnread) +
         '</div>' +
       '</div>' +
@@ -3260,6 +3262,32 @@
       (sc.note ? '<div class="card note-card">' + I.alert + '<p>' + esc(sc.note) + '</p></div>' : '') +
       '<p class="hint">' + (s.updatedAt ? 'آخر تحديث للمواعيد: ' + esc(fmtWhen(s.updatedAt)) + ' — ' + esc(s.updatedBy || 'الإدارة') : '') + '</p>' +
       '<p class="hint">لو حصل تغيير في المواعيد هيوصلك إشعار، وهتلاقي التغيير هنا.</p>' +
+    '</div>';
+  }
+
+  function viewParentKids(st) {
+    const ids = Object.keys(state.studentsMap || {});
+    const cur = monthKey();
+    const cards = ids.map(id => {
+      const s = state.studentsMap[id] || {};
+      const paidNow = currentMonthPaid(s);
+      const active = s.active !== false;
+      const on = id === (state.auth && state.auth.sid);
+      return '<div class="lx-kid' + (on ? ' on' : '') + '">' +
+        '<div class="lx-kid-top">' +
+          '<span class="lx-kid-av">' + esc(initial(s.name)) + '</span>' +
+          '<div class="grow"><div class="lx-kid-n">' + esc(s.name || '') + '</div>' +
+            '<div class="lx-kid-g">' + esc(s.grade || '') + (s.school ? ' · ' + esc(s.school) : '') + '</div></div>' +
+          (on ? '<span class="lx-kid-cur">الحالي</span>' : '') +
+        '</div>' +
+        '<div class="lx-kid-row"><span>حالة الخدمة</span><b class="' + (active ? 'ok' : 'off') + '">' + (active ? 'شغالة' : 'موقوفة') + '</b></div>' +
+        '<div class="lx-kid-row"><span>اشتراك ' + esc(monthLabel(cur)) + '</span><b class="' + (paidNow ? 'ok' : 'off') + '">' + (paidNow ? 'مدفوع' : 'غير متسجل') + '</b></div>' +
+        '<div class="lx-kid-row"><span>قيمة الاشتراك</span><b>' + esc(feeOf(s)) + ' ج.م</b></div>' +
+        (on ? '' : '<button class="lx-kid-btn" type="button" data-act="pick-student" data-id="' + esc(id) + '">تحويل لهذا الطالب</button>') +
+      '</div>';
+    }).join('');
+    return '<div class="stack lx-kids">' + backRow('أبنائي') +
+      (ids.length ? cards : '<div class="lx-kid"><p class="lx-kid-empty">مفيش طلاب مسجلين على حسابك.</p></div>') +
     '</div>';
   }
 

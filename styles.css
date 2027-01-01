@@ -4206,3 +4206,7 @@ body{ overscroll-behavior-x:none !important; }
   mask-image:linear-gradient(180deg,transparent 0,#000 14px) !important; }
 .chat-wrap > .chat-form{ flex:0 0 auto !important; }
 .kid-chips{ padding-bottom:4px !important; }
+
+/* ===== v148 · المحادثات: deeper fade so no bubble line is ever cut at the pinned card ===== */
+.chat-wrap > .bubbles{ -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 26px) !important;
+  mask-image:linear-gradient(180deg,transparent 0,#000 26px) !important; }

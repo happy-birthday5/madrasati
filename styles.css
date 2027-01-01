@@ -2743,3 +2743,47 @@ html[data-theme="blue"] .admin{
   .lx-brand{ font-size:38px; } .lx-medal{ width:176px; height:176px; } .lx-medal-in{ width:102px; height:102px; }
   .lx-card{ padding:22px 15px 18px; }
 }
+
+/* ============================================================
+   LUXE v3 — الرئيسية على مرجع 27594
+   ============================================================ */
+.lx-top{ margin:8px 10px 0; border-radius:22px; border:1px solid rgba(230,194,90,.55);
+  box-shadow:0 18px 34px -24px rgba(11,31,58,.9), inset 0 1px 0 rgba(255,255,255,.12); }
+.lx-safe{ display:flex; align-items:center; gap:12px; padding:15px 14px; min-height:140px; }
+.lx-safe-in{ flex:1; min-width:0; }
+.lx-safe h3{ font-size:18.5px; line-height:1.35; }
+.lx-safe p{ font-size:11.5px; }
+.lx-safe-art{ width:96px; height:118px; flex:none; border-radius:16px; border:1px solid rgba(230,194,90,.55);
+  background:#0B1F3A url('./luxe-bg.jpg') 50% 24% / cover no-repeat;
+  box-shadow:0 12px 24px -14px rgba(0,0,0,.9), inset 0 0 0 1px rgba(255,255,255,.08); }
+.lx-sec-t{ color:#B8860B; font-size:17px; }
+.lx-sec-t::after{ display:none; }
+.lx-sec-t{ position:relative; padding-bottom:8px; }
+.lx-sec-t::before{ content:''; position:absolute; right:2px; bottom:0; width:44px; height:2.5px; border-radius:3px;
+  background:linear-gradient(90deg,#E6C25A,#B8860B); }
+.lx-svc{ border:1px solid rgba(216,220,227,.95); box-shadow:0 12px 26px -20px rgba(11,31,58,.5); }
+.lx-svc-i{ width:56px; height:56px; padding:14px; background:radial-gradient(120% 120% at 30% 20%, #FDF6E4, #F0DFB4);
+  border:1px solid rgba(184,134,11,.45); box-shadow:inset 0 1px 0 rgba(255,255,255,.8); }
+.lx-svc-t{ color:var(--lx-navy); }
+/* بطاقة الاشتراك: كارت فاتح بإطار دهبي */
+.lx-sub{ background:#fff; border:1px solid rgba(230,194,90,.7); color:var(--lx-ink);
+  box-shadow:0 16px 34px -26px rgba(11,31,58,.55); }
+.lx-sub-name{ color:var(--lx-navy); }
+.lx-sub-meta{ color:var(--lx-muted); }
+.lx-sub-shield{ background:linear-gradient(160deg,#F3D98B,#B8860B); border:1px solid rgba(255,255,255,.5); color:#fff; }
+.lx-sub-shield svg{ color:#fff; }
+.lx-chip--ok{ background:linear-gradient(135deg,#E6C25A,#F3D98B); color:#3a2a06; }
+.lx-chip--no{ background:#F4F5F7; color:#8a5a10; border:1px solid #E3D3AE; }
+.lx-sub-amt{ background:linear-gradient(135deg,#B8860B,#E6C25A 60%,#B8860B); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.lx-sub-note{ font-size:11.5px; color:var(--lx-muted); line-height:1.5; }
+.lx-sub-btn{ background:var(--lx-navy-grad); color:#F3D98B; border:1px solid rgba(230,194,90,.7); }
+/* شريط سفلي كحلي + الحالة النشطة دهبية على الأيقونة بس */
+.lx-nav{ background:linear-gradient(160deg,#142C4C 0%,#0B1F3A 60%,#081426 100%);
+  border:1px solid rgba(230,194,90,.5); box-shadow:0 20px 40px -22px rgba(11,31,58,.9); }
+.lx-nav-b{ color:rgba(255,255,255,.66); }
+.lx-nav-i{ width:36px; height:28px; display:grid; place-items:center; border-radius:10px; }
+.lx-nav-i svg{ width:22px; height:22px; }
+.lx-nav-b.on{ color:#F3D98B; background:transparent; box-shadow:none; }
+.lx-nav-b.on .lx-nav-i{ background:linear-gradient(180deg,#F9EDCB,#E6C25A); box-shadow:0 8px 16px -10px rgba(230,194,90,.95); }
+.lx-nav-b.on .lx-nav-i svg{ filter:brightness(.42) saturate(1.5); }
+.lx-nav-l{ font-size:10.5px; font-weight:800; }

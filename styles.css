@@ -3497,3 +3497,8 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 /* v94: kids field gets a soft navy wash on top so the field reads as glow rather than a repeated texture */
 .lx-kids{ background-image:radial-gradient(130% 70% at 50% 0%, rgba(20,40,72,.55) 0%, rgba(9,20,38,.92) 55%, rgba(7,16,32,.97) 100%), url("./kids-bg.png") !important;
   background-size:cover, cover !important; background-position:center top, center top !important; background-repeat:no-repeat, no-repeat !important; }
+
+/* v95: student name on one line like the reference, grade line right under it */
+.lx-kid-tx{ min-width:0 !important; }
+.lx-kid-n{ font-size:16.5px !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; line-height:1.35 !important; }
+.lx-kid-g{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }

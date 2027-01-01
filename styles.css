@@ -4432,3 +4432,12 @@ body:has(.lx-sub-page), body:has(.lx-sub-page) .shell{
     url("./sub-marble-v168.jpg") !important;
 }
 .lx-sub-page{ padding-top:10px !important; }
+
+/* v170 · الاشتراك: ترتيب الزرارين زي صورته (الكحلي شمال والدهبي يمين) + البوكيه أهدى */
+.lx-sub-acts{ direction:ltr !important; }
+.lx-sub-acts .lx-sub-b--navy{ order:1 !important; }
+.lx-sub-acts .lx-sub-b--gold{ order:2 !important; }
+.lx-sub-page::after{
+  width:min(360px,74vw) !important; height:min(360px,74vw) !important;
+  opacity:.16 !important; bottom:-70px !important;
+}

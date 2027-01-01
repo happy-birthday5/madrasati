@@ -3030,3 +3030,13 @@ html[data-theme="blue"] .admin{
 .lx-mcard-exp{ text-align:end; }
 .lx-mcard-exp span{ display:block; color:rgba(255,253,248,.6); font-size:10px; }
 .lx-mcard-exp b{ color:#F7E7A8; font-size:13px; font-weight:900; }
+/* إصلاحات REF */
+.lx-safe-art{ inset-inline-end:auto; right:0; left:auto; width:44%;
+  -webkit-mask-image:linear-gradient(to right, #000 55%, transparent 100%);
+  mask-image:linear-gradient(to right, #000 55%, transparent 100%); }
+.lx-safe-in{ inset-inline-start:auto; left:0; right:auto; width:60%; flex-direction:row-reverse;
+  justify-content:flex-end; padding:14px 10px 14px 12px; }
+.lx-safe-tx{ text-align:right; }
+.lx-kids{ min-height:calc(100dvh - 96px);
+  background:linear-gradient(180deg,#0A1830 0%,#0C1D38 40%,#0A1830 100%); margin:-8px -12px -116px; padding:8px 12px 116px; }
+.lx-kids-hero{ margin:0 -12px 14px; }

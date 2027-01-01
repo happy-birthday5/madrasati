@@ -20,6 +20,10 @@ window.MADRASATI = {
      الفاضي معناه إن مفيش أي إشعار دفع بيتبعت. */
   workerUrl: 'https://madrasati-push.outako946.workers.dev',
 
+  /* رقم تواصل الإدارة اللي بيظهر على شاشة الدخول قبل تسجيل الدخول.
+     لازم يبقى هنا لأن إعدادات القاعدة مش متاحة قبل الدخول. */
+  supportPhone: '01505244825',
+
   firebase: {
     apiKey: "AIzaSyALqWA_xHlvxsULU-0n2SoQsXYP9MpUunA",
     authDomain: "madrasati-transport.firebaseapp.com",

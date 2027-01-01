@@ -4191,3 +4191,6 @@ body{ overscroll-behavior-x:none !important; }
 /* ===== v143 · الرئيسية: his weight back at 14px, still one line at 360 and 430 ===== */
 .lx-svc-t{ font-size:clamp(10.5px, 3.2vw, 14px) !important; }
 .lx-svc-s{ font-size:clamp(9.5px, 2.8vw, 12px) !important; }
+
+/* ===== v144 · الرئيسية: title 13.5px max so the long title never clips in his box ===== */
+.lx-svc-t{ font-size:clamp(10.5px, 3.15vw, 13.5px) !important; }

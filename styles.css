@@ -3663,3 +3663,6 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
   background-image:url("./ref-home-bg.jpg") !important;
   background-size:100% auto !important; background-position:top center !important;
   background-repeat:no-repeat !important; }
+
+/* v118: «م» جوه دايرة اسم الطالب — الحرف على مقاس الدايرة زي ما المستخدم طلب (كان 15px = 0.167 من القطر) */
+.lx-kid-med{ font-size:36px !important; line-height:1 !important; }

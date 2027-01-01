@@ -3670,3 +3670,10 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
   background:url("./ref-kids-medal.png") center/contain no-repeat !important;
   border:0 !important; box-shadow:none !important; color:#F0D9A0 !important;
   font-size:12.3vw !important; line-height:15.6vw !important; }
+
+/* v123: الرئيسية — البانر مقصوص على حدوده الحقيقية (901×406 من 27594) بأركان شفافة،
+   فحدّه نضيف والهالة برّه؛ والتاج بيل مستدير بخط دهبي رفيع زي تصميمه. */
+.lx-safe{ aspect-ratio:901/406 !important; border-radius:14px !important;
+  box-shadow:0 12px 26px -20px rgba(0,0,0,.55) !important;
+  margin-block:4px 0 !important; padding:0 !important; }
+.lx-top{ border-radius:20px !important; border-width:1px !important; }

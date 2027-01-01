@@ -3656,3 +3656,10 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 
 /* v116: البانر ياخد عرض الكارت كامل (aspect-ratio كان بيحسب العرض من ارتفاع ثابت) */
 .lx-safe{ inline-size:100% !important; block-size:auto !important; margin-inline:0 !important; }
+
+/* v117: خلفية الرئيسية من صورة المستخدم نفسه (27594) — نفس الحجر والنجوم والدايرة الذهبية.
+   الأجزاء اللي كانت فيها كروته اتشالت من الصورة واتملت من نفس الصورة، والكروت بتاعتنا بتقعد فوقها. */
+.lx-home{ background-color:#828491 !important;
+  background-image:url("./ref-home-bg.jpg") !important;
+  background-size:100% auto !important; background-position:top center !important;
+  background-repeat:no-repeat !important; }

@@ -3293,8 +3293,6 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 /* ===== بطاقة الأمان: إعادة بناء من المرجع ===== */
 .lx-safe{ position:relative !important; padding:10px 12px !important; overflow:hidden !important;
   background:linear-gradient(105deg,#0B1F3A 0%,#102A4E 55%,#173A66 100%) !important; border-radius:15px !important; }
-.lx-safe::before{ content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
-  background:linear-gradient(90deg, rgba(9,24,45,.97) 0%, rgba(9,24,45,.94) 42%, rgba(9,24,45,.55) 66%, rgba(9,24,45,0) 88%); }
 .lx-safe-in{ position:relative !important; inset:auto !important; width:auto !important; height:100% !important;
   display:flex !important; align-items:center !important; gap:8px !important; padding:0 !important; z-index:2; }
 .lx-safe-shield{ flex:0 0 auto !important; width:60px !important; height:76px !important; }
@@ -3314,7 +3312,6 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
   width:132px !important; height:auto !important; z-index:0 !important;
   -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 20%,#000 52%,#000 100%);
   mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 20%,#000 52%,#000 100%); }
-.lx-safe::before{ background:linear-gradient(90deg,rgba(9,24,45,.96) 0%,rgba(9,24,45,.9) 45%,rgba(9,24,45,.5) 72%,rgba(9,24,45,0) 92%) !important; }
 .lx-safe-in{ padding:0 118px 0 0 !important; }
 .lx-safe-tx{ text-align:right !important; }
 

@@ -2630,3 +2630,115 @@ html[data-theme="blue"] .admin{
 .lx-boot h1{ font-family:Georgia,'Times New Roman',serif; font-size:31px; line-height:1.2; margin:6px 0 0; color:var(--lx-navy); }
 .lx-boot p{ margin:0; font-size:13px; color:var(--lx-muted); letter-spacing:.2px; }
 .lx-boot::after{ content:''; width:64px; height:3px; border-radius:3px; margin-top:14px; background:var(--lx-grad); }
+
+/* ---------- كارت «ثبّت التطبيق» على شاشة الدخول ---------- */
+#installSlot{ width:100%; max-width:430px; margin:14px auto 0; }
+#installSlot .install-card{ background:#FFFFFF; border:1px solid rgba(230,194,90,.55); border-radius:22px;
+  padding:14px 14px 12px; color:var(--lx-ink); box-shadow:0 18px 40px -28px rgba(0,0,0,.6); position:relative; margin:0; }
+#installSlot .install-x{ color:#8a929e; background:#F1F3F6; border-radius:10px; }
+#installSlot .install-head{ display:flex; gap:10px; align-items:center; }
+#installSlot .install-ico{ width:38px; height:38px; flex:none; display:grid; place-items:center; padding:8px; border-radius:12px;
+  background:radial-gradient(120% 120% at 30% 20%, #FDF4DF, #F3E3BC); color:var(--lx-gold); border:1px solid rgba(184,134,11,.35); }
+#installSlot .install-t{ font-size:14px; font-weight:900; color:var(--lx-navy); }
+#installSlot .install-s{ font-size:11.5px; color:var(--lx-muted); line-height:1.55; margin-top:2px; }
+#installSlot .install-ios{ display:flex; gap:8px; align-items:flex-start; margin-top:10px; font-size:12px; color:var(--lx-muted);
+  background:#F7F8FA; border:1px solid var(--lx-line); border-radius:14px; padding:10px; }
+#installSlot .install-ios svg{ width:18px; height:18px; flex:none; color:var(--lx-gold); }
+#installSlot .btn{ height:44px; border-radius:14px; font-weight:800; font-size:14px; margin-top:10px; }
+#installSlot .btn--primary{ background:linear-gradient(135deg,#B8860B,#E6C25A 55%,#F3D98B); color:#3a2a06; border:0;
+  box-shadow:0 12px 24px -16px rgba(184,134,11,.9); }
+#installSlot .btn--ghost{ background:#F1F3F6; color:var(--lx-navy); border:1px solid var(--lx-line); }
+
+/* ============================================================
+   LUXE v2 — شاشة الدخول بالزجاج الدهبي (مرجع 27595)
+   ============================================================ */
+:root{
+  --lx-glass:rgba(255,255,255,.075);
+  --lx-glass-2:rgba(255,255,255,.11);
+  --lx-gold-line:rgba(230,194,90,.62);
+  --lx-gold-line-soft:rgba(230,194,90,.30);
+  --lx-serif:'Playfair Display',Georgia,'Times New Roman',serif;
+  --lx-gold-ink:#E9C567;
+}
+.lx-login{ position:fixed; inset:0; overflow:auto; padding:0 0 28px; display:block; color:#fff;
+  background:#07101d url('./luxe-bg.jpg') center top / cover no-repeat; }
+.lx-login::before{ content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:linear-gradient(180deg,rgba(3,8,16,.45) 0%,rgba(3,8,16,.10) 24%,rgba(3,8,16,.46) 70%,rgba(3,8,16,.88) 100%); }
+.lx-login > *{ position:relative; z-index:1; }
+.lx-login::after{ content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:radial-gradient(70% 40% at 50% 6%, rgba(230,194,90,.16), transparent 70%); }
+
+/* الميدالية: إكليل دهبي + دايرة كحلي + الشعار */
+.lx-medal{ position:relative; width:208px; height:208px; margin:20px auto 0; display:grid; place-items:center; }
+.lx-laurel{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
+  filter:drop-shadow(0 12px 24px rgba(0,0,0,.6)); }
+.lx-medal-in{ position:relative; width:118px; height:118px; border-radius:50%; display:grid; place-items:center;
+  padding:14px 11px 12px; background:radial-gradient(120% 120% at 32% 16%, #1C3763 0%, #12294D 46%, #081426 100%);
+  box-shadow:0 0 0 2px #C9A227, 0 0 0 5px rgba(230,194,90,.22), 0 16px 28px -12px rgba(0,0,0,.85),
+             inset 0 2px 12px rgba(0,0,0,.6), inset 0 -2px 10px rgba(230,194,90,.12); }
+.lx-crest{ width:100%; height:100%; object-fit:contain; }
+
+/* العنوان */
+.lx-brand{ font-family:var(--lx-serif); font-size:46px; line-height:1.1; letter-spacing:.5px; text-align:center;
+  margin:14px 0 0; text-transform:capitalize;
+  background:linear-gradient(135deg,#8A5F10 0%,#F3D98B 38%,#E6C25A 58%,#FFF3C9 74%,#B8860B 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 3px 10px rgba(0,0,0,.55)); }
+.lx-tag{ font-size:13.5px; letter-spacing:.7px; color:#F7F0E1; text-align:center; margin:4px 0 0;
+  text-shadow:0 2px 10px rgba(0,0,0,.7); }
+.lx-rule{ width:150px; height:14px; margin:10px auto 16px; position:relative; }
+.lx-rule::before{ content:''; position:absolute; left:0; right:0; top:6px; height:1px;
+  background:linear-gradient(90deg,transparent,#E6C25A,transparent); }
+.lx-rule::after{ content:''; position:absolute; left:50%; top:2px; width:9px; height:9px; margin-left:-4.5px;
+  background:linear-gradient(135deg,#F3D98B,#B8860B); transform:rotate(45deg); box-shadow:0 0 8px rgba(230,194,90,.8); }
+
+/* الكارت الزجاجي */
+.lx-card{ width:100%; max-width:420px; margin:0 auto; background:var(--lx-glass);
+  -webkit-backdrop-filter:blur(18px) saturate(1.25); backdrop-filter:blur(18px) saturate(1.25);
+  border:1px solid var(--lx-gold-line); border-radius:26px; padding:26px 20px 22px; color:#fff;
+  box-shadow:0 34px 70px -34px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.16); position:relative; }
+.lx-card::before{ content:''; position:absolute; inset:7px; border:1px solid var(--lx-gold-line-soft); border-radius:19px; pointer-events:none; }
+.lx-corner{ position:absolute; width:58px; height:58px; background:url('./luxe-corner.png') center/contain no-repeat;
+  opacity:.9; pointer-events:none; }
+.lx-c1{ top:3px; right:3px; }
+.lx-c2{ top:3px; left:3px; transform:scaleX(-1); }
+.lx-c3{ bottom:3px; left:3px; transform:scale(-1,-1); }
+.lx-c4{ bottom:3px; right:3px; transform:scaleY(-1); }
+.lx-card h2{ font-size:25px; font-weight:900; text-align:center; margin:6px 0 6px; color:var(--lx-gold-ink);
+  text-shadow:0 2px 12px rgba(0,0,0,.5); }
+.lx-card .lx-card-sub{ font-size:12.5px; text-align:center; margin:0 0 4px; color:rgba(255,255,255,.8); line-height:1.6; }
+
+/* الحقول */
+.lx-field{ margin-bottom:14px; }
+.lx-field label{ display:block; font-size:13px; font-weight:800; margin:0 2px 8px; color:var(--lx-gold-ink); }
+.lx-in{ display:flex; align-items:center; gap:9px; height:56px; padding:0 13px; border-radius:17px;
+  background:var(--lx-glass-2); border:1px solid var(--lx-gold-line); color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12); transition:border-color .15s, box-shadow .15s; }
+.lx-in:focus-within{ border-color:#F3D98B; box-shadow:0 0 0 3px rgba(230,194,90,.18), inset 0 1px 0 rgba(255,255,255,.16); }
+.lx-in .lx-in-i{ width:22px; height:22px; flex:none; color:var(--lx-gold-ink); }
+.lx-in input{ flex:1; border:0; outline:0; background:transparent; font:inherit; font-size:16px; color:#fff; min-width:0; }
+.lx-in input::placeholder{ color:rgba(255,255,255,.55); }
+.lx-eye{ width:34px; height:34px; flex:none; border:0; background:transparent; color:var(--lx-gold-ink); padding:6px; border-radius:10px; }
+.lx-eye:active{ background:rgba(255,255,255,.12); }
+.lx-in--err{ border-color:#E39A9A; box-shadow:0 0 0 3px rgba(154,43,43,.22); }
+.lx-err{ margin:8px 2px 0; font-size:12.5px; font-weight:700; color:#FFC9C9; }
+
+/* الزرار */
+.lx-btn{ width:100%; height:58px; margin-top:6px; border-radius:20px; font:inherit; font-size:19px; font-weight:900;
+  letter-spacing:.3px; color:#F3D98B; border:1.5px solid rgba(230,194,90,.9);
+  background:linear-gradient(180deg,#16325C 0%,#0F2647 45%,#0A1B33 100%);
+  box-shadow:0 18px 32px -18px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -8px 18px rgba(0,0,0,.35);
+  display:grid; place-items:center; font-family:var(--lx-serif); }
+.lx-btn:active{ transform:translateY(1px); }
+.lx-btn[disabled]{ opacity:.72; }
+
+/* لينك التواصل + الفوتر */
+.lx-help{ display:flex; align-items:center; justify-content:center; gap:7px; margin:14px 0 2px;
+  font-size:13.5px; font-weight:800; color:var(--lx-gold-ink); text-decoration:none; }
+.lx-help svg{ width:17px; height:17px; }
+.lx-help span{ border-bottom:1px solid rgba(230,194,90,.45); padding-bottom:1px; }
+.lx-foot{ margin-top:16px; font-size:11.5px; text-align:center; line-height:1.7; color:rgba(255,255,255,.6); }
+@media (max-width:359px){
+  .lx-brand{ font-size:38px; } .lx-medal{ width:176px; height:176px; } .lx-medal-in{ width:102px; height:102px; }
+  .lx-card{ padding:22px 15px 18px; }
+}

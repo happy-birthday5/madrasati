@@ -3316,6 +3316,7 @@
       '<div class="lx-kids-hero">' +
         '<div class="lx-kids-art" role="img" aria-label="أبنائي — Tharwat Car — Drive Your Child Safe"></div>' +
       '</div>' +
+      '<div class="lx-kids-lead">ولي أمر • إدارة أبنائك واشتراكاتهم</div>' +
       (ids.length ? '<div class="lx-kids-list">' + cards + '</div>'
         : '<div class="lx-kid"><p class="lx-kid-empty">مفيش طلاب مسجلين على حسابك.</p></div>') +
     '</div>';

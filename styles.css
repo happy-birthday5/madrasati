@@ -3986,3 +3986,21 @@ body{ overflow-x:hidden !important; }
 .lx-nav-b.on .lx-nav-l{ background:linear-gradient(180deg,#F7E7BE,#E6C25A) !important; color:#3A2A06 !important;
   border-radius:999px !important; padding:3px 11px !important; }
 .lx-nav-b .lx-nav-dot{ background:#E9C878 !important; color:#0B1B33 !important; }
+
+/* ===== v131 · الرئيسية fixes: nav centring, status card 2-column, shield, title fit ===== */
+.lx-nav{ left:0 !important; right:0 !important; margin:0 auto !important; transform:none !important;
+  width:min(366px, calc(100% - 64px)) !important; }
+.lx-nav-b{ padding:6px 2px 5px !important; }
+.lx-svc-t{ font-size:13px !important; }
+/* status card: his two columns side by side, pill over value on the left */
+.lx-sub{ display:grid !important; grid-template-columns:1fr auto !important; align-items:center !important;
+  gap:10px !important; min-height:87px !important; padding:9px 12px !important; }
+.lx-sub-top{ min-width:0 !important; }
+.lx-sub-foot{ display:grid !important; grid-template-columns:auto auto auto !important;
+  grid-template-areas:"chip chip chip" "clock amt btn" !important; gap:3px 7px !important;
+  align-items:center !important; justify-items:start !important; margin:0 !important; }
+.lx-sub-foot .lx-chip{ grid-area:chip !important; justify-self:start !important; }
+.lx-sub-foot .lx-sub-clock{ grid-area:clock !important; justify-self:start !important; white-space:nowrap !important; }
+.lx-sub-foot .lx-sub-amt{ grid-area:amt !important; justify-self:start !important; }
+.lx-sub-foot .lx-sub-btn{ grid-area:btn !important; justify-self:start !important; width:26px !important; height:26px !important; }
+.lx-sub-shield{ background:transparent !important; border:0 !important; box-shadow:none !important; width:46px !important; height:46px !important; padding:0 !important; }

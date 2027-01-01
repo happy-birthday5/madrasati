@@ -3309,7 +3309,7 @@
          A parent's client cannot read the office's payReq collection, so the pending request is read from
          the parent's own myPayReq for this student. */
       const pend = !!pendingReq(id) ||
-        !!(reqList((state.myPayReq || {})[id] || {}).filter(r => r.status === 'pending' && reqLive(r))[0]);
+        !!(reqList(state.myPayReq || {}).filter(r => r.status === 'pending' && r.sid === id && reqLive(r))[0]);
       const kState = subStateOf(s, pend);
       const active = s.active !== false;
       const on = id === (state.auth && state.auth.sid);

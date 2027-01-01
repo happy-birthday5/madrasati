@@ -3396,3 +3396,31 @@ html[data-theme="gold"] .admin{
   --head-solid:#0E2342; --head-ink:#F7E7A8; --head-ink-2:rgba(247,231,168,.72);
   --head-tile:rgba(255,255,255,.08); --head-tile-ink:#F3DF8B;
 }
+
+/* ===== A–F + مقاسات المرجع (430) ===== */
+/* A) صفحة لها هيدر خاص بيها ما تاخدش الشريط العام فوقه */
+body:has(.lx-sub-head) .lx-top{ display:none !important; }
+/* B) الكلمة العربية في الترويسة */
+.lx-top-name{ font-family:'Amiri',serif !important; font-size:19px !important; font-weight:700 !important;
+  color:#F3DF8B !important; line-height:1.1 !important; }
+.lx-top-sub{ font-size:10.5px !important; color:rgba(247,231,168,.72) !important; }
+/* C) الجرس: دايرة بحاشية ذهبية زي عناصر المرجع */
+.lx-top .lx-ico{ width:34px !important; height:34px !important; border-radius:50% !important;
+  border:1px solid rgba(230,194,90,.55) !important; background:rgba(255,255,255,.06) !important;
+  display:grid !important; place-items:center !important; padding:0 !important; flex:none !important; }
+.lx-top .lx-ico .lx-svg, .lx-top .lx-ico svg{ width:18px !important; height:18px !important; }
+/* 6) شبكة الخدمات: أعمدة مرنة بدل 130 الثابتة */
+.lx-grid{ grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px 14px; justify-content:stretch; }
+.lx-svc{ min-height:0 !important; }
+/* 7) ارتفاع الترويسة من المرجع */
+.lx-top{ height:63px !important; padding:0 12px !important; }
+.lx-top-logo{ width:44px !important; height:44px !important; }
+.lx-ava{ width:44px !important; height:44px !important; font-size:15px !important; }
+/* 8) ارتفاع كارت الأمان من المرجع */
+.lx-safe{ min-height:151px !important; }
+/* 9) المسافة بين البلاطات والكارت */
+.lx-sec + .lx-sec{ margin-top:10px !important; }
+/* 10) هوامش المحتوى من المرجع (~7% من العرض) */
+.shell{ padding-left:max(16px, 7vw) !important; padding-right:max(16px, 7vw) !important; }
+.lx-home{ margin-left:calc(-1 * max(16px, 7vw)) !important; margin-right:calc(-1 * max(16px, 7vw)) !important;
+  padding-left:max(16px, 7vw) !important; padding-right:max(16px, 7vw) !important; }

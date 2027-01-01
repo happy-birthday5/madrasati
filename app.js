@@ -3016,8 +3016,8 @@
     appEl.innerHTML =
       '<header class="lx-top"><div class="lx-top-in">' +
         '<img class="lx-top-logo" src="./logo-mark.png" alt="">' +
-        '<div class="grow"><div class="lx-top-name">' + esc(APP) + '</div>' +
-          '<div class="lx-top-sub">ولي الأمر' + (st.name ? ' · ' + esc(String(st.name).split(' ')[0]) : '') + '</div></div>' +
+        '<div class="grow"><div class="lx-top-name">ثروت كار</div>' +
+          '<div class="lx-top-sub">ولي الأمر</div></div>' +
         '<button class="lx-ico" data-act="pview" data-id="notif" title="الإشعارات">' + I.bell +
           (unread ? '<span class="lx-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' +
         '<button class="lx-ava" data-act="ptab" data-id="me" title="حسابي">' + esc(initial(st.name)) + '</button>' +
@@ -3108,7 +3108,7 @@
         '<div class="lx-safe-in">' +
           '<span class="lx-safe-shield">' + LXI.shield + '</span>' +
           '<div class="lx-safe-tx"><h3>أبناؤك في أمان<br>مع ثروت كار</h3>' +
-            '<p>توصيل من وإلى المدرسة<br>متابعة مع الإدارة في أي وقت</p></div>' +
+            '<p>مراقبة فورية · تنبيهات آمنة<br>متابعة لحظة بلحظة</p></div>' +
         '</div>' +
         '<div class="lx-safe-art" aria-hidden="true"></div>' +
       '</div>' +
@@ -3117,12 +3117,11 @@
         '<div class="lx-grid">' +
           svc('ptab', 'chat', LXI.chat, 'المحادثات', chatUnread ? chatUnread + ' رسالة جديدة' : 'كلّم الإدارة', chatUnread, 'chat') +
           svc('pview', 'kids', LXI.kids, 'أبنائي', arStudents(Object.keys(state.studentsMap || {}).length), 0, 'kids') +
-          svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + (paidNow ? 'مدفوع' : 'غير مدفوع'), 0, 'sub') +
           svc('ptab', 'group', LXI.mega, 'الإعلانات', lastAnnText, annUnread, 'ann') +
+          svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + (paidNow ? 'مدفوع' : 'غير مدفوع'), 0, 'sub') +
         '</div>' +
       '</div>' +
       '<div class="lx-sec">' +
-        '<div class="lx-sec-t">حالة الاشتراك</div>' +
         '<div class="lx-sub">' +
           '<div class="lx-sub-top">' +
             '<span class="lx-sub-shield">' + LXI.shield + '</span>' +

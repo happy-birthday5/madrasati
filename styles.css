@@ -2503,7 +2503,7 @@ html[data-theme="blue"] .admin{
   --lx-shadow:0 14px 34px -18px rgba(11,31,58,.55);
   --lx-shadow-soft:0 10px 26px -18px rgba(11,31,58,.45);
 }
-.lx-svg{ width:100%; height:100%; display:block; }
+.lx-svg{ width:100%; height:100%; max-width:100%; max-height:100%; display:block; }
 .lx-gold{ background:var(--lx-grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
 
 /* ---------- الهيدر الكحلي لولي الأمر ---------- */
@@ -2574,24 +2574,24 @@ html[data-theme="blue"] .admin{
 .lx-safe::after{ content:''; position:absolute; inset:auto -20% -60% -20%; height:150px;
   background:radial-gradient(50% 70% at 50% 0%, rgba(230,194,90,.35), transparent 70%); }
 .lx-safe-in{ position:relative; z-index:1; display:flex; gap:13px; align-items:center; }
-.lx-safe-shield{ width:56px; height:56px; flex:none; padding:10px; border-radius:18px; background:rgba(230,194,90,.14);
+.lx-safe-shield{ width:56px; height:56px; flex:none; display:grid; place-items:center; padding:10px; border-radius:18px; background:rgba(230,194,90,.14);
   border:1px solid rgba(230,194,90,.45); }
 .lx-safe h3{ font-size:20px; font-weight:900; margin:0 0 4px; line-height:1.35; }
 .lx-safe p{ margin:0; font-size:12.5px; color:rgba(255,255,255,.78); line-height:1.6; }
 .lx-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.lx-svc{ background:var(--lx-card); border:1px solid rgba(216,220,227,.9); border-radius:22px; padding:14px 12px;
+.lx-svc{ display:flex; flex-direction:column; align-items:center; background:var(--lx-card); border:1px solid rgba(216,220,227,.9); border-radius:22px; padding:14px 12px;
   text-align:center; box-shadow:var(--lx-shadow-soft); position:relative; overflow:hidden; }
 .lx-svc:active{ transform:scale(.985); }
-.lx-svc-i{ width:52px; height:52px; margin:0 auto 9px; padding:13px; border-radius:50%;
+.lx-svc-i{ width:52px; height:52px; flex:none; display:grid; place-items:center; margin:0 auto 9px; padding:13px; border-radius:50%;
   background:radial-gradient(120% 120% at 30% 20%, #FDF4DF, #F3E3BC); border:1px solid rgba(184,134,11,.35); }
-.lx-svc-t{ font-size:15.5px; font-weight:800; }
-.lx-svc-s{ font-size:11.5px; color:var(--lx-muted); margin-top:3px; line-height:1.5; min-height:16px; }
+.lx-svc-t{ display:block; width:100%; font-size:15.5px; font-weight:800; }
+.lx-svc-s{ display:block; width:100%; font-size:11.5px; color:var(--lx-muted); margin-top:3px; line-height:1.5; min-height:16px; }
 .lx-svc .lx-badge{ position:absolute; top:9px; left:9px; min-width:20px; height:20px; padding:0 6px; border-radius:10px;
   background:var(--lx-grad); color:#3a2a06; font-size:11px; font-weight:900; display:grid; place-items:center; }
 .lx-sub{ position:relative; overflow:hidden; border-radius:24px; padding:16px; color:#fff; background:var(--lx-navy-grad);
   border:1px solid rgba(230,194,90,.4); box-shadow:var(--lx-shadow); }
 .lx-sub-top{ display:flex; align-items:center; gap:10px; }
-.lx-sub-shield{ width:44px; height:44px; flex:none; padding:9px; border-radius:14px; background:rgba(230,194,90,.16); border:1px solid rgba(230,194,90,.45); }
+.lx-sub-shield{ width:44px; height:44px; flex:none; display:grid; place-items:center; padding:9px; border-radius:14px; background:rgba(230,194,90,.16); border:1px solid rgba(230,194,90,.45); }
 .lx-sub-name{ font-size:15px; font-weight:800; }
 .lx-sub-meta{ font-size:11.5px; color:rgba(255,255,255,.72); margin-top:2px; }
 .lx-chip{ padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:900; }

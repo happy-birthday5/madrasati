@@ -2,18 +2,44 @@
   "rules": {
     ".read": false,
     ".write": false,
-
+    "archive": {
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$sid": {
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+        ".validate": "newData.hasChildren(['meta','student'])"
+      }
+    },
+    "blockedFams": {
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$fam": {
+        ".validate": "newData.hasChildren(['at'])"
+      }
+    },
+    "blockedUids": {
+      "$uid": {
+        ".read": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || auth.uid === $uid)",
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)"
+      }
+    },
     "config": {
       ".read": "auth != null",
       "adminUid": {
         ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
         ".validate": "newData.isString() && newData.val().length > 8"
+      },
+      "superUid": {
+        ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+        ".validate": "newData.isString() && newData.val().length > 8"
+      },
+      "superEmail": {
+        ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+        ".validate": "newData.isString() && newData.val().length <= 80"
       }
     },
-
     "settings": {
       ".read": "auth != null",
-      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
       "schedule": {
         ".validate": "newData.hasChildren(['depart','back','days']) && newData.child('depart').isString() && newData.child('depart').val().length <= 5 && newData.child('back').isString() && newData.child('back').val().length <= 5"
       },
@@ -27,20 +53,31 @@
       },
       "contact": {
         ".validate": "newData.hasChildren(['phone']) && newData.child('phone').isString()"
+      },
+      "payReminder": {
+        ".validate": "newData.hasChildren(['on','fromDay','toDay','toParent','toStaff']) && newData.child('on').isBoolean() && newData.child('toParent').isBoolean() && newData.child('toStaff').isBoolean() && newData.child('fromDay').isNumber() && newData.child('toDay').isNumber() && newData.child('fromDay').val() % 1 === 0 && newData.child('toDay').val() % 1 === 0 && newData.child('fromDay').val() >= 1 && newData.child('toDay').val() <= 31 && newData.child('fromDay').val() <= newData.child('toDay').val()"
       }
     },
-
     "families": {
-      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
-      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
       "$key": {
-        ".validate": "newData.hasChildren(['phone','code','uid']) && newData.child('phone').isString() && newData.child('code').isString() && newData.child('uid').isString()"
+        ".validate": "newData.hasChildren(['phone','uid']) && newData.child('phone').isString() && newData.child('phone').val() === $key && newData.child('uid').isString() && newData.child('uid').val().length >= 6 && (!newData.child('code').exists() || (newData.child('code').isString() && newData.child('code').val().length >= 4 && newData.child('code').val().length <= 10)) && !root.child('blockedFams').child($key).exists()",
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+        "uid": {
+          ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)"
+        },
+        "code": {
+          ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 10"
+        },
+        "updatedAt": {
+          ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)"
+        }
       }
     },
-
     "uids": {
-      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
-      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$sid": {
@@ -48,59 +85,68 @@
         }
       }
     },
-
     "vehicles": {
-      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
-      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
       "$vid": {
         ".validate": "newData.hasChildren(['name','capacity']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 40 && newData.child('capacity').isNumber() && newData.child('capacity').val() >= 1 && newData.child('capacity').val() <= 60 && (!newData.child('plate').exists() || (newData.child('plate').isString() && newData.child('plate').val().length <= 30))"
       }
     },
-
     "trips": {
-      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
-      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
       "$tid": {
         ".validate": "newData.hasChildren(['name','vehicleId']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 60 && newData.child('vehicleId').isString() && newData.child('vehicleId').val().length > 0 && (!newData.child('days').exists() || newData.child('days').hasChildren())"
       }
     },
-
     "students": {
-      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
-      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
       "$sid": {
-        ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('uids').child(auth.uid).child($sid).val() === true)",
-        ".validate": "newData.hasChildren(['name','code','family','paid']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 80 && newData.child('code').isString() && newData.child('family').isString() && newData.child('paid').isBoolean()",
-
+        ".read": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('uids').child(auth.uid).child($sid).val() === true)",
+        ".validate": "newData.hasChildren(['name','family','paid']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 80 && (!newData.child('code').exists() || newData.child('code').isString()) && newData.child('family').isString() && newData.child('paid').isBoolean()",
         "route": {
           ".validate": "newData.hasChildren(['id','name']) && newData.child('id').isString() && newData.child('id').val().length > 0 && newData.child('name').isString() && newData.child('name').val().length <= 60"
         },
-
         "trip": {
           ".validate": "newData.hasChildren(['state','at']) && newData.child('at').isNumber() && (newData.child('state').val() === 'waiting' || newData.child('state').val() === 'picked' || newData.child('state').val() === 'enroute' || newData.child('state').val() === 'arrived' || newData.child('state').val() === 'picked_after')"
         },
-
         "tripLog": {
           "$lid": {
-            ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid && !data.exists()",
+            ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) && !data.exists()",
             ".validate": "newData.hasChildren(['state','at','byName']) && newData.child('at').isNumber() && newData.child('byName').isString() && (newData.child('state').val() === 'waiting' || newData.child('state').val() === 'picked' || newData.child('state').val() === 'enroute' || newData.child('state').val() === 'arrived' || newData.child('state').val() === 'picked_after')"
           }
         },
-
+        "fee": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        },
         "payments": {
           "$month": {
-            ".validate": "newData.hasChildren(['month','paid','at']) && newData.child('month').isString() && newData.child('paid').isBoolean() && newData.child('at').isNumber()"
+            ".validate": "newData.child('month').val() === $month && newData.child('month').val().matches(/^[0-9]{4}-[0-9]{2}$/) && newData.hasChildren(['month','paid','at']) && newData.child('month').isString() && newData.child('paid').isBoolean() && newData.child('at').isNumber()",
+            ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)"
           }
+        },
+        "paid": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".validate": "newData.isBoolean()"
+        },
+        "paidAt": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".validate": "newData.isNumber() || newData.val() === null"
+        },
+        "updatedAt": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".validate": "newData.isNumber()"
         }
       }
     },
-
     "notifications": {
       "$sid": {
-        ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('uids').child(auth.uid).child($sid).val() === true)",
-        ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+        ".read": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('uids').child(auth.uid).child($sid).val() === true)",
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
         "$nid": {
-          ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || (root.child('admins').child(auth.uid).child('active').val() === true && !data.exists() && newData.child('read').val() === false))",
           ".validate": "newData.hasChildren(['type','text','at','read']) && newData.child('type').isString() && newData.child('text').isString() && newData.child('text').val().length <= 300 && newData.child('at').isNumber() && newData.child('read').isBoolean()",
           "read": {
             ".write": "auth != null && root.child('uids').child(auth.uid).child($sid).val() === true && newData.val() === true",
@@ -109,85 +155,236 @@
         }
       }
     },
-
     "alerts": {
-      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
       "$aid": {
-        ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('uids').child(auth.uid).child(newData.child('sid').val()).val() === true)",
+        ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('uids').child(auth.uid).child(newData.child('sid').val()).val() === true)",
         ".validate": "newData.hasChildren(['sid','name','text','at','kind']) && newData.child('sid').isString() && newData.child('name').isString() && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('at').isNumber() && newData.child('kind').val() === 'report'"
       }
     },
-
     "media": {
+      "adminGroup": {
+        "$mid": {
+          ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true) && !data.exists()",
+          ".validate": "newData.isString() && newData.val().length < 220000"
+        }
+      },
+      "fam": {
+        "$fam": {
+          "$mid": {
+            ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || (root.child('families').child($fam).child('uid').val() === auth.uid || root.child('familyLinks').child($fam).child('uid').val() === auth.uid))",
+            ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || (((root.child('families').child($fam).child('uid').val() === auth.uid || root.child('familyLinks').child($fam).child('uid').val() === auth.uid)) && !data.exists()))",
+            ".validate": "newData.isString() && newData.val().length < 220000"
+          }
+        }
+      },
       "group": {
         "$aid": {
           ".read": "auth != null",
-          ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+          ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
           ".validate": "newData.isString() && newData.val().length < 220000"
         }
       },
       "$sid": {
         "$mid": {
-          ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('uids').child(auth.uid).child($sid).val() === true)",
-          ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || (root.child('uids').child(auth.uid).child($sid).val() === true && !data.exists()))",
+          ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('uids').child(auth.uid).child($sid).val() === true)",
+          ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || (root.child('uids').child(auth.uid).child($sid).val() === true && !data.exists()))",
           ".validate": "newData.isString() && newData.val().length < 220000"
-        }
+        },
+        ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true)"
       }
     },
-
     "announcements": {
       ".read": "auth != null",
-      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+      ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true)",
       "$aid": {
         ".validate": "newData.hasChildren(['text','at','by']) && newData.child('at').isNumber() && newData.child('by').val() === 'admin' && newData.child('text').isString() && newData.child('text').val().length <= 2000 && (newData.child('text').val().length > 0 || newData.child('img').exists())",
-        "pinned": { ".validate": "newData.isBoolean()" },
-        "important": { ".validate": "newData.isBoolean()" },
+        "pinned": {
+          ".validate": "newData.isBoolean()"
+        },
+        "important": {
+          ".validate": "newData.isBoolean()"
+        },
         "img": {
           ".validate": "newData.hasChildren(['path','size']) && newData.child('path').isString() && newData.child('path').val().length < 120 && newData.child('size').isNumber()"
-        }
+        },
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)"
       }
     },
-
     "chats": {
-      ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
-      ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
-      "$sid": {
-        ".read": "auth != null && root.child('uids').child(auth.uid).child($sid).val() === true",
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$fam": {
+        ".read": "auth != null && (root.child('families').child($fam).child('uid').val() === auth.uid || root.child('familyLinks').child($fam).child('uid').val() === auth.uid)",
+        "meta": {
+          ".validate": "newData.hasChildren(['phone','at']) && newData.child('phone').isString() && newData.child('at').isNumber() && (!newData.child('parentName').exists() || (newData.child('parentName').isString() && newData.child('parentName').val().length <= 60))"
+        },
         "messages": {
           "$mid": {
-            ".write": "auth != null && root.child('uids').child(auth.uid).child($sid).val() === true && !data.exists() && newData.child('from').val() === 'parent'",
-            ".validate": "newData.hasChildren(['text','from','at']) && newData.child('at').isNumber() && newData.child('text').isString() && newData.child('text').val().length <= 2000 && (newData.child('text').val().length > 0 || newData.child('img').exists()) && (newData.child('from').val() === 'parent' || newData.child('from').val() === 'admin')",
-
+            ".write": "auth != null && !data.exists() && (((root.child('families').child($fam).child('uid').val() === auth.uid || root.child('familyLinks').child($fam).child('uid').val() === auth.uid) && newData.child('from').val() === 'parent') || (((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true) && newData.child('from').val() === 'admin'))",
+            ".validate": "newData.hasChildren(['text','from','at']) && newData.child('at').isNumber() && newData.child('text').isString() && newData.child('text').val().length <= 2000 && (newData.child('text').val().length > 0 || newData.child('img').exists()) && (newData.child('from').val() === 'parent' || newData.child('from').val() === 'admin') && (newData.child('from').val() === 'parent' || (newData.child('byUid').exists() && newData.child('byUid').val() === auth.uid && newData.child('byName').exists() && newData.child('byName').isString() && newData.child('byName').val().length > 0 && newData.child('byName').val().length <= 80 && (newData.child('byName').val() === root.child('admins').child(auth.uid).child('name').val() || root.child('config').child('adminUid').val() === auth.uid)) || (!newData.child('byUid').exists() && root.child('config').child('adminUid').val() === auth.uid && newData.child('byName').exists() && newData.child('byName').isString() && newData.child('byName').val().length > 0 && newData.child('byName').val().length <= 80))",
+            "sid": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "child": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
             "img": {
               ".validate": "newData.hasChildren(['path','size']) && newData.child('path').isString() && newData.child('path').val().length < 120 && newData.child('size').isNumber()"
             },
-
             "delivered": {
-              ".write": "auth != null && root.child('uids').child(auth.uid).child($sid).val() === true && newData.val() === true && data.parent().child('from').val() === 'admin'",
+              ".write": "auth != null && (((root.child('families').child($fam).child('uid').val() === auth.uid || root.child('familyLinks').child($fam).child('uid').val() === auth.uid) && newData.val() === true && data.parent().child('from').val() === 'admin') || (root.child('admins').child(auth.uid).child('active').val() === true && newData.val() === true && data.parent().child('from').val() === 'parent'))",
               ".validate": "newData.isBoolean()"
             },
-
             "read": {
-              ".write": "auth != null && root.child('uids').child(auth.uid).child($sid).val() === true && newData.val() === true && data.parent().child('from').val() === 'admin'",
+              ".write": "auth != null && (((root.child('families').child($fam).child('uid').val() === auth.uid || root.child('familyLinks').child($fam).child('uid').val() === auth.uid) && newData.val() === true && data.parent().child('from').val() === 'admin') || (root.child('admins').child(auth.uid).child('active').val() === true && newData.val() === true && data.parent().child('from').val() === 'parent'))",
               ".validate": "newData.isBoolean()"
             }
           }
         }
-      }
+      },
+      ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true)"
     },
-
     "seen": {
       "announcements": {
         "$sid": {
-          ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('uids').child(auth.uid).child($sid).val() === true)",
-          ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || (root.child('uids').child(auth.uid).child($sid).val() === true && newData.isNumber()))"
+          ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('uids').child(auth.uid).child($sid).val() === true)",
+          ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || (root.child('uids').child(auth.uid).child($sid).val() === true && newData.isNumber()))"
         }
       },
       "chats": {
-        ".read": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
-        ".write": "auth != null && root.child('config').child('adminUid').val() === auth.uid",
+        ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+        ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true)",
         "$sid": {
-          ".validate": "newData.isNumber()"
+          ".validate": "newData.isNumber()",
+          ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)"
+        }
+      }
+    },
+    "staffCodes": {
+      ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid)",
+      ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid)",
+      "$uid": {
+        ".validate": "newData.hasChildren(['code','phone','at']) && newData.child('code').isString() && newData.child('code').val().length >= 6 && newData.child('code').val().length <= 12 && newData.child('phone').isString() && newData.child('phone').val().length >= 8 && newData.child('at').isNumber() && (!newData.child('name').exists() || newData.child('name').isString()) && (!newData.child('by').exists() || newData.child('by').isString())"
+      }
+    },
+    "payRequests": {
+      ".read": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$sid": {
+        ".read": "auth != null && root.child('uids').child(auth.uid).child($sid).val() === true",
+        "$rid": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true || (root.child('uids').child(auth.uid).child($sid).val() === true && !data.exists() && newData.child('status').val() === 'pending'))",
+          ".validate": "newData.hasChildren(['sid','amount','method','status','at','byUid']) && newData.child('sid').val() === $sid && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 100000 && newData.child('method').isString() && newData.child('method').val().matches(/^(vodafone|cash|driver|other)$/) && newData.child('status').isString() && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('at').isNumber() && newData.child('byUid').isString() && (!newData.child('driverName').exists() || newData.child('driverName').isString()) && (!newData.child('note').exists() || newData.child('note').isString()) && (!newData.child('proof').exists() || (newData.child('proof').isString() && newData.child('proof').val().length < 200)) && (data.exists() || (!newData.child('reason').exists() && !newData.child('decidedByUid').exists() && !newData.child('decidedAt').exists())) && (!newData.child('reason').exists() || newData.child('reason').isString()) && (!newData.child('decidedByUid').exists() || newData.child('decidedByUid').isString()) && (!newData.child('decidedByName').exists() || newData.child('decidedByName').isString()) && (!newData.child('decidedAt').exists() || newData.child('decidedAt').isNumber()) && (!newData.child('paidAt').exists() || newData.child('paidAt').isNumber())"
+        },
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) && !newData.exists()"
+      }
+    },
+    "mediaPay": {
+      "$sid": {
+        ".read": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true || root.child('uids').child(auth.uid).child($sid).val() === true)",
+        "$mid": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true || (root.child('uids').child(auth.uid).child($sid).val() === true && !data.exists()))",
+          ".validate": "newData.isString() && newData.val().length < 220000"
+        }
+      }
+    },
+    "ledger": {
+      ".read": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$sid": {
+        ".read": "auth != null && root.child('uids').child(auth.uid).child($sid).val() === true",
+        "$eid": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || (root.child('admins').child(auth.uid).child('active').val() === true && newData.exists()))",
+          ".validate": "newData.hasChildren(['sid','kind','amount','reason','at','byUid','byName']) && newData.child('sid').val() === $sid && newData.child('kind').val().matches(/^(add|deduct)$/) && newData.child('amount').isNumber() && newData.child('amount').val() > 0 && newData.child('amount').val() <= 100000 && newData.child('reason').isString() && newData.child('reason').val().length >= 2 && newData.child('reason').val().length <= 200 && newData.child('at').isNumber() && newData.child('byUid').isString() && newData.child('byName').isString() && (!newData.child('studentName').exists() || (newData.child('studentName').isString() && newData.child('studentName').val().length <= 80)) && (!newData.child('parentName').exists() || (newData.child('parentName').isString() && newData.child('parentName').val().length <= 80)) && (!newData.child('parentPhone').exists() || (newData.child('parentPhone').isString() && newData.child('parentPhone').val().length <= 20)) && (!newData.child('famKey').exists() || (newData.child('famKey').isString() && newData.child('famKey').val().length <= 20))"
+        },
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) && !newData.exists()"
+      }
+    },
+    "adminGroup": {
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$mid": {
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true) && !data.exists()",
+        ".validate": "newData.hasChildren(['text','at','byUid','byName']) && newData.child('text').isString() && (newData.child('text').val().length > 0 || newData.child('img').exists()) && newData.child('text').val().length <= 2000 && newData.child('at').isNumber() && newData.child('byUid').isString() && newData.child('byUid').val() === auth.uid && newData.child('byName').isString() && newData.child('byName').val().length <= 80",
+        "img": {
+          ".validate": "newData.hasChildren(['path','size']) && newData.child('path').isString() && newData.child('path').val().length < 120 && newData.child('path').val().beginsWith('media/adminGroup/') && newData.child('size').isNumber()"
+        }
+      }
+    },
+    "admins": {
+      ".read": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid)",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid))",
+        ".write": "auth != null && (root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['name','phone','active']) && newData.child('name').isString() && newData.child('name').val().length > 1 && newData.child('name').val().length <= 60 && newData.child('phone').isString() && newData.child('active').isBoolean()",
+        "phone": {
+          ".write": "auth != null && auth.uid === $uid && root.child('admins').child($uid).child('active').val() === true",
+          ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 20"
+        }
+      }
+    },
+    "dir": {
+      ".read": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$sid": {
+        ".validate": "newData.hasChildren(['name','paid']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 80 && newData.child('paid').isBoolean() && (!newData.child('grade').exists() || newData.child('grade').isString()) && (!newData.child('active').exists() || newData.child('active').isBoolean())",
+        "paid": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".validate": "newData.isBoolean()"
+        },
+        "paidAt": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".validate": "newData.isNumber() || newData.val() === null"
+        },
+        "fee": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || root.child('admins').child(auth.uid).child('active').val() === true)",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        }
+      }
+    },
+    "addRequests": {
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$rid": {
+        ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || (root.child('admins').child(auth.uid).child('active').val() === true && !data.exists() && newData.child('by').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['name','phone','by','at','status']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 80 && newData.child('phone').isString() && newData.child('phone').val().length >= 8 && newData.child('phone').val().length <= 20 && newData.child('by').isString() && newData.child('at').isNumber() && newData.child('status').val() === 'pending' && (!newData.child('grade').exists() || newData.child('grade').isString()) && !newData.child('code').exists() && ( (newData.child('existing').val() === true && !newData.child('uid').exists()) ||   (newData.child('existing').val() !== true && newData.hasChild('uid') && newData.child('uid').isString() &&    newData.child('uid').val().length > 10 && newData.child('uid').val().length <= 64 &&    !root.child('uids').child(newData.child('uid').val()).exists()) )",
+        "status": {
+          ".validate": "newData.val() === 'pending'"
+        }
+      }
+    },
+    "familyLinks": {
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$phone": {
+        "uid": {
+          ".validate": "newData.isString() && newData.val().length >= 6"
+        }
+      }
+    },
+    "tokens": {
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$scope": {
+        ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+        "$tid": {
+          ".write": "auth != null && (((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true) || (root.child('uids').child(auth.uid).child($scope).val() === true && (!data.exists() || newData.val() === null)) || (auth.uid === $scope && root.child('admins').child(auth.uid).child('active').val() === true && (!data.exists() || newData.val() === null)))",
+          ".validate": "$tid.matches(/^[1-5]$/) && newData.hasChildren(['endpoint','keys','by','at']) && newData.child('endpoint').isString() && newData.child('endpoint').val().length > 20 && newData.child('endpoint').val().length <= 500 && newData.child('endpoint').val().matches(/^https:[/][/]([a-z0-9-]+[.])*(fcm[.]googleapis[.]com|push[.]services[.]mozilla[.]com|notify[.]windows[.]com|web[.]push[.]apple[.]com)[/][^ ]+$/) && newData.child('keys').child('p256dh').isString() && newData.child('keys').child('p256dh').val().length > 20 && newData.child('keys').child('p256dh').val().length <= 200 && newData.child('keys').child('auth').isString() && newData.child('keys').child('auth').val().length > 5 && newData.child('keys').child('auth').val().length <= 100 && newData.child('by').val() === auth.uid && newData.child('at').isNumber()"
+        },
+        ".write": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)"
+      }
+    },
+    "backups": {
+      ".read": "auth != null && ((root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+        ".write": "auth != null && (auth.uid === $uid || (root.child('config').child('adminUid').val() === auth.uid || root.child('config').child('superUid').val() === auth.uid) || root.child('admins').child(auth.uid).child('active').val() === true)",
+        "auto": {
+          ".validate": "newData.hasChildren(['on','hour','lastAt']) && newData.child('on').isBoolean() && newData.child('hour').isNumber() && newData.child('hour').val() >= 0 && newData.child('hour').val() <= 23 && newData.child('lastAt').isNumber()"
+        },
+        "log": {
+          "$ts": {
+            ".validate": "newData.hasChildren(['uid','name','action','at']) && newData.child('uid').val() === $uid && newData.child('action').val().matches(/^(create|restore|delete)$/) && newData.child('at').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 80"
+          }
+        },
+        "$bid": {
+          ".validate": "newData.hasChildren(['meta','payload']) && newData.child('meta').hasChildren(['label','kind','createdAt','createdByUid','createdByName','scope','sizeBytes']) && newData.child('meta').child('label').isString() && newData.child('meta').child('label').val().length <= 80 && newData.child('meta').child('kind').isString() && newData.child('meta').child('kind').val().matches(/^(manual|auto|pre)$/) && newData.child('meta').child('createdAt').isNumber() && newData.child('meta').child('createdByUid').val() === auth.uid && newData.child('meta').child('createdByName').isString() && newData.child('meta').child('scope').isString() && newData.child('meta').child('scope').val().matches(/^(owner|staff|parent)$/) && newData.child('meta').child('sizeBytes').isNumber() && newData.child('meta').child('sizeBytes').val() > 0 && newData.child('meta').child('sizeBytes').val() <= 15728640 && newData.child('payload').hasChildren()"
         }
       }
     }

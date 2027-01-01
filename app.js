@@ -1115,7 +1115,7 @@
   /* ---------------- شاشة الدخول ---------------- */
   function renderLogin() {
     document.body.classList.remove('is-admin');
-    const support = ((state.settings && state.settings.contact) || {}).phone || '';
+    const support = ((state.settings && state.settings.contact) || {}).phone || (CFG.supportPhone || '');
     const err = state.loginError || '';
     const errIn = err ? ' lx-in--err' : '';
 

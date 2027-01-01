@@ -3447,3 +3447,4 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .lx-sub .lx-chip{ font-size:11px !important; padding:4px 10px !important; }
 .lx-sub .lx-sub-name{ font-size:14px !important; }
 .lx-sub-shield{ mix-blend-mode:multiply; }
+.lx-sub-shield{ mix-blend-mode:normal !important; background-color:transparent !important; }

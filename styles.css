@@ -3282,3 +3282,11 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 .lx-top{ border-radius:15px !important; }
 .lx-top-in{ border-radius:15px !important; }
 .lx-kid{ border-radius:15px !important; }
+/* إصلاحات التراكب بعد تكبير الأصول */
+.lx-safe-in{ right:10px !important; width:auto !important; padding:10px 6px 10px 8px !important; }
+.lx-safe-tx{ margin-inline-start:6px !important; }
+.lx-safe-shield{ width:62px !important; height:78px !important; }
+.lx-sub-shield{ width:36px !important; height:44px !important; }
+.lx-sub{ padding-right:14px !important; }
+.lx-top-logo{ width:38px !important; height:38px !important; }
+.lx-ava{ width:38px !important; height:38px !important; font-size:14px !important; }

@@ -3085,7 +3085,7 @@ html[data-theme="blue"] .admin{
 .lx-svc--chat .lx-svc-i{ background-image:url("./ref-med-kids.png"); }
 /* هيرو أبنائي: صورة المرجع نفسها بدون نص فوقها */
 .lx-kids-hero{ background:none !important; padding:0 !important; margin:0 -12px 14px !important; border-radius:0 0 26px 26px; overflow:hidden; }
-.lx-kids-art{ display:block; width:100%; height:196px;
+.lx-kids-art{ display:block; width:100%; height:auto; aspect-ratio:1056/433;
   background:url("./ref-kids-hero.png") center/cover no-repeat; }
 /* رجوع جير وشارة الاشتراك للرسم النظيف */
 .lx-sub-gear{ background:none; width:auto; height:auto; }

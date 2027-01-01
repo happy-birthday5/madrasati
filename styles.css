@@ -3580,3 +3580,9 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 }
 .admin .a-chips{ scroll-snap-type:x proximity; }
 .admin .a-chips .a-chip{ scroll-snap-align:center; }
+
+/* v109: أبنائي hero runs edge to edge. The old -16px only cancelled .lx-kids' own 16px padding,
+   leaving the shell's max(16px,7vw) gutter plus .lx-kids' -12px margin on screen (18.1px at 430).
+   This cancels the whole chain: shell pad (max(16px,7vw)) + kids -12 + kids pad 16 = shell pad + 4. */
+.lx-kids-hero{ margin-left:calc(-1 * (max(16px, 7vw) + 4px)) !important;
+  margin-right:calc(-1 * (max(16px, 7vw) + 4px)) !important; }

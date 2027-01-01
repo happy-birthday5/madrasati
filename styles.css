@@ -2622,3 +2622,11 @@ html[data-theme="blue"] .admin{
 .lx-home .sw-btn.on{ background:var(--lx-navy-grad); color:#F3D98B; border-color:rgba(230,194,90,.5); }
 .lx-home .sw-av{ width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:#F3E3BC; color:#7a5a10; font-size:11px; font-weight:900; }
 .lx-home .sw-btn.on .sw-av{ background:rgba(230,194,90,.25); color:#F3D98B; }
+
+/* ---------- شاشة التحميل الأولى (نفس هوية الدخول) ---------- */
+.lx-boot{ position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:8px; background:#fff; padding:24px; text-align:center; }
+.lx-boot img{ width:124px; height:124px; object-fit:contain; display:block; }
+.lx-boot h1{ font-family:Georgia,'Times New Roman',serif; font-size:31px; line-height:1.2; margin:6px 0 0; color:var(--lx-navy); }
+.lx-boot p{ margin:0; font-size:13px; color:var(--lx-muted); letter-spacing:.2px; }
+.lx-boot::after{ content:''; width:64px; height:3px; border-radius:3px; margin-top:14px; background:var(--lx-grad); }

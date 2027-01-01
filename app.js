@@ -3305,7 +3305,8 @@
     const cur = monthKey();
     const cards = ids.map(id => {
       const s = state.studentsMap[id] || {};
-      const paidNow = currentMonthPaid(s);
+      /* v103: the card speaks the same month state the office screen speaks — one source, same words */
+      const kState = subStateOf(s, !!pendingReq(id));
       const active = s.active !== false;
       const on = id === (state.auth && state.auth.sid);
       const line = [s.grade, s.school].filter(Boolean).map(esc).join(' • ');
@@ -3316,7 +3317,7 @@
             '<div class="lx-kid-g">' + (line || 'بيانات الطالب من الإدارة') + '</div></div>' +
         '</div>' +
         '<div class="lx-kid-foot">' +
-          '<span class="lx-kid-pill">' + (active ? 'مفعل' : 'موقوف') + ' • الاشتراك ' + (paidNow ? 'نشط' : 'غير متسجل') + '</span>' +
+          '<span class="lx-kid-pill">' + (active ? 'مفعل' : 'موقوف') + ' • ' + esc(SUB_STATES[kState].label) + '</span>' +
           '<span class="lx-kid-amt">' + esc(feeOf(s)) + ' ج.م</span>' +
         '</div>' +
         (on ? '' : '<button class="lx-kid-btn" type="button" data-act="pick-student" data-id="' + esc(id) + '">تحويل لهذا الطالب</button>') +

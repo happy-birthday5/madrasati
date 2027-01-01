@@ -4197,3 +4197,12 @@ body{ overscroll-behavior-x:none !important; }
 
 /* ===== v145 · الرئيسية: the long title fits inside his card at 360 as well ===== */
 @media (max-width:400px){ .lx-svc-t{ font-size:10.6px !important; } }
+
+/* ===== v147 · المحادثات: chip rows never shrink or clip; list fades under the pinned card ===== */
+.chat-wrap{ min-height:0 !important; }
+.chat-wrap > .quick-chips{ flex:0 0 auto !important; min-height:0 !important; }
+.chat-wrap > .bubbles{ flex:1 1 auto !important; min-height:0 !important;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 14px) !important;
+  mask-image:linear-gradient(180deg,transparent 0,#000 14px) !important; }
+.chat-wrap > .chat-form{ flex:0 0 auto !important; }
+.kid-chips{ padding-bottom:4px !important; }

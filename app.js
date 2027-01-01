@@ -3080,6 +3080,7 @@
           '<div><h3>أبناؤك في أمان مع ثروت كار</h3>' +
             '<p>توصيل الطلاب من وإلى المدرسة بانتظام، ومتابعة من الإدارة في أي وقت.</p></div>' +
         '</div>' +
+        '<div class="lx-safe-art" aria-hidden="true"></div>' +
       '</div>' +
       '<div class="lx-sec">' +
         '<div class="lx-sec-t">الخدمات</div>' +
@@ -3100,7 +3101,7 @@
           '</div>' +
           '<div class="lx-sub-row">' +
             '<div class="lx-sub-amt">' + esc(String(showAmount)) + ' <small>ج.م</small></div>' +
-            '<div class="grow" style="font-size:11.5px;color:rgba(255,255,255,.65);line-height:1.5">قيمة الاشتراك الشهري<br>من إعدادات الإدارة</div>' +
+            '<div class="grow lx-sub-note">قيمة الاشتراك الشهري<br>من إعدادات الإدارة</div>' +
           '</div>' +
           '<button class="lx-sub-btn" data-act="pview" data-id="sub">تفاصيل الاشتراك والمدفوعات</button>' +
         '</div>' +

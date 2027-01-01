@@ -3216,3 +3216,7 @@ body.is-admin, .admin{ background-color:#F7F3EA !important;
 /* شارة الحالة داخل سطر البيانات */
 .lx-chip--in{ display:inline-block; margin-inline-end:4px; padding:1px 5px !important; font-size:8px !important; vertical-align:1px; }
 .lx-sub-meta{ font-size:9px !important; }
+.lx-home{ background:linear-gradient(180deg,#FAF7F0 0%,#F6F1E6 100%) !important; min-height:100vh !important; }
+.lx-sub .grow{ padding-inline-end:6px !important; }
+.lx-sub-amt{ margin-inline-start:4px !important; }
+.lx-sub-name{ font-size:10px !important; }

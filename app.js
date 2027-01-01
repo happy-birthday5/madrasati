@@ -3107,9 +3107,9 @@
       '<div class="lx-sec">' +
         '<div class="lx-sec-t">الخدمات</div>' +
         '<div class="lx-grid">' +
+          svc('pview', 'kids', LXI.kids, 'أبنائي', Object.keys(state.studentsMap || {}).length + ' طالب', 0) +
           svc('ptab', 'chat', LXI.chat, 'المحادثات', chatUnread ? chatUnread + ' رسالة جديدة' : 'كلّم الإدارة', chatUnread) +
           svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + (paidNow ? 'مدفوع' : 'غير مدفوع'), 0) +
-          svc('pview', 'kids', LXI.kids, 'أبنائي', Object.keys(state.studentsMap || {}).length + ' طالب', 0) +
           svc('ptab', 'group', LXI.mega, 'الإعلانات', lastAnnText, annUnread) +
         '</div>' +
       '</div>' +

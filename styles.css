@@ -3045,3 +3045,14 @@ html[data-theme="blue"] .admin{
 .lx-safe-tx h3{ font-size:14px; }
 .lx-safe-tx p{ font-size:10px; }
 .lx-safe-shield{ width:46px; height:46px; }
+/* ===== إصلاحات: الميدالية + مساحة تحت النافبار + نافبار معتم ===== */
+.lx-kid-med{ background:radial-gradient(circle at 34% 28%, #22406B 0%, #12294D 60%, #0A1B33 100%);
+  border:2px solid rgba(230,194,90,.85); box-shadow:0 0 0 3px rgba(230,194,90,.16), inset 0 2px 6px rgba(255,255,255,.12); }
+.lx-kid-med span{ color:#F7E7A8; font-size:19px; font-weight:900; line-height:1; }
+.lx-home{ padding-bottom:calc(120px + env(safe-area-inset-bottom, 0px)); }
+.lx-sub-page{ padding-bottom:calc(128px + env(safe-area-inset-bottom, 0px)); }
+.lx-kids{ padding-bottom:calc(128px + env(safe-area-inset-bottom, 0px)); margin-bottom:-116px; }
+.lx-nav{ background:#0E2342 !important; }
+.lx-nav::before{ content:""; position:absolute; inset:0; border-radius:22px;
+  background:linear-gradient(160deg,#152F57 0%,#0A1B33 100%); z-index:0; }
+.lx-nav-b{ position:relative; z-index:1; }

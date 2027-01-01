@@ -3095,7 +3095,7 @@ html[data-theme="blue"] .admin{
 .lx-mcard-badge b{ margin-top:2px; font-size:11px; }
 /* ===== سكين لوحة التحكم بنفس روح التصميم ===== */
 body.is-admin, .admin{ background:#F7F3EA !important; }
-body.is-admin::before{ content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+body.is-admin::before{ content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
   background:
     radial-gradient(120% 60% at 50% -10%, rgba(230,194,90,.14), transparent 60%),
     radial-gradient(80% 50% at 100% 100%, rgba(14,35,66,.06), transparent 60%),

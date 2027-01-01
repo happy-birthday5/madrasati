@@ -3424,3 +3424,21 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .shell{ padding-left:max(16px, 7vw) !important; padding-right:max(16px, 7vw) !important; }
 .lx-home{ margin-left:calc(-1 * max(16px, 7vw)) !important; margin-right:calc(-1 * max(16px, 7vw)) !important;
   padding-left:max(16px, 7vw) !important; padding-right:max(16px, 7vw) !important; }
+
+/* 6b) الشبكة المرنة لازم تغلب القاعدة القديمة بـ!important */
+.lx-grid{ grid-template-columns:repeat(2, minmax(0,1fr)) !important; justify-content:stretch !important; }
+/* E) كارت حالة الاشتراك: بلوك من سطرين زي المرجع */
+.lx-sub{ display:block !important; padding:14px 16px !important; border-radius:15px !important; }
+.lx-sub-top{ display:flex !important; align-items:flex-start !important; gap:10px !important; }
+.lx-sub-name{ font-size:14px !important; font-weight:800 !important; color:#0E2342 !important; }
+.lx-sub-meta{ display:flex !important; align-items:center !important; gap:6px !important; margin-top:5px !important;
+  font-size:12px !important; color:#5D5A54 !important; }
+.lx-dot-ok{ width:7px !important; height:7px !important; border-radius:50% !important; background:#2E9E6B !important;
+  flex:none !important; display:inline-block !important; }
+.lx-sub-exp{ font-size:11px !important; color:#8A8275 !important; margin-top:3px !important; }
+.lx-sub-shield{ width:36px !important; height:44px !important; flex:none !important; }
+.lx-sub-foot{ display:flex !important; align-items:center !important; gap:10px !important; margin-top:12px !important;
+  padding-top:10px !important; border-top:1px solid rgba(201,164,74,.28) !important; }
+.lx-sub-clock{ font-size:12px !important; color:#5D5A54 !important; }
+.lx-sub-clock b{ color:#B8862A !important; font-size:13px !important; }
+.lx-sub-foot .lx-sub-amt{ margin-inline-start:auto !important; }

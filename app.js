@@ -3124,9 +3124,16 @@
       '<div class="lx-sec">' +
         '<div class="lx-sub">' +
           '<div class="lx-sub-top">' +
+            '<div class="grow">' +
+              '<div class="lx-sub-name">حالة الاشتراك</div>' +
+              '<div class="lx-sub-meta"><span class="lx-dot-ok"></span>' + (paidNow ? 'نشط' : 'غير مدفوع') + ' · اشتراك ' + esc(monthLabel(cur)) + '</div>' +
+              '<div class="lx-sub-exp">ينتهي ' + esc(fmtDay(renew.getTime())) + '</div>' +
+            '</div>' +
             '<span class="lx-sub-shield">' + LXI.shield + '</span>' +
-            '<div class="grow"><div class="lx-sub-name">اشتراك ' + esc(monthLabel(cur)) + '</div>' +
-              '<div class="lx-sub-meta"><span class="lx-chip lx-chip--in ' + (paidNow ? 'lx-chip--ok' : 'lx-chip--no') + '">' + (paidNow ? 'نشط' : 'غير مدفوع') + '</span> متبقي <b>' + daysToRenew(sub) + '</b> يوماً · ' + esc(fmtDay(renew.getTime())) + '</div></div>' +
+          '</div>' +
+          '<div class="lx-sub-foot">' +
+            '<span class="lx-chip lx-chip--in ' + (paidNow ? 'lx-chip--ok' : 'lx-chip--no') + '">' + (paidNow ? 'مفعل' : 'غير مفعل') + '</span>' +
+            '<span class="lx-sub-clock">متبقي <b>' + daysToRenew(sub) + '</b> يومًا</span>' +
             '<div class="lx-sub-amt">' + esc(String(showAmount)) + ' <small>ج.م</small></div>' +
             '<button class="lx-sub-btn lx-sub-btn--sm" data-act="pview" data-id="sub" aria-label="تفاصيل الاشتراك والمدفوعات"><svg class="lx-svg" viewBox="0 0 24 24"><path fill="currentColor" d="M15.4 12 8.7 5.3l1.4-1.4 8.1 8.1-8.1 8.1-1.4-1.4z"/></svg></button>' +
           '</div>' +

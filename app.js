@@ -1100,6 +1100,10 @@
     const w = inner => '<svg class="lx-svg" viewBox="0 0 24 24" aria-hidden="true">' + g + '<g fill="url(#lxg)">' + inner + '</g></svg>';
     return {
       home: w('<path d="M12 3 2.5 11h2.6v9.5h5.2v-5.6h3.4v5.6h5.2V11h2.6z"/>'),
+      clock: w('<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-1 3v5.4l4.2 2.5.9-1.5-3.4-2V8z"/>'),
+      gear: w('<path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zm9 3.5c0-.5 0-.9-.1-1.4l2-1.5-2-3.4-2.3 1a8 8 0 0 0-2.4-1.4L15.8 3h-4l-.4 2.3a8 8 0 0 0-2.4 1.4l-2.3-1-2 3.4 2 1.5c-.1.5-.1.9-.1 1.4s0 .9.1 1.4l-2 1.5 2 3.4 2.3-1a8 8 0 0 0 2.4 1.4l.4 2.3h4l.4-2.3a8 8 0 0 0 2.4-1.4l2.3 1 2-3.4-2-1.5c.1-.5.1-.9.1-1.4z"/>'),
+      doc: w('<path d="M6 2.5h7.5L19 8v13.5H6zM13 3.6V8h4.6zM8 11h8v1.6H8zm0 3.2h8v1.6H8zm0 3.2h5.5v1.6H8z"/>'),
+      wallet: w('<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H19a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5.5A2.5 2.5 0 0 1 3 17.5zM17 10.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>'),
       chat: w('<path d="M12 3C6.9 3 3 6.3 3 10.4c0 2.3 1.2 4.3 3.2 5.7-.2 1.3-.8 2.5-1.7 3.5 1.9-.2 3.6-.9 4.9-1.9.8.2 1.7.3 2.6.3 5.1 0 9-3.3 9-7.4S17.1 3 12 3z"/>'),
       kids: w('<path d="M8.6 11.2a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zm7 0a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6zM2.5 20c0-3.2 2.7-5.6 6.1-5.6s6.1 2.4 6.1 5.6v.5H2.5zm13.2.5v-.5c0-1.6-.5-3-1.4-4.1.5-.1 1-.2 1.6-.2 3.1 0 5.6 2.2 5.6 5v.5h-5.8z"/>'),
       card: w('<path d="M3 6.5h18c.8 0 1.5.7 1.5 1.5v1.6h-21V8c0-.8.7-1.5 1.5-1.5zM1.5 11.6h21V17c0 .8-.7 1.5-1.5 1.5H3c-.8 0-1.5-.7-1.5-1.5v-5.4zm3 3.4h5v1.6h-5z"/>'),
@@ -3020,20 +3024,26 @@
     if (state.parentTab === 'group' && !state.pview) maybeMarkAnnSeen();
   }
 
+  /* عدد التابات في النافبار قيمة واحدة — التصميم بيتبني عليها */
+  const NAV_TABS = 4;
   function bottomNav(unread) {
-    /* المرحلة ١: الرئيسية / المحادثات / حسابي — «أبنائي» بييجي في المرحلة ٢ مع شاشته،
-       و«الجروب» بقى خدمة في الرئيسية وشاشته زي ما هي. */
-    const items = [
-      { id: 'home', label: 'الرئيسية', icon: LXI.home },
-      { id: 'chat', label: 'المحادثات', icon: LXI.chat },
-      { id: 'me', label: 'حسابي', icon: LXI.user }
+    const all = [
+      { id: 'home', label: 'الرئيسية', icon: LXI.home, act: 'ptab' },
+      { id: 'chat', label: 'المحادثات', icon: LXI.chat, act: 'ptab' },
+      { id: 'kids', label: 'أبنائي', icon: LXI.kids, act: 'pview' },
+      { id: 'me', label: 'حسابي', icon: LXI.user, act: 'ptab' }
     ];
-    return '<nav class="lx-nav">' + items.map(t =>
-      '<button class="lx-nav-b' + (state.parentTab === t.id && !state.pview ? ' on' : '') +
-        '" data-act="ptab" data-id="' + t.id + '">' +
+    const items = all.slice(0, NAV_TABS);
+    return '<nav class="lx-nav">' + items.map(t => {
+      const on = t.act === 'pview'
+        ? (state.pview === t.id)
+        : (state.parentTab === t.id && !state.pview);
+      return '<button class="lx-nav-b' + (on ? ' on' : '') + '" data-act="' + t.act + '" data-id="' + t.id + '">' +
         '<span class="lx-nav-i">' + t.icon + '</span>' +
         '<span class="lx-nav-l">' + t.label + '</span>' +
-      '</button>').join('') + '</nav>';
+        (t.id === 'chat' && unread ? '<span class="lx-nav-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') +
+      '</button>';
+    }).join('') + '</nav>';
   }
 
   function backRow(title) {
@@ -3042,6 +3052,13 @@
       '<h2>' + esc(title) + '</h2></div>';
   }
 
+
+  function daysToRenew(sub) {
+    try {
+      const r = nextRenewal((sub && sub.renewalDay) || 1);
+      return Math.max(0, Math.ceil((r.getTime() - Date.now()) / 86400000));
+    } catch (e) { return 0; }
+  }
 
   function viewParentHome(st) {
     /* الرئيسية لولي الأمر: الإعلانات، حالة دفع الشهر، ودخول مباشر للمحادثة. */
@@ -3062,8 +3079,11 @@
       : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>مفيش إعلانات لسه</b>' +
         '<p>أول ما الإدارة تنشر حاجة هتلاقيها هنا.</p></div>';
 
-    const subAmount = Number((((state.settings || {}).subscription) || {}).amount || 0);
+    const subCfg = ((state.settings || {}).subscription) || {};
+    const subAmount = Number(subCfg.amount || 0);
     const showAmount = amount != null ? amount : subAmount;
+    const sub = subCfg;
+    const renew = nextRenewal(subCfg.renewalDay || 1);
     const lastAnnText = anns.length ? String(anns[0].text || '').replace(/\s+/g, ' ').slice(0, 42) : 'مفيش إعلانات لسه';
     const svc = (act, id, icon, title, sub, badge) =>
       '<button class="lx-svc" data-act="' + act + '" data-id="' + esc(id) + '">' +
@@ -3078,8 +3098,8 @@
       '<div class="lx-safe">' +
         '<div class="lx-safe-in">' +
           '<span class="lx-safe-shield">' + LXI.shield + '</span>' +
-          '<div><h3>أبناؤك في أمان مع ثروت كار</h3>' +
-            '<p>توصيل الطلاب من وإلى المدرسة بانتظام، ومتابعة من الإدارة في أي وقت.</p></div>' +
+          '<div class="lx-safe-tx"><h3>أبناؤك في أمان<br>مع ثروت كار</h3>' +
+            '<p>توصيل من وإلى المدرسة<br>متابعة مع الإدارة في أي وقت</p></div>' +
         '</div>' +
         '<div class="lx-safe-art" aria-hidden="true"></div>' +
       '</div>' +
@@ -3105,6 +3125,8 @@
             '<div class="lx-sub-amt">' + esc(String(showAmount)) + ' <small>ج.م</small></div>' +
             '<div class="grow lx-sub-note">قيمة الاشتراك الشهري<br>من إعدادات الإدارة</div>' +
           '</div>' +
+          '<div class="lx-sub-days"><span class="lx-sub-clock">' + LXI.clock + '</span>' +
+            '<span>متبقي <b>' + daysToRenew(sub) + '</b> يوماً على التجديد · ' + esc(fmtDay(renew.getTime())) + '</span></div>' +
           '<button class="lx-sub-btn" data-act="pview" data-id="sub">تفاصيل الاشتراك والمدفوعات</button>' +
         '</div>' +
       '</div>' +
@@ -3273,21 +3295,30 @@
       const paidNow = currentMonthPaid(s);
       const active = s.active !== false;
       const on = id === (state.auth && state.auth.sid);
+      const line = [s.grade, s.school].filter(Boolean).map(esc).join(' • ');
       return '<div class="lx-kid' + (on ? ' on' : '') + '">' +
         '<div class="lx-kid-top">' +
-          '<span class="lx-kid-av">' + esc(initial(s.name)) + '</span>' +
-          '<div class="grow"><div class="lx-kid-n">' + esc(s.name || '') + '</div>' +
-            '<div class="lx-kid-g">' + esc(s.grade || '') + (s.school ? ' · ' + esc(s.school) : '') + '</div></div>' +
-          (on ? '<span class="lx-kid-cur">الحالي</span>' : '') +
+          '<span class="lx-kid-med"><span>' + esc(initial(s.name)) + '</span></span>' +
+          '<div class="grow lx-kid-tx"><div class="lx-kid-n">' + esc(s.name || '') + '</div>' +
+            '<div class="lx-kid-g">' + (line || 'بيانات الطالب من الإدارة') + '</div></div>' +
         '</div>' +
-        '<div class="lx-kid-row"><span>حالة الخدمة</span><b class="' + (active ? 'ok' : 'off') + '">' + (active ? 'شغالة' : 'موقوفة') + '</b></div>' +
-        '<div class="lx-kid-row"><span>اشتراك ' + esc(monthLabel(cur)) + '</span><b class="' + (paidNow ? 'ok' : 'off') + '">' + (paidNow ? 'مدفوع' : 'غير متسجل') + '</b></div>' +
-        '<div class="lx-kid-row"><span>قيمة الاشتراك</span><b>' + esc(feeOf(s)) + ' ج.م</b></div>' +
+        '<div class="lx-kid-foot">' +
+          '<span class="lx-kid-pill">' + (active ? 'مفعل' : 'موقوف') + ' • الاشتراك ' + (paidNow ? 'نشط' : 'غير متسجل') + '</span>' +
+          '<span class="lx-kid-amt">' + esc(feeOf(s)) + ' ج.م</span>' +
+        '</div>' +
         (on ? '' : '<button class="lx-kid-btn" type="button" data-act="pick-student" data-id="' + esc(id) + '">تحويل لهذا الطالب</button>') +
       '</div>';
     }).join('');
-    return '<div class="stack lx-kids">' + backRow('أبنائي') +
-      (ids.length ? cards : '<div class="lx-kid"><p class="lx-kid-empty">مفيش طلاب مسجلين على حسابك.</p></div>') +
+    return '<div class="lx-kids">' +
+      '<div class="lx-kids-hero">' +
+        '<div class="lx-kids-badge"><img src="./logo-mark.png" alt=""></div>' +
+        '<div class="lx-kids-wm"><b>Tharwat Car</b><span>Drive Your Child Safe</span></div>' +
+        '<h1 class="lx-kids-t">أبنائي</h1>' +
+        '<div class="lx-orn" aria-hidden="true"></div>' +
+        '<div class="lx-kids-sub">ولي أمر • إدارة أبنائك واشتراكاتهم</div>' +
+      '</div>' +
+      (ids.length ? '<div class="lx-kids-list">' + cards + '</div>'
+        : '<div class="lx-kid"><p class="lx-kid-empty">مفيش طلاب مسجلين على حسابك.</p></div>') +
     '</div>';
   }
 
@@ -3307,8 +3338,26 @@
     const history = Object.keys(st.payments || {}).map(k => Object.assign({ key: k }, st.payments[k]))
       .sort((a, b) => String(b.key).localeCompare(String(a.key)));
 
-    return '<div class="stack lx-sub-page">' + backRow('اشتراكي') +
-      '<div class="card sub-card">' +
+    const daysLeft = daysToRenew(sub);
+    return '<div class="stack lx-sub-page">' +
+      '<div class="lx-sub-head"><span class="lx-sub-gear">' + LXI.gear + '</span>' +
+        '<h2>الاشتراكات والمدفوعات</h2></div>' +
+      '<div class="lx-sub-chip"><span class="lx-sub-chip-av">' + esc(initial(st.name)) + '</span>' +
+        '<span>Tharwat Car • ولي أمر</span></div>' +
+      '<div class="lx-mcard">' +
+        '<span class="lx-mcard-corner tl"></span><span class="lx-mcard-corner br"></span>' +
+        '<div class="lx-mcard-top">' +
+          '<div class="lx-mcard-wm"><b>Tharwat Car</b><span>بطاقة الاشتراك</span><span>ولي أمر</span></div>' +
+          '<div class="lx-mcard-badge">' + LXI.shield + '<b>' + (active ? 'اشتراك نشط' : 'اشتراك موقوف') + '</b></div>' +
+        '</div>' +
+        '<div class="lx-mcard-plan">اشتراك ' + esc(monthLabel(cur)) + '</div>' +
+        '<div class="lx-mcard-line">توصيل آمن لأبنائك من وإلى المدرسة</div>' +
+        '<div class="lx-mcard-foot">' +
+          '<div class="lx-mcard-days"><b>' + daysLeft + '</b><span>يوماً متبقياً</span></div>' +
+          '<div class="lx-mcard-exp"><span>تاريخ الانتهاء</span><b>' + esc(fmtDay(renew.getTime())) + '</b></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card">' +
         '<div class="row"><div class="grow"><div class="name">حالة الاشتراك</div>' +
           '<div class="sub">' + (active ? 'الخدمة شغالة' : 'الخدمة موقوفة — كلم الإدارة') + '</div></div>' +
           '<span class="chip ' + (active ? 'chip--ok' : 'chip--warn') + '">' + (active ? 'نشط' : 'موقوف') + '</span></div>' +

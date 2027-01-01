@@ -3259,3 +3259,4 @@ body:has(.lx-kids) .shell{ background:#F6F1E6 !important; }
 .lx-kid-amt{ color:#8A6A1F !important; }
 .lx-kid-pill{ background:#0E2342 !important; color:#F7E7A8 !important; }
 .lx-kid-btn{ background:#0E2342 !important; color:#F7E7A8 !important; }
+body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }

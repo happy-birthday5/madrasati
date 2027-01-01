@@ -3279,7 +3279,7 @@
     const history = Object.keys(st.payments || {}).map(k => Object.assign({ key: k }, st.payments[k]))
       .sort((a, b) => String(b.key).localeCompare(String(a.key)));
 
-    return '<div class="stack">' + backRow('اشتراكي') +
+    return '<div class="stack lx-sub-page">' + backRow('اشتراكي') +
       '<div class="card sub-card">' +
         '<div class="row"><div class="grow"><div class="name">حالة الاشتراك</div>' +
           '<div class="sub">' + (active ? 'الخدمة شغالة' : 'الخدمة موقوفة — كلم الإدارة') + '</div></div>' +

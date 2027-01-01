@@ -4301,3 +4301,16 @@ body{ overscroll-behavior-x:none !important; }
 .card.ann .meta{ color:#5B6B82 !important; }
 .card.ann .meta .who{ color:#8A5F12 !important; }
 .card.ann .imp-badge{ background:#FBF3DE !important; color:#8A5F12 !important; border:1px solid rgba(184,134,11,.45) !important; }
+
+/* ===== v164 · الميدالية: حرف عربي حقيقي بخط Amiri (مضمّن في fonts.css)، ٤٨٪ من قطر القرص، في مركزه ===== */
+.lx-kid-med{ display:grid !important; place-items:center !important; overflow:visible !important; }
+.lx-kid-med span{
+  font-family:"Amiri","Noto Naskh Arabic",serif !important;
+  font-weight:700 !important; font-size:11vw !important; line-height:1 !important;
+  letter-spacing:0 !important; display:block !important;
+  transform:translate(-0.05em,-0.16em) !important;
+  background:linear-gradient(180deg,#FFF4CE 0%,#F0D07A 45%,#C9A24A 100%) !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  -webkit-text-fill-color:transparent !important; color:#F0D07A !important;
+  text-shadow:none !important; filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));
+}

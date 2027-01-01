@@ -3586,3 +3586,15 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
    This cancels the whole chain: shell pad (max(16px,7vw)) + kids -12 + kids pad 16 = shell pad + 4. */
 .lx-kids-hero{ margin-left:calc(-1 * (max(16px, 7vw) + 4px)) !important;
   margin-right:calc(-1 * (max(16px, 7vw) + 4px)) !important; }
+
+/* v113: (1) الحرف داخل أي دائرة على مقاس الدائرة — ارتفاع الحرف ≈ 40% من القطر زي ميدالية المرجع.
+   (2) درع البانر في الرئيسية: ارتفاعه ≈ 80% من ارتفاع الصندوق، متمركز، وبمسافة ≈ 5% من حافة الصندوق. */
+.lx-kid-med span{ font-size:38px !important; line-height:1 !important; }
+.lx-ava{ font-size:21px !important; }
+.admin .a-ava{ font-size:21px !important; }
+.admin .a-ava--lg{ font-size:35px !important; }
+
+.lx-safe{ min-height:150px !important; }
+.lx-safe-shield{ width:96px !important; height:121px !important; }
+.lx-safe-in{ padding:0 calc(26% + 8px) 0 calc(5% - 12px) !important; }
+.lx-safe-art{ width:26% !important; }

@@ -3343,7 +3343,7 @@
     const stMeta = SUB_STATES[stateKey];
     const myLedger = reqList(state.myLedger || {}).filter(e => e && e.sid && Number(e.amount) > 0);
     const active = st.active !== false;
-    const renew = nextRenewal(sub.renewalDay || 1);
+    const renew = renewAt(sub);
     const history = Object.keys(st.payments || {}).map(k => Object.assign({ key: k }, st.payments[k]))
       .sort((a, b) => String(b.key).localeCompare(String(a.key)));
 

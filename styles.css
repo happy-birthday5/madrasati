@@ -3200,3 +3200,12 @@ body.is-admin, .admin{ background-color:#F7F3EA !important;
 .lx-sub-btn--sm{ order:9; }
 .lx-sub .grow{ flex:1 1 auto !important; min-width:0 !important; }
 .lx-safe-art{ width:34% !important; }
+/* شريط التنقل: فوق كل طبقات الصفحة القديمة */
+.lx-nav-bg{ z-index:80 !important; }
+.lx-nav{ z-index:81 !important; }
+/* صورة كارت الأمان: من غير إطار ولا ظل داخلي */
+.lx-safe-art{ border:0 !important; box-shadow:none !important; border-radius:0 20px 20px 0 !important; }
+/* كارت حالة الاشتراك */
+.lx-sub{ height:62px !important; display:flex !important; align-items:center !important; }
+.lx-sub-meta{ white-space:normal !important; line-height:1.25 !important; font-size:8.5px !important; }
+.lx-sub-name{ font-size:10.5px !important; }

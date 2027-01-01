@@ -4449,3 +4449,14 @@ body:has(.lx-sub-page), body:has(.lx-sub-page) .shell{
 .lx-kid-g{ font-size:10px !important; line-height:1.35 !important; margin-top:3px !important; overflow-wrap:anywhere !important; }
 .lx-kid-pill{ font-size:9.5px !important; padding:4px 11px !important; margin-top:7px !important; }
 .lx-kid-med{ flex:0 0 auto !important; }
+
+/* v172 · أبنائي: منع أي تجاوز للنص جوه الكارت ٧١.٥٪ على الشاشات الصغيرة */
+.lx-kid{ overflow:hidden !important; }
+.lx-kid-n, .lx-kid-g, .lx-kid-pill{ white-space:normal !important; max-width:100% !important; }
+.lx-kid-tx{ flex:1 1 auto !important; min-width:0 !important; }
+@media (max-width:400px){
+  .lx-kid-n{ font-size:13.5px !important; }
+  .lx-kid-g{ font-size:9px !important; }
+  .lx-kid-pill{ font-size:8.5px !important; padding:3px 9px !important; }
+  .lx-kid-med{ width:14vw !important; height:14vw !important; }
+}

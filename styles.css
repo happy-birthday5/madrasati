@@ -4229,3 +4229,33 @@ body{ overscroll-behavior-x:none !important; }
   .chat-wrap > .quick-chips{ flex-wrap:wrap !important; }
   .chat-wrap > .quick-chips > .chip{ flex:0 0 auto !important; }
 }
+
+/* ===== v156 · أبنائي: the name card as his mockup 27596 draws it — dark glass, gold frame, glow ===== */
+.lx-kids-list{ width:71.4% !important; margin:0 auto !important; gap:20px !important; }
+.lx-kid{
+  background:linear-gradient(158deg, rgba(38,58,94,.94) 0%, rgba(14,28,52,.97) 100%) !important;
+  border:1.5px solid rgba(244,214,138,.92) !important;
+  border-radius:15px !important;
+  box-shadow:0 0 0 1px rgba(255,240,200,.22) inset, 0 22px 44px -26px rgba(0,0,0,.7), 0 0 30px -8px rgba(240,208,122,.42) !important;
+  padding:14px 14px 12px !important;
+}
+.lx-kid-n{
+  font-size:clamp(16px,4.4vw,21px) !important; font-weight:900 !important; line-height:1.25 !important;
+  background:linear-gradient(180deg,#FFF3C8 0%,#F0D07A 45%,#C9A24A 100%) !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  -webkit-text-fill-color:transparent !important; color:#F0D07A !important;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));
+}
+.lx-kid-g{ color:rgba(255,253,248,.86) !important; font-size:12px !important; font-weight:800 !important; }
+.lx-kid-med{
+  background:radial-gradient(circle at 50% 35%, #1B2E52 0%, #0A1830 100%) !important;
+  border:2px solid rgba(244,214,138,.95) !important;
+  box-shadow:0 0 16px -3px rgba(240,208,122,.55) !important;
+}
+.lx-kid-med span{ color:#F5D98C !important; }
+.lx-kid-pill{
+  background:linear-gradient(135deg,#F6DE9B 0%,#E8C46A 50%,#C9A24A 100%) !important;
+  color:#16233D !important; font-weight:900 !important;
+  box-shadow:0 6px 14px -8px rgba(0,0,0,.8) !important;
+}
+.lx-kid-amt{ color:#F5D98C !important; font-weight:900 !important; }

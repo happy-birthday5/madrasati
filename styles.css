@@ -3131,3 +3131,52 @@ body.is-admin, .admin{ background-color:#F7F3EA !important;
   border-radius:16px !important; box-shadow:0 10px 20px -22px rgba(11,31,58,.5); }
 .admin .a-quick-i{ color:#B8862A; }
 .admin .a-quick-l{ color:#0E2342; font-weight:800; }
+/* ===== ضبط المقاسات على مقاسات المرجع (360px) ===== */
+/* الهيدر: ~42px */
+.lx-top{ padding:5px 12px calc(9px + env(safe-area-inset-top,0px)) !important; border-radius:0 0 20px 20px !important; }
+.lx-top-logo{ width:32px !important; height:32px !important; }
+.lx-top-name{ font-size:15px !important; }
+.lx-top-sub{ font-size:10.5px !important; margin-top:0 !important; }
+.lx-ico{ width:32px !important; height:32px !important; border-radius:11px !important; padding:7px !important; }
+.lx-ava{ width:34px !important; height:34px !important; font-size:13px !important; }
+/* كارت الأمان: ~121px */
+.lx-safe{ padding:12px !important; border-radius:20px !important; min-height:0 !important; }
+.lx-safe h3{ font-size:16px !important; margin:0 0 3px !important; }
+.lx-safe p{ font-size:10.5px !important; line-height:1.5 !important; }
+.lx-safe-shield{ width:44px !important; height:44px !important; padding:8px !important; }
+/* شبكة الخدمات: 130x120 بفواصل 14/12 وهوامش 40 */
+.lx-grid{ grid-template-columns:repeat(2, 130px) !important; gap:12px 14px !important; justify-content:center !important; }
+.lx-svc{ min-height:120px !important; padding:10px 8px !important; border-radius:16px !important; justify-content:center !important; }
+.lx-svc-i{ width:46px !important; height:46px !important; margin-bottom:6px !important; padding:0 !important; background-size:contain !important; background-repeat:no-repeat !important; background-position:center !important; }
+.lx-svc-t{ font-size:12.5px !important; line-height:1.25 !important; }
+.lx-svc-s{ font-size:10px !important; margin-top:2px !important; min-height:0 !important; line-height:1.35 !important; }
+.lx-sec-t{ font-size:13px !important; margin:10px 0 6px !important; }
+/* كارت حالة الاشتراك: ~62px */
+.lx-sub{ padding:9px 11px !important; border-radius:16px !important; }
+.lx-sub-top{ gap:8px !important; align-items:center !important; }
+.lx-sub-shield{ width:30px !important; height:30px !important; padding:5px !important; border-radius:10px !important; }
+.lx-sub-name{ font-size:12px !important; }
+.lx-sub-meta{ font-size:9.5px !important; margin-top:1px !important; }
+.lx-sub-amt{ font-size:17px !important; line-height:1 !important; }
+.lx-sub-amt small{ font-size:9px !important; }
+.lx-chip{ font-size:9.5px !important; padding:3px 7px !important; }
+.lx-sub-btn--sm{ width:24px !important; height:24px !important; min-width:24px !important; margin:0 !important; padding:5px !important; border-radius:8px !important; flex:none; }
+.lx-sub-btn--sm .lx-svg{ width:12px; height:12px; }
+/* شريط التنقل: خلفية معتمة أسفله فلا يظهر محتوى تحته */
+.lx-nav-bg{ position:fixed; left:0; right:0; bottom:0; height:calc(96px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(180deg, rgba(250,247,240,0) 0%, #F8F4EA 18%, #F6F1E6 100%); z-index:40; pointer-events:none; }
+.lx-nav{ z-index:41 !important; height:58px !important; padding:0 6px !important; }
+.lx-nav-b{ padding:4px 2px !important; }
+.lx-nav-i{ width:20px !important; height:20px !important; }
+.lx-nav-l{ font-size:9.5px !important; }
+/* لوحة التحكم: مربعات متساوية، كلها كريمي، 2x2، وشريط سفلي بمؤشر ذهبي */
+.admin .a-tiles{ grid-auto-rows:1fr !important; }
+.admin .a-tile{ min-height:92px !important; background:linear-gradient(180deg,#FFFDF8,#FCF7EC) !important;
+  border:1px solid rgba(230,194,90,.45) !important; }
+.admin .a-tile--gold{ background:linear-gradient(180deg,#FFFDF8,#FCF7EC) !important; border-color:rgba(230,194,90,.45) !important; }
+.admin .a-tile--gold .a-tile-v{ color:#0E2342 !important; }
+.admin .a-tile--gold .a-tile-l{ color:#8A7A56 !important; }
+.admin .a-tile--gold .a-tile-i{ color:#B8862A !important; }
+.admin .a-nav-b.on{ background:linear-gradient(180deg,#F7E7BE,#E6C25A) !important; color:#3a2a06 !important; border-radius:16px; }
+.admin .a-nav-b.on .a-nav-i{ color:#3a2a06 !important; }
+.admin .a-nav-b.on .a-nav-l{ color:#3a2a06 !important; font-weight:900; }

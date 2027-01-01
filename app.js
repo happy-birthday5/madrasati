@@ -1092,47 +1092,68 @@
     return '<div class="brand-mark">' + I.bus + '</div>';
   }
 
+  /* ---------- أيقونات دهبية بتدرّج (المرحلة ١) ---------- */
+  const LXI = (function () {
+    const g = '<defs><linearGradient id="lxg" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#B8860B"/><stop offset=".42" stop-color="#E6C25A"/>' +
+      '<stop offset=".7" stop-color="#F3D98B"/><stop offset="1" stop-color="#B8860B"/></linearGradient></defs>';
+    const w = inner => '<svg class="lx-svg" viewBox="0 0 24 24" aria-hidden="true">' + g + '<g fill="url(#lxg)">' + inner + '</g></svg>';
+    return {
+      home: w('<path d="M12 3 2.5 11h2.6v9.5h5.2v-5.6h3.4v5.6h5.2V11h2.6z"/>'),
+      chat: w('<path d="M12 3C6.9 3 3 6.3 3 10.4c0 2.3 1.2 4.3 3.2 5.7-.2 1.3-.8 2.5-1.7 3.5 1.9-.2 3.6-.9 4.9-1.9.8.2 1.7.3 2.6.3 5.1 0 9-3.3 9-7.4S17.1 3 12 3z"/>'),
+      kids: w('<path d="M8.6 11.2a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2zm7 0a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6zM2.5 20c0-3.2 2.7-5.6 6.1-5.6s6.1 2.4 6.1 5.6v.5H2.5zm13.2.5v-.5c0-1.6-.5-3-1.4-4.1.5-.1 1-.2 1.6-.2 3.1 0 5.6 2.2 5.6 5v.5h-5.8z"/>'),
+      card: w('<path d="M3 6.5h18c.8 0 1.5.7 1.5 1.5v1.6h-21V8c0-.8.7-1.5 1.5-1.5zM1.5 11.6h21V17c0 .8-.7 1.5-1.5 1.5H3c-.8 0-1.5-.7-1.5-1.5v-5.4zm3 3.4h5v1.6h-5z"/>'),
+      mega: w('<path d="M3 10.2v3.6c0 .6.5 1.1 1.1 1.1H6l6.6 3.8c.6.3 1.3-.1 1.3-.8V6.1c0-.7-.7-1.1-1.3-.8L6 9.1H4.1c-.6 0-1.1.5-1.1 1.1zm15.2 1.8c0-1.7-.9-3.2-2.3-4v8c1.4-.8 2.3-2.3 2.3-4zm1.7-8.1v1.8c2.3 1 3.9 3.3 3.9 6.3s-1.6 5.3-3.9 6.3v1.8c3.3-1.1 5.6-4.2 5.6-8.1s-2.3-7-5.6-8.1z"/>'),
+      user: w('<path d="M12 12.4a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4zm0 2c-4 0-7.2 2.4-7.2 5.4v.7h14.4v-.7c0-3-3.2-5.4-7.2-5.4z"/>'),
+      shield: w('<path d="M12 2 4 5.2v6.1c0 5 3.4 9.6 8 10.7 4.6-1.1 8-5.7 8-10.7V5.2z"/>'),
+      bell: w('<path d="M12 2.5a1.6 1.6 0 0 1 1.6 1.6v.5a6.2 6.2 0 0 1 4.6 6v3.2l1.6 2.6c.3.5-.1 1.2-.7 1.2H4.9c-.6 0-1-.7-.7-1.2l1.6-2.6v-3.2a6.2 6.2 0 0 1 4.6-6v-.5A1.6 1.6 0 0 1 12 2.5zm0 19.4a2.6 2.6 0 0 1-2.5-2h5a2.6 2.6 0 0 1-2.5 2z"/>'),
+      eye: '<svg class="lx-svg" viewBox="0 0 24 24"><path fill="currentColor" d="M12 5c-5 0-9.3 3.1-11 7 1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-2.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z"/></svg>',
+      eyeoff: '<svg class="lx-svg" viewBox="0 0 24 24"><path fill="currentColor" d="M2 4.3 3.4 3 21 20.6 19.6 22l-3.2-3.2A11 11 0 0 1 12 19C7 19 2.7 15.9 1 12a12.6 12.6 0 0 1 4-4.9L2 4.3zm10 4.2a4.5 4.5 0 0 1 4.5 4.5c0 .6-.1 1.1-.3 1.6l-5.8-5.8c.5-.2 1-.3 1.6-.3zM12 5c5 0 9.3 3.1 11 7a12.7 12.7 0 0 1-3.2 4.2l-2.4-2.4A6.9 6.9 0 0 0 6.2 8.7L4.1 6.6A13 13 0 0 1 12 5z"/></svg>'
+    };
+  })();
+
   /* ---------------- شاشة الدخول ---------------- */
   function renderLogin() {
     document.body.classList.remove('is-admin');
     const support = ((state.settings && state.settings.contact) || {}).phone || '';
+    const err = state.loginError || '';
+    const errIn = err ? ' lx-in--err' : '';
 
     appEl.innerHTML =
-      '<div class="login login--v5">' +
-        '<div class="login-art">' + LOGIN_ART + '</div>' +
-        '<div class="login-head">' +
-          '<h1>' + esc(APP) + '</h1>' +
-          '<p>توصيل الطلاب من وإلى المدرسة</p>' +
-        '</div>' +
-        '<form class="card login-card" id="loginForm" novalidate>' +
-          (state.loginError ? '<div class="notice notice--danger" style="margin-bottom:14px">' + I.alert + '<span>' + esc(state.loginError) + '</span></div>' : '') +
-          '<div class="field"><label for="pUser">رقم الهاتف أو البريد</label>' +
-            '<div class="input-ico">' + I.user +
-            '<input class="input" id="pUser" name="user" dir="ltr" autocomplete="username" placeholder="01xxxxxxxxx" enterkeyhint="next"></div></div>' +
-          '<div class="field"><label for="pCode">كود الدخول</label>' +
-            '<div class="input-ico">' + I.lock +
-            '<input class="input input--code" id="pCode" name="secret" type="password" autocomplete="current-password" maxlength="32" placeholder="••••••"></div></div>' +
-          '<button class="btn btn--primary btn--block" type="submit" id="loginBtn">' +
+      '<div class="lx-login">' +
+        '<div class="lx-medal"><img src="./logo-mark.png" alt="' + esc(APP) + '"></div>' +
+        '<div class="lx-brand">' + esc(APP) + '</div>' +
+        '<div class="lx-tag">Your Child, Safely to School</div>' +
+        '<div class="lx-rule"></div>' +
+        '<form class="lx-card" id="loginForm" novalidate>' +
+          '<h2>تسجيل الدخول</h2>' +
+          '<p class="lx-card-sub">مرحبًا، أدخل بياناتك للمتابعة بأمان</p>' +
+          '<div class="lx-field"><label for="pUser">رقم الهاتف أو البريد الإلكتروني</label>' +
+            '<div class="lx-in' + errIn + '"><span class="lx-in-i">' + I.user + '</span>' +
+              '<input id="pUser" name="user" dir="ltr" autocomplete="username" placeholder="01xxxxxxxxx أو example@email.com" enterkeyhint="next"></div></div>' +
+          '<div class="lx-field"><label for="pCode">كود الدخول</label>' +
+            '<div class="lx-in' + errIn + '"><span class="lx-in-i">' + I.lock + '</span>' +
+              '<input id="pCode" name="secret" type="password" autocomplete="current-password" maxlength="32" placeholder="••••••">' +
+              '<button class="lx-eye" type="button" data-act="pw-eye" aria-label="إظهار الكود">' + LXI.eye + '</button></div>' +
+            (err ? '<div class="lx-err">' + esc(err) + '</div>' : '') +
+          '</div>' +
+          '<button class="lx-btn" type="submit" id="loginBtn">' +
             (state.loginBusy ? 'لحظة…' : 'تسجيل الدخول') +
           '</button>' +
-          '<p class="hint hint--center">رقم الهاتف وكود الدخول بتاخدهم من إدارة الخدمة. الإدارة بتدخل من نفس الشاشة.</p>' +
+          (support ? '<a class="lx-help" href="tel:' + esc(support) + '">' + I.phone + '<span>تواصل مع الإدارة</span></a>' : '') +
         '</form>' +
         '<div id="installSlot">' + installCardHTML() + '</div>' +
-        '<div class="login-foot">' +
-          (support
-            ? '<a href="tel:' + esc(support) + '">' + I.phone + '<span>لأي استفسار تواصل مع الإدارة</span></a>'
-            : '<span class="login-foot-line">' + I.phone + '<span>لأي استفسار تواصل مع الإدارة</span></span>') +
-        '</div>' +
-        '<div class="foot">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.0') + '</div>' +
+        '<div class="lx-foot">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.0') + '</div>' +
       '</div>';
 
     const form = document.getElementById('loginForm');
     if (form) form.addEventListener('submit', onLoginSubmit);
     if (state.demo) {
       const hint = document.createElement('p');
-      hint.className = 'hint hint--center';
+      hint.className = 'lx-card-sub';
+      hint.style.marginTop = '10px';
       hint.textContent = 'وضع المعاينة: البيانات تجريبية ومش بتتحفظ.';
-      const card = document.querySelector('.login-card');
+      const card = document.querySelector('.lx-card');
       if (card) card.appendChild(hint);
     }
   }
@@ -2978,13 +2999,13 @@
 
     const green = state.parentTab === 'home' && !state.pview;
     appEl.innerHTML =
-      '<header class="topbar' + (green ? ' topbar--green' : '') + '"><div class="topbar-inner">' +
-        '<div class="avatar' + (green ? ' avatar--white' : '') + '">' + esc(initial(st.name)) + '</div>' +
-        '<div class="grow"><h1>' + esc(APP) + '</h1>' +
-          '<div class="sub nowrap">' + esc(st.name || '') + (st.parentName ? ' · ' + esc(st.parentName) : '') + '</div></div>' +
-        '<button class="icon-btn bell-btn' + (green ? ' icon-btn--light' : '') + '" data-act="pview" data-id="notif" title="الإشعارات">' + I.bell +
-          (unread ? '<span class="bell-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' +
-        '<button class="icon-btn' + (green ? ' icon-btn--light' : '') + '" data-act="signout" title="تسجيل الخروج">' + I.logout + '</button>' +
+      '<header class="lx-top"><div class="lx-top-in">' +
+        '<img class="lx-top-logo" src="./logo-mark.png" alt="">' +
+        '<div class="grow"><div class="lx-top-name">' + esc(APP) + '</div>' +
+          '<div class="lx-top-sub">ولي الأمر' + (st.name ? ' · ' + esc(String(st.name).split(' ')[0]) : '') + '</div></div>' +
+        '<button class="lx-ico" data-act="pview" data-id="notif" title="الإشعارات">' + I.bell +
+          (unread ? '<span class="lx-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' +
+        '<button class="lx-ava" data-act="ptab" data-id="me" title="حسابي">' + esc(initial(st.name)) + '</button>' +
       '</div></header>' +
       '<div class="shell shell--tabbar"><main>' + body + '</main></div>' +
       bottomNav(unread);
@@ -2997,17 +3018,18 @@
   }
 
   function bottomNav(unread) {
+    /* المرحلة ١: الرئيسية / المحادثات / حسابي — «أبنائي» بييجي في المرحلة ٢ مع شاشته،
+       و«الجروب» بقى خدمة في الرئيسية وشاشته زي ما هي. */
     const items = [
-      { id: 'home', label: 'الرئيسية', icon: I.home },
-      { id: 'group', label: 'الجروب', icon: I.megaphone, dot: unread > 0 },
-      { id: 'chat', label: 'المحادثات', icon: I.chat },
-      { id: 'me', label: 'حسابي', icon: I.user }
+      { id: 'home', label: 'الرئيسية', icon: LXI.home },
+      { id: 'chat', label: 'المحادثات', icon: LXI.chat },
+      { id: 'me', label: 'حسابي', icon: LXI.user }
     ];
-    return '<nav class="tabbar">' + items.map(t =>
-      '<button class="tabbar-btn' + (state.parentTab === t.id && !state.pview ? ' on' : '') +
+    return '<nav class="lx-nav">' + items.map(t =>
+      '<button class="lx-nav-b' + (state.parentTab === t.id && !state.pview ? ' on' : '') +
         '" data-act="ptab" data-id="' + t.id + '">' +
-        '<span class="tb-ico">' + t.icon + (t.dot ? '<span class="tb-dot"></span>' : '') + '</span>' +
-        '<span class="tb-lbl">' + t.label + '</span>' +
+        '<span class="lx-nav-i">' + t.icon + '</span>' +
+        '<span class="lx-nav-l">' + t.label + '</span>' +
       '</button>').join('') + '</nav>';
   }
 
@@ -3037,36 +3059,50 @@
       : '<div class="card empty"><div class="ico">' + I.megaphone + '</div><b>مفيش إعلانات لسه</b>' +
         '<p>أول ما الإدارة تنشر حاجة هتلاقيها هنا.</p></div>';
 
-    return '<div class="stack">' +
+    const subAmount = Number((((state.settings || {}).subscription) || {}).amount || 0);
+    const showAmount = amount != null ? amount : subAmount;
+    const lastAnnText = anns.length ? String(anns[0].text || '').replace(/\s+/g, ' ').slice(0, 42) : 'مفيش إعلانات لسه';
+    const svc = (act, id, icon, title, sub, badge) =>
+      '<button class="lx-svc" data-act="' + act + '" data-id="' + esc(id) + '">' +
+        (badge ? '<span class="lx-badge">' + (badge > 9 ? '9+' : badge) + '</span>' : '') +
+        '<span class="lx-svc-i">' + icon + '</span>' +
+        '<span class="lx-svc-t">' + esc(title) + '</span>' +
+        '<span class="lx-svc-s">' + esc(sub) + '</span>' +
+      '</button>';
+
+    return '<div class="lx-home">' +
       studentSwitcher() +
-      '<div class="hello-row">' +
-        '<div class="avatar avatar--lg">' + esc(initial(st.name)) + '</div>' +
-        '<div class="grow"><div class="hello-hi">أهلاً <b>' + esc(st.parentName || 'بيك') + '</b></div>' +
-          '<div class="hello-sub">ولي أمر الطالب ' + esc(st.name || '') + '</div></div>' +
-      '</div>' +
-
-      '<div class="card">' +
-        '<div class="row-top">' +
-          '<div class="card-title">' + I.megaphone + ' الإعلانات' + (annUnread ? ' <span class="badge">' + annUnread + '</span>' : '') + '</div>' +
-          (anns.length > 3 ? '<button class="btn btn--ghost btn--sm" data-act="ptab" data-id="group">كل الإعلانات</button>' : '') +
+      '<div class="lx-safe">' +
+        '<div class="lx-safe-in">' +
+          '<span class="lx-safe-shield">' + LXI.shield + '</span>' +
+          '<div><h3>أبناؤك في أمان مع ثروت كار</h3>' +
+            '<p>توصيل الطلاب من وإلى المدرسة بانتظام، ومتابعة من الإدارة في أي وقت.</p></div>' +
         '</div>' +
-        annHtml +
       '</div>' +
-
-      '<div class="card">' +
-        '<div class="card-title">' + I.cash + ' اشتراك ' + esc(monthLabel(cur)) + '</div>' +
-        '<div class="row">' +
-          '<div class="grow">' +
-            '<div class="code-big" style="font-size:22px">' + (paidNow ? 'مدفوع' : 'غير مدفوع') + '</div>' +
-            '<div class="sub">' + (pay && pay.at ? 'اتسجل ' + esc(fmtWhen(pay.at)) : (paidNow ? 'الشهر ده متسجل كمدفوع' : 'لسه متسجلش دفع للشهر ده')) +
-              (amount != null ? ' · ' + esc(String(amount)) + ' جنيه' : '') + '</div>' +
+      '<div class="lx-sec">' +
+        '<div class="lx-sec-t">الخدمات</div>' +
+        '<div class="lx-grid">' +
+          svc('ptab', 'chat', LXI.chat, 'المحادثات', chatUnread ? chatUnread + ' رسالة جديدة' : 'كلّم الإدارة', chatUnread) +
+          svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + (paidNow ? 'مدفوع' : 'غير مدفوع'), 0) +
+          svc('ptab', 'group', LXI.mega, 'الإعلانات', lastAnnText, annUnread) +
+        '</div>' +
+      '</div>' +
+      '<div class="lx-sec">' +
+        '<div class="lx-sec-t">حالة الاشتراك</div>' +
+        '<div class="lx-sub">' +
+          '<div class="lx-sub-top">' +
+            '<span class="lx-sub-shield">' + LXI.shield + '</span>' +
+            '<div class="grow"><div class="lx-sub-name">اشتراك ' + esc(monthLabel(cur)) + '</div>' +
+              '<div class="lx-sub-meta">' + (pay && pay.at ? 'اتسجل ' + esc(fmtWhen(pay.at)) : (paidNow ? 'الشهر ده متسجل كمدفوع' : 'لسه متسجلش دفع للشهر ده')) + '</div></div>' +
+            '<span class="lx-chip ' + (paidNow ? 'lx-chip--ok' : 'lx-chip--no') + '">' + (paidNow ? 'نشط' : 'غير مدفوع') + '</span>' +
           '</div>' +
-          '<button class="btn btn--ghost" data-act="pview" data-id="sub">التفاصيل</button>' +
+          '<div class="lx-sub-row">' +
+            '<div class="lx-sub-amt">' + esc(String(showAmount)) + ' <small>ج.م</small></div>' +
+            '<div class="grow" style="font-size:11.5px;color:rgba(255,255,255,.65);line-height:1.5">قيمة الاشتراك الشهري<br>من إعدادات الإدارة</div>' +
+          '</div>' +
+          '<button class="lx-sub-btn" data-act="pview" data-id="sub">تفاصيل الاشتراك والمدفوعات</button>' +
         '</div>' +
       '</div>' +
-
-      '<button class="btn btn--primary btn--block" data-act="ptab" data-id="chat">' +
-        I.chat + ' كلّم الإدارة' + (chatUnread ? ' (' + chatUnread + ')' : '') + '</button>' +
     '</div>';
   }
 
@@ -3936,6 +3972,16 @@
     const B = state.backend;
 
     /* الثيم: على الجهاز بس، وبيتطبق على طول من غير إعادة تحميل */
+    if (act === 'pw-eye') {
+      const inp = document.getElementById('pCode');
+      if (inp) {
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        el.innerHTML = show ? LXI.eyeoff : LXI.eye;
+        el.setAttribute('aria-label', show ? 'إخفاء الكود' : 'إظهار الكود');
+      }
+      return;
+    }
     if (act === 'theme-set') { setTheme(id); return; }
 
     if (act === 'bk-go' && BK) {

@@ -2448,7 +2448,8 @@
       const p = (s.payments || {})[mk];
       const amount = Number((p && p.amount != null ? p.amount : fee) || 0);
       const at = p && p.at ? fmtDay(p.at) : '';
-      return (amount ? amount.toLocaleString('en-US') + ' ج.م' : '') + (at ? ' · ' + at : '');
+      /* السعر بيتطبع مرة واحدة في السطر اللي تحت — هنا التاريخ بس */
+      return at ? at : '';
     };
     const rows = unpaid.concat(paid).sort((a, b) => 0).map(s => {
       const k = subStateOf(s, !!pendingReq(s.id));
@@ -2458,7 +2459,7 @@
         '<div class="grow"><div class="name nowrap">' + esc(s.name) + '</div>' +
           '<div class="sub nowrap">' + esc(payInfo(s) || s.parentName || storedParentName(s) || '—') + '</div>' +
           '<div class="sub nowrap">' + esc(feeOf(s)) + ' ج.م' +
-            (hasOwnFee(s) ? '' : ' · افتراضي') + '</div></div>' +
+            (hasOwnFee(s) ? '' : ' · افتراضي') + (s.paid ? '' : ' · مستحق') + '</div></div>' +
         '<span class="chip ' + meta.cls + '">' + esc(meta.label) + '</span>' +
         '<label class="switch"><input type="checkbox" data-act="pay-toggle" data-id="' + s.id + '"' + (s.paid ? ' checked' : '') + '><span></span></label>' +
       '</li>';

@@ -21,6 +21,7 @@
     bus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5V17"/><path d="M4 17h16"/><path d="M4 11h16"/><path d="M8 4v7"/><path d="M16 4v7"/><circle cx="7.5" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/></svg>',
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3 2.5-5.2 5.5-5.2s5.5 2.2 5.5 5.2"/><path d="M16.5 5.2a3 3 0 0 1 0 5.6"/><path d="M18 14.6c1.7.6 3 2.2 3 4.3"/></svg>',
     cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>',
+    renew: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.5V9h-4.5"/></svg>',
     megaphone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4a2 2 0 0 0 2 2h1l9 4V4l-9 4H6a2 2 0 0 0-2 2z"/><path d="M19 9a3.5 3.5 0 0 1 0 6"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12c0 4.1-3.8 7.4-8.5 7.4-1 0-2-.15-2.9-.42L4 20.5l1.3-3.6C4.2 15.6 3.5 13.9 3.5 12 3.5 7.9 7.3 4.6 12 4.6s8.5 3.3 8.5 7.4z"/></svg>',
     logout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H15"/><path d="M18.5 12H10"/><path d="M15.5 8.5 19 12l-3.5 3.5"/></svg>',
@@ -3371,11 +3372,8 @@
         '<div class="lx-kid-top">' +
           '<span class="lx-kid-med"><span>' + esc(initial(s.name)) + '</span></span>' +
           '<div class="grow lx-kid-tx"><div class="lx-kid-n">' + esc(s.name || '') + '</div>' +
-            '<div class="lx-kid-g">' + (line || 'بيانات الطالب من الإدارة') + '</div></div>' +
-        '</div>' +
-        '<div class="lx-kid-foot">' +
-          '<span class="lx-kid-pill">' + (active ? 'مفعل' : 'موقوف') + ' • ' + esc(SUB_STATES[kState].label) + '</span>' +
-          '<span class="lx-kid-amt">' + esc(feeOf(s)) + ' ج.م</span>' +
+            '<div class="lx-kid-g">' + (line || 'بيانات الطالب من الإدارة') + '</div>' +
+            '<span class="lx-kid-pill">' + (active ? 'مفعل' : 'موقوف') + ' • ' + esc(SUB_STATES[kState].label) + '</span></div>' +
         '</div>' +
         (on ? '' : '<button class="lx-kid-btn" type="button" data-act="pick-student" data-id="' + esc(id) + '">تحويل لهذا الطالب</button>') +
       '</div>';
@@ -3406,6 +3404,19 @@
     const renew = renewAt(sub);
     const history = Object.keys(st.payments || {}).map(k => Object.assign({ key: k }, st.payments[k]))
       .sort((a, b) => String(b.key).localeCompare(String(a.key)));
+    /* رقم فاتورة ثابت لكل دفعة: ترتيب الدفعات بالتاريخ تصاعديًا -> TRW-0001، TRW-0002 … */
+    const payAsc = Object.keys(st.payments || {}).map(k => Object.assign({ key: k }, st.payments[k]))
+      .sort((a, b) => String(a.key).localeCompare(String(b.key)));
+    const invoiceOf = {};
+    payAsc.forEach((p, i) => { invoiceOf[p.key] = 'TRW-' + String(i + 1).padStart(4, '0'); });
+    const lastPaid = payAsc.filter(p => p && p.paid).pop() || null;
+    const kidCount = Object.keys(state.studentsMap || {}).length;
+    const SIC = {
+      info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11.2v5.2"/><circle cx="12" cy="7.9" r="1.1" fill="currentColor" stroke="none"/></svg>',
+      doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="18" rx="2.4"/><path d="M8.4 8h7.2M8.4 12h7.2M8.4 16h4.4"/></svg>',
+      people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9.2" cy="8.4" r="3"/><circle cx="16.8" cy="9.4" r="2.2"/><path d="M3.6 19c.6-3.2 2.9-5 5.6-5s5 1.8 5.6 5"/><path d="M15.9 14.2c2.1.3 3.5 1.9 4 4.2"/></svg>',
+      money: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.6" y="6.6" width="18.8" height="10.8" rx="2.2"/><circle cx="12" cy="12" r="2.5"/></svg>'
+    };
 
     const daysLeft = daysToRenew(sub);
     /* الرقم الكبير على بطاقة الاشتراك: للشهر غير المدفوع يعرض المتبقي للسداد وميعاده،
@@ -3435,6 +3446,21 @@
           '<div class="lx-mcard-days">' + daysBlock + '</div>' +
           '<div class="lx-mcard-exp"><span>تاريخ الانتهاء</span><b>' + esc(fmtDay(renew.getTime())) + '</b></div>' +
         '</div>' +
+      '</div>' +
+      '<div class="card lx-sdet">' +
+        '<div class="lx-sdet-h"><span class="lx-sdet-i">' + SIC.info + '</span><h3>تفاصيل الاشتراك:</h3></div>' +
+        '<div class="lx-sdet-r"><span class="lx-sdet-k">نوع الاشتراك:</span><span class="lx-sdet-ic">' + SIC.doc + '</span>' +
+          '<b class="lx-sdet-v">' + esc((sub && (sub.plan || sub.name)) || 'الاشتراك الشهري') + '</b></div>' +
+        '<div class="lx-sdet-r"><span class="lx-sdet-k">عدد الأبناء:</span><span class="lx-sdet-ic">' + SIC.people + '</span>' +
+          '<b class="lx-sdet-v">' + esc(String(kidCount)) + ' أبناء</b></div>' +
+        '<div class="lx-sdet-r"><span class="lx-sdet-k">المبلغ المدفوع:</span><span class="lx-sdet-ic">' + SIC.money + '</span>' +
+          '<b class="lx-sdet-v">' + (lastPaid ? esc(String(lastPaid.amount || feeOf(st))) + ' ج.م' : 'لسه متسددش') + '</b>' +
+          (lastPaid && (lastPaid.at || st.paidAt)
+            ? '<span class="lx-sdet-sub">تم السداد في ' + esc(fmtDay(lastPaid.at || st.paidAt)) + '</span>' : '') + '</div>' +
+        (lastPaid
+          ? '<div class="lx-sdet-f">مدفوع بتاريخ ' + esc(fmtDay(lastPaid.at || st.paidAt)) +
+            ' • فاتورة #' + esc(invoiceOf[lastPaid.key]) + '</div>'
+          : '<div class="lx-sdet-f">مفيش دفعات مسجلة لحد الآن</div>') +
       '</div>' +
       '<div class="card">' +
         '<div class="row"><div class="grow"><div class="name">حالة الاشتراك</div>' +
@@ -3488,16 +3514,21 @@
             '<p class="hint">الإضافات والخصومات منفصلة عن الاشتراك الشهري.</p>' +
           '</div>'
         : '') +
-      '<div class="card">' +
+      '<div class="card" id="lx-hist">' +
         '<div class="card-title">سجل المدفوعات</div>' +
         (history.length
           ? '<ul class="plain-list">' + history.map(h =>
               '<li><span class="grow">' + esc(monthLabel(h.key)) + '</span>' +
-                '<span class="sub">' + (h.amount ? esc(h.amount) + ' ج.م · ' : '') + esc(h.at ? fmtDay(h.at) : '') + '</span>' +
+                '<span class="sub">' + (h.amount ? esc(h.amount) + ' ج.م · ' : '') + esc(h.at ? fmtDay(h.at) : '') +
+                  (invoiceOf[h.key] ? ' · فاتورة #' + esc(invoiceOf[h.key]) : '') + '</span>' +
                 '<span class="chip ' + (h.paid ? 'chip--ok' : 'chip--warn') + '">' + (h.paid ? 'مدفوع' : 'غير مدفوع') + '</span></li>').join('') + '</ul>'
           : '<p class="hint">مفيش سجل مدفوعات لسه.</p>') +
       '</div>' +
       '<p class="hint">لو دفعت، ابعت الدفعة من الزرار فوق وأرفق صورة الإثبات لو عندك.</p>' +
+      '<div class="lx-sub-acts">' +
+        '<button class="lx-sub-b lx-sub-b--navy" type="button" data-act="lx-hist">' + SIC.doc + ' عرض الفواتير السابقة</button>' +
+        '<button class="lx-sub-b lx-sub-b--gold" type="button" data-act="pay-new">' + I.renew + ' طلب تجديد الاشتراك</button>' +
+      '</div>' +
     '</div>';
   }
 
@@ -3748,8 +3779,10 @@
           '<input class="input" name="name" placeholder="الاسم الثلاثي" maxlength="80" required></div>' +
         '<div class="field"><label>رقم هاتف ولي الأمر</label>' +
           '<input class="input" name="phone" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
-        '<div class="field"><label>الصف / المدرسة <span class="muted">(اختياري)</span></label>' +
+        '<div class="field"><label>الصف <span class="muted">(اختياري)</span></label>' +
           '<input class="input" name="grade" placeholder="مثال: الثالث الابتدائي" maxlength="60"></div>' +
+        '<div class="field"><label>المدرسة <span class="muted">(اختياري)</span></label>' +
+          '<input class="input" name="school" placeholder="مثال: المدرسة الأهلية للبنين" maxlength="80"></div>' +
         '<div class="field"><label>كود دخول ولي الأمر</label>' +
           '<div style="display:flex;gap:8px;align-items:stretch">' +
             '<input class="input input--code" name="code" value="' + esc(code) + '" maxlength="10" inputmode="numeric">' +
@@ -3774,6 +3807,7 @@
       name: String(form.name.value || '').trim(),
       phone: String(form.phone.value || '').trim(),
       grade: String(form.grade.value || '').trim(),
+      school: String((form.school && form.school.value) || '').trim(),
       code: String(form.code.value || '').trim()
     };
     if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
@@ -4047,8 +4081,10 @@
         '<div class="field"><label>رقم هاتف ولي الأمر</label>' +
           '<input class="input" id="famPhone" name="parentPhone" dir="ltr" inputmode="tel" value="' + esc(editing ? (st.parentPhone || st.family || '') : '') + '" placeholder="01xxxxxxxxx">' +
           '<div class="fam-note" id="famNote"></div></div>' +
-        '<div class="field"><label>الصف / المدرسة <span class="muted">(اختياري)</span></label>' +
+        '<div class="field"><label>الصف <span class="muted">(اختياري)</span></label>' +
           '<input class="input" name="grade" value="' + esc(editing ? st.grade || '' : '') + '" placeholder="مثال: الثالث الابتدائي"></div>' +
+        '<div class="field"><label>المدرسة <span class="muted">(اختياري)</span></label>' +
+          '<input class="input" name="school" value="' + esc(editing ? st.school || '' : '') + '" placeholder="مثال: المدرسة الأهلية للبنين"></div>' +
         '<div class="field"><label>كود الدخول</label>' +
           '<div style="display:flex;gap:8px;align-items:stretch">' +
             '<input class="input input--code" name="code" value="' + esc(code) + '" maxlength="10" inputmode="numeric"' + (editing ? '' : '') + '>' +
@@ -4092,6 +4128,7 @@
       parentName: form.parentName.value.trim(),
       parentPhone: form.parentPhone.value.trim(),
       grade: form.grade.value.trim(),
+      school: String((form.school && form.school.value) || '').trim(),
       code: form.code.value.trim()
     };
     /* v106: the switch is not a record field any more. It reflects the month state and, when it changes,
@@ -4363,6 +4400,11 @@
     if (act === 'pay-seg') { state.paySeg = id; state.ledgerFam = null; render(); return; }
     if (act === 'ledger-fam') { state.ledgerFam = id || null; render(); return; }
     if (act === 'ledger-back') { state.ledgerFam = null; render(); return; }
+    if (act === 'lx-hist') {
+      const el = document.getElementById('lx-hist');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (act === 'pay-new') { state.pendingProof = null; openPaySheet(); return; }
     if (act === 'clear-proof') { state.pendingProof = null; render(); return; }
     if (act === 'pay-approve') {

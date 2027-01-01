@@ -644,6 +644,7 @@
       const name = String((input && input.name) || '').trim();
       const key = normPhone(input && input.phone);
       const grade = String((input && input.grade) || '').trim();
+      const school = String((input && input.school) || '').trim();
       if (!name) throw new Error('NAME_REQUIRED');
       if (!key || key.length < 8) throw new Error('PHONE_REQUIRED');
 
@@ -671,6 +672,7 @@
         name: name.slice(0, 80),
         phone: key,
         grade: grade.slice(0, 60),
+        school: school.slice(0, 80),
         by: this._uid(),
         byName: String((this.auth && this.auth.currentUser && this.auth.currentUser.displayName) || '').slice(0, 60),
         at: Date.now(),
@@ -738,6 +740,7 @@
         phone: key,
         family: key,
         grade: String(req.grade || '').slice(0, 60),
+        school: String(req.school || '').slice(0, 80),
         paid: false,
         paidAt: null,
         active: true,
@@ -794,6 +797,7 @@
       const out = {
         name: String(st.name || '').slice(0, 80),
         grade: String(st.grade || '').slice(0, 60),
+        school: String(st.school || '').slice(0, 80),
         paid: !!st.paid,
         paidAt: st.paidAt || null,
         active: st.active !== false,
@@ -872,6 +876,7 @@
         phone: key,
         family: key,
         grade: String(input.grade || '').trim(),
+        school: String(input.school || '').trim(),
         paid: !!input.paid,
         paidAt: input.paid ? now : null,
         active: true,
@@ -980,6 +985,7 @@
           parentName: String((st && st.parentName) || ''),
           parentPhone: String((st && st.parentPhone) || ''),
           grade: String((st && st.grade) || ''),
+          school: String((st && st.school) || ''),
           fee: (st && st.fee != null) ? st.fee : null,
           archivedAt: now,
           archivedBy: this._uid(),

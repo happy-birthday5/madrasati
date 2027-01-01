@@ -4194,3 +4194,6 @@ body{ overscroll-behavior-x:none !important; }
 
 /* ===== v144 · الرئيسية: title 13.5px max so the long title never clips in his box ===== */
 .lx-svc-t{ font-size:clamp(10.5px, 3.15vw, 13.5px) !important; }
+
+/* ===== v145 · الرئيسية: the long title fits inside his card at 360 as well ===== */
+@media (max-width:400px){ .lx-svc-t{ font-size:10.6px !important; } }

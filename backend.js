@@ -488,13 +488,13 @@
     }
 
     async savePushToken(scope, sub, slot) {
-      if (!scope || !sub || !sub.endpoint) throw new Error('NOT_FOUND');
+      if (!scope || !sub || (!sub.endpoint && !sub.fcm)) throw new Error('NOT_FOUND');
       /* خانة الجهاز 1..5: القواعد بتمنع أكتر من كده، والكتابة إنشاء أو مسح بس */
       const tid = String(slot || '1');
       if (!/^[1-5]$/.test(tid)) throw new Error('BAD_SLOT');
       const keys = sub.keys || {};
       await this.db.ref('tokens/' + scope + '/' + tid).set({
-        endpoint: String(sub.endpoint).slice(0, 500),
+        endpoint: sub.fcm ? ('fcm:' + String(sub.fcm)).slice(0, 500) : String(sub.endpoint).slice(0, 500),
         keys: {
           p256dh: String(keys.p256dh || '').slice(0, 200),
           auth: String(keys.auth || '').slice(0, 100)

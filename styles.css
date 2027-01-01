@@ -3317,3 +3317,27 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 .lx-safe::before{ background:linear-gradient(90deg,rgba(9,24,45,.96) 0%,rgba(9,24,45,.9) 45%,rgba(9,24,45,.5) 72%,rgba(9,24,45,0) 92%) !important; }
 .lx-safe-in{ padding:0 118px 0 0 !important; }
 .lx-safe-tx{ text-align:right !important; }
+
+/* ===== SUB PAGE FINISH — ref 27597 ===== */
+.lx-sub-page{ background:#F2ECE2 url("./ref-marble.jpg") center top/cover no-repeat; }
+.lx-sub-page::before{ opacity:.45; }
+.lx-sub-page .card{ background:#FBF7EE; border:1px solid rgba(201,164,74,.30); border-radius:15px;
+  box-shadow:0 16px 30px -26px rgba(120,90,30,.55); }
+.lx-sub-page .card .row{ border-bottom:1px solid rgba(201,164,74,.22); }
+.lx-sub-page .card-title{ padding-bottom:8px; border-bottom:1px solid rgba(201,164,74,.35); }
+.lx-sub-page .sub-line{ padding-block:7px; border-bottom:1px solid rgba(201,164,74,.22); }
+.lx-sub-page .sub-line:last-of-type{ border-bottom:0; }
+.lx-sub-page .sub-line::before{ content:""; display:inline-block; width:5px; height:5px; margin-inline-end:7px;
+  background:linear-gradient(135deg,#F0D68C,#C9A44A); transform:rotate(45deg); vertical-align:middle; }
+.lx-sub-page .btn--primary{ background:linear-gradient(160deg,#F7E3A6 0%,#E6C25A 45%,#C9A44A 100%);
+  color:#0E2342; border:1px solid rgba(201,164,74,.9);
+  box-shadow:0 16px 30px -20px rgba(160,120,30,.85); }
+.lx-mcard{ border-radius:18px; }
+.lx-mcard-corner{ width:30px; height:30px; border:0; border-radius:0; opacity:.92;
+  background:url("./ref-corner-orn.png") center/contain no-repeat; }
+.lx-mcard-corner.tl{ top:5px; inset-inline-start:5px; }
+.lx-mcard-corner.br{ bottom:5px; inset-inline-end:5px; transform:rotate(180deg); }
+.lx-mcard::before{ content:""; position:absolute; top:5px; inset-inline-end:5px; width:30px; height:30px; opacity:.92;
+  background:url("./ref-corner-orn.png") center/contain no-repeat; transform:scaleX(-1); }
+.lx-mcard::after{ content:""; position:absolute; bottom:5px; inset-inline-start:5px; width:30px; height:30px; opacity:.92;
+  background:url("./ref-corner-orn.png") center/contain no-repeat; transform:scaleY(-1); }

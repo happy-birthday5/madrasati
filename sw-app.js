@@ -3,7 +3,7 @@
    ملاحظة مهمة: مش بنلمس أي طلب رايح لـ Firebase (قاعدة البيانات أو الدخول)
    عشان مانخزّنش بيانات حساسة ولا نكسر التحديث اللحظي. */
 
-const CACHE = 'madrasati-v75';
+const CACHE = 'madrasati-v76';
 
 const SHELL = [
   './',
@@ -22,6 +22,8 @@ const SHELL = [
   './luxe-laurel.png',
   './luxe-crest.png',
   './luxe-corner.png',
+  './ref-marble.jpg',
+  './ref-corner-orn.png',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png'

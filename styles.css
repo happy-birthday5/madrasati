@@ -4349,3 +4349,10 @@ body{ overscroll-behavior-x:none !important; }
 .lx-sub-page .plain-list .sub{ color:#7C8798 !important; font-weight:600 !important; }
 .lx-sub-page .card .hint{ color:#8A93A2 !important; font-size:11.5px !important; }
 .lx-sub-page .card .row + .sub-line, .lx-sub-page .card .card-title + .plain-list li:first-child{ border-top:1px solid rgba(201,162,74,.30) !important; }
+
+/* v167 · الاشتراك: عنوان الكارت بخط دهبي تحت العنوان زي صورته */
+.lx-sub-page .card > .row:first-child .name{
+  display:block !important; width:-moz-fit-content !important; width:fit-content !important;
+  margin:0 auto 2px 0 !important; padding:0 0 5px !important;
+  border-bottom:2px solid #C9A24A !important; font-size:15px !important;
+}

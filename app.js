@@ -1870,6 +1870,7 @@
     const students = coll(state.students);
     const pm = paidMonth();
     const unread = adminUnread();
+    const pendN = students.filter(x => monthStateOf(x, x.id) === 'pending').length;
 
     const tile = (icon, value, label, tone, act, id) =>
       '<button type="button" class="a-tile' + (tone ? ' a-tile--' + tone : '') + '"' +
@@ -1895,6 +1896,7 @@
         tile(I.cash, pm.count, 'مدفوعات هذا الشهر', 'gold', 'tab', 'payments') +
         tile(I.users, students.length, 'إجمالي الطلاب', '', 'tab', 'students') +
         tile(I.cash, students.filter(x => monthStateOf(x, x.id) === 'unpaid').length, 'لم يُدفع هذا الشهر', '', 'tab', 'payments') +
+        (pendN ? tile(I.clock, pendN, 'قيد المراجعة', '', 'tab', 'payments') : '') +
         (state.isSuper ? '' : tile(I.chat, unread, 'رسائل جديدة', '', 'tab', 'chats')) +
       '</div>' +
       '<div class="a-sec-t">أقسام سريعة</div>' +

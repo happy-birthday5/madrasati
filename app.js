@@ -3055,7 +3055,8 @@
 
   function daysToRenew(sub) {
     try {
-      const r = nextRenewal((sub && sub.renewalDay) || 1);
+      let r = nextRenewal((sub && sub.renewalDay) || 1);
+      if (r.getTime() <= Date.now() + 3600000) { r = new Date(r.getTime()); r.setMonth(r.getMonth() + 1); }
       return Math.max(0, Math.ceil((r.getTime() - Date.now()) / 86400000));
     } catch (e) { return 0; }
   }

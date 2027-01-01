@@ -3352,3 +3352,26 @@ body:has(.lx-home), body:has(.lx-kids){ background:#F6F1E6 !important; }
 
 /* ===== ترويسة المرجع 27594: الشعار يسار، الحساب يمين ===== */
 .lx-top-in{ flex-direction:row-reverse !important; }
+
+/* ===== ADMIN SHELL → هوية واجهة ولي الأمر (كريمي + كحلي + ذهبي) ===== */
+.admin{ --nav-bg:rgba(251,247,238,.98); --nav-line:rgba(201,164,74,.35); }
+.admin .a-nav{ background:rgba(251,247,238,.98); border-top:1px solid rgba(201,164,74,.35);
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  box-shadow:0 -12px 26px -22px rgba(120,90,30,.55); }
+.admin .a-nav-b{ color:#6B6252; border-radius:16px; }
+.admin .a-nav-b.on{ color:#0E2342;
+  background:linear-gradient(160deg,#F7E3A6 0%,#E6C25A 55%,#C9A44A 100%);
+  box-shadow:0 10px 20px -16px rgba(160,120,30,.85); }
+.admin .a-nav-b.on .a-nav-i{ filter:none; }
+.admin .a-head{ margin:6px 8px 0; border-radius:15px; border:1px solid rgba(230,194,90,.45);
+  padding:8px 10px; box-shadow:0 14px 30px -24px rgba(11,31,58,.9); }
+.admin .a-tile, .admin .a-quick, .admin .a-hello{ border:1px solid rgba(201,164,74,.32);
+  background:linear-gradient(180deg,#FFFDF8 0%,#FBF7EE 100%); border-radius:15px; }
+.admin .a-tile--gold{ background:linear-gradient(180deg,#FFFDF8 0%,#FBF7EE 100%);
+  border-color:rgba(201,164,74,.32); }
+.admin .a-tile-v, .admin .a-tile--gold .a-tile-v{ color:#0E2342; }
+.admin .a-tile-l, .admin .a-quick-l{ color:#6B6252; }
+.admin .a-tile-i{ color:#B8862A; }
+/* شبكة ثلاث خانات: التالتة تاخد العرض كله بدل ما تبان ناقصة */
+.admin .a-tiles > .a-tile:nth-child(3):last-child{ grid-column:1 / -1; }
+.admin .a-quicks > .a-quick:nth-child(3):last-child{ grid-column:1 / -1; }

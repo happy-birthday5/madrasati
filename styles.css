@@ -3558,3 +3558,16 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .admin .a-chips::-webkit-scrollbar{ display:none; height:0; }
 .admin .a-chips .a-chip{ flex:0 0 auto !important; white-space:nowrap !important;
   padding:6px 10px !important; font-size:12px !important; }
+
+/* v107: the four sub-tabs fit at 430 with the count badges on; below that the row scrolls
+   and the active chip is scrolled fully into view, so no chip is ever cut mid-word. */
+.admin .a-chips{ flex-wrap:nowrap !important; overflow-x:auto !important; gap:6px !important;
+  padding:0 2px 3px !important; scrollbar-width:none; -ms-overflow-style:none; scroll-padding-inline:8px; }
+.admin .a-chips::-webkit-scrollbar{ display:none; height:0; }
+.admin .a-chips .a-chip{ flex:0 0 auto !important; white-space:nowrap !important;
+  padding:5px 9px !important; font-size:11.5px !important; line-height:1.5 !important;
+  display:inline-flex !important; align-items:center !important; gap:3px !important; }
+.admin .a-chips .a-chip-l{ display:inline-block; }
+.admin .a-chips .a-chip-n{ font-size:9.5px !important; font-weight:900 !important; line-height:1 !important;
+  padding:2px 4px !important; border-radius:999px !important; background:rgba(0,0,0,.10) !important;
+  color:inherit !important; margin-inline-start:1px !important; }

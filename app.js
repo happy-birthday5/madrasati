@@ -1359,6 +1359,11 @@
         adminNav() +
       '</div>';
 
+    /* v107: a sub-tab row that has to scroll must still show the active chip whole, never half off the edge */
+    const chipBar = document.querySelector('.admin .a-chips');
+    const chipOn = chipBar && chipBar.querySelector('.a-chip.on');
+    if (chipOn) { try { chipOn.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {} }
+
     if (state.tab === 'chats' && state.openGroup) { hydrateGroupImages(); scrollBottom(); }
     if (state.tab === 'chats' && state.openChat) {
       const fam = state.openChat;
@@ -1986,8 +1991,11 @@
   function viewPayments() {
     const seg = state.paySeg || 'subs';
     const pendingCount = coll(state.payReq).reduce((n, box) => n + reqList(box).filter(r => r.status === 'pending' && reqLive(r)).length, 0);
-    const chip = (id, label) =>
-      '<button class="a-chip' + (seg === id ? ' on' : '') + '" data-act="pay-seg" data-id="' + id + '">' + label + '</button>';
+    const chip = (id, label, count) =>
+      '<button class="a-chip' + (seg === id ? ' on' : '') + '" data-act="pay-seg" data-id="' + id + '">' +
+        '<span class="a-chip-l">' + label + '</span>' +
+        (count ? '<span class="a-chip-n">' + count + '</span>' : '') +
+      '</button>';
     const body = seg === 'req' ? viewPayReqQueue()
       : seg === 'ledger' ? viewPayLedger()
       : seg === 'stats' ? viewPayStats()
@@ -1995,7 +2003,7 @@
     return '<div class="stack">' +
       '<div class="a-chips">' +
         chip('subs', 'الاشتراكات') +
-        chip('req', 'طلبات الدفع' + (pendingCount ? ' (' + pendingCount + ')' : '')) +
+        chip('req', 'طلبات الدفع', pendingCount) +
         chip('ledger', 'إضافات وخصومات') +
         chip('stats', 'الإحصائيات') +
       '</div>' +
@@ -2255,9 +2263,10 @@
     let collected = 0, paidCount = 0, lateCount = 0, pendCount = 0;
     all.forEach(st => {
       const pay = (st.payments || {})[cur];
-      if (currentMonthPaid(st)) { paidCount++; collected += Number((pay && pay.amount) || feeOf(st)); }
-      else if (pendingReq(st.id)) pendCount++;
-      else if (new Date().getDate() > PAY_LAST_DAY) lateCount++;
+      const k = monthStateOf(st, st.id);
+      if (k === 'paid') { paidCount++; collected += Number((pay && pay.amount) || feeOf(st)); }
+      else if (k === 'pending') pendCount++;
+      else if (k === 'late') lateCount++;
     });
     /* نفس الحساب اللي شاشة الدفتر بتستخدمه — مصدر واحد للأرقام */
     const ledgerList = [];

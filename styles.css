@@ -3226,3 +3226,16 @@ body:has(.lx-home) .lx-home{ min-height:calc(100vh + 60px) !important; }
 /* ميدالية أبنائي: حرف حي في وسط إطار الغار */
 .lx-kid-med{ position:relative; }
 .lx-kid-med span{ font-size:17px !important; color:#F7E7A8 !important; position:relative; z-index:2; }
+/* رأس أقصر ليطابق المرجع (~42px) */
+.lx-top{ padding:3px 12px 3px !important; }
+.lx-top-logo{ height:26px !important; }
+/* خط العرض العربي (Amiri) للعناوين الحية */
+.lx-sec-t{ font-family:'Amiri',Georgia,serif !important; font-size:16px !important; font-weight:700 !important; }
+.lx-safe-tx h3{ font-family:'Amiri',Georgia,serif !important; font-weight:700 !important; }
+.lx-kid-n{ font-family:'Amiri',Georgia,serif !important; font-size:15px !important; }
+.a-hello-hi{ font-family:'Amiri',Georgia,serif !important; font-size:17px !important; }
+/* صف بطاقة الاشتراك: لا تراكب */
+.lx-sub-top{ display:flex !important; align-items:center !important; gap:7px !important; }
+.lx-sub-name{ font-size:12.5px !important; white-space:nowrap !important; line-height:1.3 !important; }
+.lx-sub-meta{ font-size:10px !important; white-space:nowrap !important; line-height:1.35 !important; }
+.lx-sub-amt{ flex:0 0 auto !important; font-size:14px !important; white-space:nowrap !important; }

@@ -3094,12 +3094,12 @@ html[data-theme="blue"] .admin{
 .lx-mcard-badge .lx-svg{ display:inline-block; }
 .lx-mcard-badge b{ margin-top:2px; font-size:11px; }
 /* ===== سكين لوحة التحكم بنفس روح التصميم ===== */
-body.is-admin, .admin{ background:#F7F3EA !important; }
-body.is-admin::before{ content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
-  background:
+body.is-admin, .admin{ background-color:#F7F3EA !important;
+  background-image:
     radial-gradient(120% 60% at 50% -10%, rgba(230,194,90,.14), transparent 60%),
     radial-gradient(80% 50% at 100% 100%, rgba(14,35,66,.06), transparent 60%),
-    linear-gradient(180deg,#FBF8F1 0%,#F4EFE4 100%); }
+    linear-gradient(180deg,#FBF8F1 0%,#F4EFE4 100%) !important;
+  background-attachment:fixed; }
 .admin .a-head{ position:relative; background:linear-gradient(160deg,#1B3A63 0%,#0E2342 70%,#0A1B33 100%) !important;
   color:#F7F0E1 !important; border-radius:0 0 24px 24px; border-bottom:1px solid rgba(230,194,90,.55);
   box-shadow:0 16px 30px -26px rgba(11,31,58,.9); }

@@ -3530,3 +3530,8 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .row--pay .switch{ order:2 !important; }
 .row--pay .sub{ white-space:normal !important; overflow:visible !important; text-overflow:clip !important;
   line-height:1.35 !important; font-size:11.5px !important; }
+
+/* v99: the fixed «إضافة طالب جديد» bar no longer sits on the last student row —
+   the list keeps its padding and an explicit spacer ends the page below the bar */
+.a-fixed-gap{ height:96px; flex:none; }
+.admin .a-list{ padding-bottom:170px !important; }

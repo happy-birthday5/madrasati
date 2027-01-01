@@ -1496,6 +1496,7 @@
         : '<div class="a-empty">' + I.users + '<b>' + (state.q ? 'مفيش نتايج للبحث' : 'مفيش طلاب لسه') + '</b>' +
             '<p>' + (state.q ? 'جرب اسم تاني أو امسح البحث.' : 'ابدأ بإضافة أول طالب.') + '</p></div>') +
       '<button class="a-btn a-btn--gold a-btn--fixed" data-act="student-add">' + I.plus + ' إضافة طالب جديد</button>' +
+      '<div class="a-fixed-gap" aria-hidden="true"></div>' +
     '</div>';
   }
 

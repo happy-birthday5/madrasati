@@ -4222,3 +4222,9 @@ body{ overscroll-behavior-x:none !important; }
 
 /* ===== v152 · chips keep their natural width and scroll sideways instead of clipping their label ===== */
 .chat-wrap > .quick-chips > .chip{ flex:0 0 auto !important; white-space:nowrap !important; }
+
+/* ===== v153 · narrow screens: chip rows wrap instead of running off the left edge ===== */
+@media (max-width:399px){
+  .chat-wrap > .quick-chips{ flex-wrap:wrap !important; }
+  .chat-wrap > .quick-chips > .chip{ flex:0 0 auto !important; }
+}

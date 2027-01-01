@@ -3194,3 +3194,9 @@ body.is-admin, .admin{ background-color:#F7F3EA !important;
 .lx-sub-name{ font-size:11px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lx-sub-meta{ font-size:9px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lx-sub .grow{ min-width:0; }
+.lx-sub-top{ flex-wrap:nowrap !important; gap:6px !important; }
+.lx-sub-amt{ flex:0 0 auto !important; }
+.lx-sub .lx-chip{ flex:0 0 auto !important; }
+.lx-sub-btn--sm{ order:9; }
+.lx-sub .grow{ flex:1 1 auto !important; min-width:0 !important; }
+.lx-safe-art{ width:34% !important; }

@@ -4264,3 +4264,16 @@ body{ overscroll-behavior-x:none !important; }
 .lx-kid-pill{ white-space:nowrap !important; padding:6px 14px !important; font-size:11.5px !important; }
 .lx-kid-amt{ white-space:nowrap !important; font-size:15px !important; }
 .lx-kid-n{ overflow-wrap:anywhere; }
+
+/* ===== v158 · أبنائي: his medallion back, bigger gold name, starry dark field like 27596 ===== */
+.lx-kid-med{
+  background:url("./ref-kids-medal.png") center/contain no-repeat !important;
+  border:0 !important;
+  box-shadow:0 0 20px -6px rgba(240,208,122,.55) !important;
+}
+.lx-kid-n{ font-size:clamp(17px,4.9vw,23px) !important; }
+.lx-kid{ box-shadow:0 0 0 1px rgba(255,240,200,.25) inset, 0 24px 46px -28px rgba(0,0,0,.8), 0 0 34px -10px rgba(240,208,122,.5) !important; }
+.lx-kids, body:has(.lx-kids), body:has(.lx-kids) .shell{
+  background-image:radial-gradient(130% 70% at 50% 0%, rgba(20,40,72,.55) 0%, rgba(9,20,38,.94) 55%, rgba(7,16,32,.98) 100%), url("./kids-bg-v127.jpg") !important;
+  background-size:cover !important; background-position:center !important; background-color:#0B1B33 !important;
+}

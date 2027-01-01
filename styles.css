@@ -4295,3 +4295,14 @@ body{ overscroll-behavior-x:none !important; }
 .lx-kids-leadline{ margin:4px 0 0 !important; }
 
 .lx-kid-med span{ font-size:7.9vw !important; letter-spacing:0 !important; }
+
+/* v161 · الميدالية: حرف عربي حقيقي بخط Amiri (مضمّن في fonts.css) في نص القرص، ٤٨٪ من قطره */
+.lx-kid-med span{
+  font-family:"Amiri","Noto Naskh Arabic",serif !important;
+  font-weight:700 !important; font-size:7.65vw !important; line-height:1 !important;
+  letter-spacing:0 !important; transform:none !important;
+  background:linear-gradient(180deg,#FFF4CE 0%,#F0D07A 45%,#C9A24A 100%) !important;
+  -webkit-background-clip:text !important; background-clip:text !important;
+  -webkit-text-fill-color:transparent !important; color:#F0D07A !important;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));
+}

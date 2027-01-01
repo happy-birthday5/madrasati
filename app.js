@@ -3369,7 +3369,7 @@
       const line = [s.grade, s.school].filter(Boolean).map(esc).join(' • ');
       return '<div class="lx-kid' + (on ? ' on' : '') + '">' +
         '<div class="lx-kid-top">' +
-          '<span class="lx-kid-med"><span>' + esc(initial(s.name) + '\u0640') + '</span></span>' +
+          '<span class="lx-kid-med"><span>' + esc(initial(s.name)) + '</span></span>' +
           '<div class="grow lx-kid-tx"><div class="lx-kid-n">' + esc(s.name || '') + '</div>' +
             '<div class="lx-kid-g">' + (line || 'بيانات الطالب من الإدارة') + '</div></div>' +
         '</div>' +

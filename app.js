@@ -3522,10 +3522,10 @@
       '<div class="card">' +
         '<div class="card-title">كود الدخول</div>' +
         (myCode
-          ? '<div class="row"><div class="grow"><div class="code-big" data-code="' + esc(myCode) + '">••••••</div>' +
-              '<div class="sub">الكود ده بيستخدم للدخول. متبعتهوش لحد.</div></div>' +
-              '<button class="btn btn--ghost" data-act="reveal-code">' + I.eye + ' إظهار</button>' +
-              '<button class="btn btn--ghost" data-act="copy-code" data-id="' + esc(sid) + '">' + I.copy + ' نسخ</button></div>'
+          ? '<div class="code-box"><div class="code-big" data-code="' + esc(myCode) + '">••••••</div>' +
+              '<div class="sub">الكود ده بيستخدم للدخول. متبعتهوش لحد.</div>' +
+              '<div class="code-btns"><button class="btn btn--ghost" data-act="reveal-code">' + LXI.eye + ' إظهار</button>' +
+              '<button class="btn btn--ghost" data-act="copy-code" data-id="' + esc(sid) + '">' + I.copy + ' نسخ</button></div></div>'
           : '<div class="row"><div class="grow"><div class="code-big">••••••</div>' +
               '<div class="sub">الكود اللي استلمته من الإدارة هو كود الدخول. لو نسيته كلم الإدارة.</div></div></div>') +
       '</div>' +

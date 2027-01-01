@@ -3876,3 +3876,23 @@ body{ overflow-x:hidden !important; }
 /* v127: سرعة — خلفية كحلي فورية للهيرو بدل الرمادي أثناء التحميل */
 .lx-safe{ background-color:#0E2342 !important; }
 .lx-kids-hero{ background-color:#0E2342 !important; }
+
+/* v128: ضبط أحكام وأشكال وخطوط حسابي */
+.stack .card.prof{ background:linear-gradient(160deg,#1B3A63,#0E2342 70%,#0A1B33) !important;
+  border:1px solid rgba(230,194,90,.6) !important; border-radius:22px !important; padding:18px !important; }
+.stack .card.prof .name{ color:#F7E7A8 !important; font-size:19px !important; font-weight:900 !important;
+  line-height:1.5 !important; }
+.stack .card.prof .sub{ color:rgba(255,253,248,.82) !important; font-size:13px !important; }
+.stack .card{ padding:18px !important; }
+.stack .card-title{ font-size:16px !important; margin:0 0 12px !important; padding:0 !important;
+  line-height:1.5 !important; }
+.code-box{ display:grid !important; gap:10px !important; }
+.code-box .code-big{ width:100% !important; box-sizing:border-box !important; text-align:center !important;
+  font-size:24px !important; padding:14px !important; letter-spacing:6px !important; }
+.code-box .sub{ font-size:13px !important; color:#6B7280 !important; line-height:1.7 !important; }
+.code-btns{ display:flex !important; gap:10px !important; }
+.code-btns .btn{ flex:1 !important; min-height:48px !important; font-size:15px !important;
+  display:flex !important; align-items:center !important; justify-content:center !important; gap:8px !important; }
+.code-btns svg{ width:19px !important; height:19px !important; }
+.menu-row{ font-size:15.5px !important; }
+.menu-row .sub{ font-size:12.5px !important; margin-top:2px !important; }

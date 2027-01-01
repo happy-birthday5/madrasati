@@ -3502,3 +3502,15 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .lx-kid-tx{ min-width:0 !important; }
 .lx-kid-n{ font-size:16.5px !important; white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; line-height:1.35 !important; }
 .lx-kid-g{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+
+/* v96: login to the reference - handset at the field's left, reference placeholder and footer,
+   crest down to ~142, install card fits above the fold at 430x860 */
+.lx-medal{ width:142px !important; height:142px !important; }
+.lx-medal-in{ width:86px !important; height:86px !important; }
+.lx-field:first-of-type .lx-in-i{ order:3 !important; }
+.lx-login{ padding-top:10px !important; }
+.lx-brand{ font-size:38px !important; margin-top:6px !important; }
+.lx-rule{ margin:8px 0 10px !important; }
+.lx-card{ margin-top:8px !important; }
+.lx-foot{ margin-top:10px !important; font-size:11px !important; color:rgba(255,255,255,.72) !important; }
+#installSlot{ margin-top:10px !important; }

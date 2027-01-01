@@ -1135,8 +1135,8 @@
           '<h2>تسجيل الدخول</h2>' +
           '<p class="lx-card-sub">مرحبًا، أدخل بياناتك للمتابعة بأمان</p>' +
           '<div class="lx-field"><label for="pUser">رقم الهاتف أو البريد الإلكتروني</label>' +
-            '<div class="lx-in' + errIn + '"><span class="lx-in-i">' + I.user + '</span>' +
-              '<input id="pUser" name="user" dir="ltr" autocomplete="username" placeholder="01012345678" enterkeyhint="next"></div></div>' +
+            '<div class="lx-in' + errIn + '"><span class="lx-in-i">' + I.phone + '</span>' +
+              '<input id="pUser" name="user" dir="ltr" autocomplete="username" placeholder="05xxxxxxxx أو example@example.com" enterkeyhint="next"></div></div>' +
           '<div class="lx-field"><label for="pCode">كود الدخول</label>' +
             '<div class="lx-in' + errIn + '"><span class="lx-in-i">' + I.lock + '</span>' +
               '<input id="pCode" name="secret" type="password" autocomplete="current-password" maxlength="32" placeholder="••••••">' +
@@ -1149,7 +1149,7 @@
           (support ? '<a class="lx-help" href="tel:' + esc(support) + '">' + I.phone + '<span>تواصل مع الإدارة</span></a>' : '') +
         '</form>' +
         '<div id="installSlot">' + installCardHTML() + '</div>' +
-        '<div class="lx-foot">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.0') + '</div>' +
+        '<div class="lx-foot">ملتزم بحماية بياناتك وخصوصية طفلك | دعم 24/7</div>' +
       '</div>';
 
     const form = document.getElementById('loginForm');

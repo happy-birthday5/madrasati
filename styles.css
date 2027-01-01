@@ -3653,3 +3653,6 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .lx-svc--ann  .lx-svc-i{ background:url("./ref-svc-ann.png") center/contain no-repeat !important; }
 .lx-svc-i{ background-color:transparent !important; box-shadow:none !important; border:0 !important;
   width:72px !important; height:72px !important; padding:0 !important; }
+
+/* v116: البانر ياخد عرض الكارت كامل (aspect-ratio كان بيحسب العرض من ارتفاع ثابت) */
+.lx-safe{ inline-size:100% !important; block-size:auto !important; margin-inline:0 !important; }

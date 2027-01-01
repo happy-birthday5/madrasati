@@ -3180,3 +3180,17 @@ body.is-admin, .admin{ background-color:#F7F3EA !important;
 .admin .a-nav-b.on{ background:linear-gradient(180deg,#F7E7BE,#E6C25A) !important; color:#3a2a06 !important; border-radius:16px; }
 .admin .a-nav-b.on .a-nav-i{ color:#3a2a06 !important; }
 .admin .a-nav-b.on .a-nav-l{ color:#3a2a06 !important; font-weight:900; }
+/* تصحيحات الضبط */
+.lx-safe{ min-height:121px !important; height:121px !important; padding:10px 12px !important; display:flex !important; align-items:center !important; }
+.lx-safe-in{ gap:10px !important; }
+.lx-safe h3{ font-size:15px !important; }
+.lx-safe p{ font-size:10px !important; }
+.lx-safe-art{ position:absolute !important; top:0 !important; right:0 !important; bottom:0 !important; width:38% !important; height:100% !important; }
+.lx-top{ padding:4px 12px 6px !important; }
+.lx-top-logo{ width:30px !important; height:30px !important; }
+.lx-top-name{ font-size:14px !important; }
+.lx-sub-amt{ font-size:15px !important; margin-inline-start:auto; }
+.lx-sub .lx-chip{ font-size:8.5px !important; padding:2px 5px !important; }
+.lx-sub-name{ font-size:11px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lx-sub-meta{ font-size:9px !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lx-sub .grow{ min-width:0; }

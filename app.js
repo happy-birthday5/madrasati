@@ -3421,6 +3421,7 @@
       '<div class="lx-sub-chip"><span class="lx-sub-chip-av">' + esc(initial(st.name)) + '</span>' +
         '<span>Tharwat Car • ولي أمر</span></div>' +
       '<div class="lx-mcard">' +
+        '<span class="lx-mcard-frame"></span>' +
         '<span class="lx-mcard-corner tl"></span><span class="lx-mcard-corner br"></span>' +
         '<div class="lx-mcard-top">' +
           '<div class="lx-mcard-wm"><b>Tharwat Car</b><span>بطاقة الاشتراك</span><span>ولي أمر</span></div>' +

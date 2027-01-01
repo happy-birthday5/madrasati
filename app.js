@@ -1537,6 +1537,7 @@
     const stKey = monthStateOf(s, sid);
     const renewDay = Number((((state.settings || {}).subscription) || {}).renewDay || 1);
     const renew = fmtDay(nextRenewal(renewDay).getTime());
+    const owedDay = fmtDay(payDeadline(monthKey()).getTime());
     /* الكود مش متخزن على سجل الطالب — هو كود العائلة كلها في families/<phone> */
     const famKey = MH.normPhone(s.family || s.parentPhone || '');
     const fam = famKey ? ((state.families || {})[famKey] || null) : null;
@@ -1581,7 +1582,7 @@
                 : 'الاشتراك لم يُدفع') + '</div>' +
               '<div class="a-sub-t">' + (stKey === 'paid' ? 'مدفوع حتى ' + renew
                 : stKey === 'pending' ? 'الدفعة وصلت ومستنية مراجعة — مش متأخر'
-                : 'محتاج دفع قبل ' + renew) + '</div>' +
+                : 'محتاج دفع قبل ' + owedDay) + '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1911,6 +1912,15 @@
 
   /* ---------------- الرحلات والعربيات ---------------- */
   const PAY_LAST_DAY = 5;
+  /* آخر يوم للسداد في شهر معيّن. المصدر الوحيد لأي تاريخ ميعاد بيتعرض لولي الأمر،
+     ومطابق لقاعدة الحالة في monthStateOf (متأخر بعد يوم PAY_LAST_DAY). */
+  function payDeadline(mk) {
+    const parts = String(mk || monthKey()).split('-');
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, PAY_LAST_DAY);
+  }
+  function daysUntil(date) {
+    try { return Math.max(0, Math.ceil((date.getTime() - Date.now()) / 86400000)); } catch (e) { return 0; }
+  }
   const PAY_METHODS = [
     { id: 'vodafone', label: 'فودافون كاش' },
     { id: 'cash', label: 'دفع نقداً' },
@@ -2049,17 +2059,22 @@
     }
     const card = g => {
       const r = g.head;
-      const st = (state.students || {})[r.sid] || {};
+      /* الاسم من سجل الطالب الحالي عن طريق sid — النسخة المحفوظة في الطلب احتياطي بس
+         لو الطالب اتشال من السجل. */
+      const stuOf = x => (state.students || {})[x.sid] || {};
+      const st = stuOf(r);
+      const nameOf = x => stuOf(x).name || x.name || 'طالب';
+      const parentOf = st.parentName || r.parentName || 'ولي أمر';
       const tag = g.status === 'pending' ? 'قيد المراجعة' : (g.status === 'approved' ? 'تم التأكيد' : 'مرفوض');
       const kidRows = g.list.map(x =>
-        '<div class="a-line"><span class="a-line-l">' + esc(x.name || st.name || 'طالب') + '</span>' +
+        '<div class="a-line"><span class="a-line-l">' + esc(nameOf(x)) + '</span>' +
           '<span class="a-line-v">' + esc(x.amount) + ' ج.م</span></div>').join('');
       return '<div class="a-card pay-req' + (g.pending ? ' pay-req--new' : '') + '">' +
         '<div class="a-sub-row">' +
-          '<span class="a-ava">' + esc(initial(r.parentName || r.name || '؟')) + '</span>' +
+          '<span class="a-ava">' + esc(initial(parentOf)) + '</span>' +
           '<div class="grow">' +
-            '<div class="a-name">' + esc(r.parentName || st.parentName || 'ولي أمر') + '</div>' +
-            '<div class="a-sub-t">' + esc(r.family || '') + (g.list.length > 1 ? ' · ' + g.list.length + ' طلاب' : '') + '</div>' +
+            '<div class="a-name">' + esc(parentOf) + '</div>' +
+            '<div class="a-sub-t">' + esc(st.family || r.family || '') + (g.list.length > 1 ? ' · ' + g.list.length + ' طلاب' : '') + '</div>' +
           '</div>' +
           '<span class="a-tag ' + (g.status === 'rejected' ? 'a-tag--off' : 'a-tag--ok') + '">' + tag + '</span>' +
         '</div>' +
@@ -2991,18 +3006,20 @@
       });
     });
 
-    /* تذكير التجديد — محسوب على الجهاز، مفيش سيرفر بيبعته */
+    /* تذكير السداد — محسوب على الجهاز، مفيش سيرفر بيبعته.
+       الميعاد من payDeadline: آخر يوم PAY_LAST_DAY من الشهر المستحق، مش تاريخ التجديد. */
     const sub = (state.settings && state.settings.subscription) || {};
     if (sub.renewalDay && st && !currentMonthPaid(st)) {
-      const due = nextRenewal(sub.renewalDay);
+      const owedKey = monthKey();
+      const due = payDeadline(owedKey);
       const from = due.getTime() - 5 * 86400000;
       if (Date.now() >= from) {
         out.push({
-          id: 'renewal:' + monthKey(due.getTime()),
+          id: 'renewal:' + owedKey,
           type: 'renewal',
           at: from,
           read: false,
-          text: 'اشتراك شهر ' + monthLabel(monthKey(due.getTime())) + ' مستحق. آخر ميعاد ' + fmtDay(due.getTime()) + '.',
+          text: 'اشتراك شهر ' + monthLabel(owedKey) + ' مستحق. آخر ميعاد للسداد ' + fmtDay(due.getTime()) + '.',
           target: 'sub',
           stored: false
         });
@@ -3127,6 +3144,15 @@
     const showAmount = amount != null ? amount : subAmount;
     const sub = subCfg;
     const renew = renewAt(subCfg);
+    /* لو الشهر الحالي مش مدفوع، الكارت يعرض الشهر اللي عليه وميعاده — مش التجديد الجاي */
+    const owesMonth = stKey === 'unpaid' || stKey === 'late';
+    const deadline = payDeadline(cur);
+    const expLine = owesMonth
+      ? (stKey === 'late' ? 'فات ميعاد السداد (' + fmtDay(deadline.getTime()) + ')' : 'السداد قبل ' + fmtDay(deadline.getTime()))
+      : 'التجديد في ' + fmtDay(renew.getTime());
+    const clockHtml = stKey === 'late'
+      ? '<span class="lx-sub-clock">فات الميعاد</span>'
+      : '<span class="lx-sub-clock">متبقي <b>' + (owesMonth ? daysUntil(deadline) : daysToRenew(sub)) + '</b> يومًا</span>';
     const lastAnnText = anns.length ? String(anns[0].text || '').replace(/\s+/g, ' ').slice(0, 42) : 'مفيش إعلانات لسه';
     const svc = (act, id, icon, title, sub, badge, cls) =>
       '<button class="lx-svc' + (cls ? ' lx-svc--' + cls : '') + '" data-act="' + act + '" data-id="' + esc(id) + '">' +
@@ -3162,12 +3188,12 @@
             '<div class="grow">' +
               '<div class="lx-sub-name">حالة الاشتراك</div>' +
               '<div class="lx-sub-meta"><span class="' + (stKey === 'paid' ? 'lx-dot-ok' : 'lx-dot-warn') + '"></span>' + esc(stLabel) + ' · اشتراك ' + esc(monthLabel(cur)) + '</div>' +
-              '<div class="lx-sub-exp">التجديد في ' + esc(fmtDay(renew.getTime())) + '</div>' +
+              '<div class="lx-sub-exp">' + esc(expLine) + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="lx-sub-foot">' +
             '<span class="lx-chip lx-chip--in ' + (stActive ? 'lx-chip--ok' : 'lx-chip--no') + '">' + (stActive ? 'نشط' : 'موقوف') + '</span>' +
-            '<span class="lx-sub-clock">متبقي <b>' + daysToRenew(sub) + '</b> يومًا</span>' +
+            clockHtml +
             '<div class="lx-sub-amt">' + esc(String(showAmount)) + ' <small>ج.م</small></div>' +
             '<button class="lx-sub-btn lx-sub-btn--sm" data-act="pview" data-id="sub" aria-label="تفاصيل الاشتراك والمدفوعات"><svg class="lx-svg" viewBox="0 0 24 24"><path fill="currentColor" d="M15.4 12 8.7 5.3l1.4-1.4 8.1 8.1-8.1 8.1-1.4-1.4z"/></svg></button>' +
           '</div>' +
@@ -3418,7 +3444,9 @@
           ? '<div class="sub-line">المبلغ في الطلب: <b>' + esc(String(myPend.amount)) + ' ج.م</b></div>' : '') +
         (stateKey === 'unpaid' || stateKey === 'late'
           ? '<div class="sub-line">السداد من يوم ١ إلى يوم ' + esc(PAY_LAST_DAY) + ' من الشهر</div>' : '') +
-        '<div class="sub-line">التجديد: <b>' + esc(fmtDay(renew.getTime())) + '</b></div>' +
+        (stateKey === 'unpaid' || stateKey === 'late'
+          ? '<div class="sub-line">آخر ميعاد للسداد: <b>' + esc(fmtDay(payDeadline(cur).getTime())) + '</b></div>'
+          : '<div class="sub-line">التجديد: <b>' + esc(fmtDay(renew.getTime())) + '</b></div>') +
         (stateKey === 'late' ? '<p class="hint">فات آخر ميعاد للسداد. ابعت الدفعة من الزرار تحت.</p>' : '') +
         '<button class="btn btn--primary btn--block" type="button" data-act="pay-new" style="margin-top:12px">' + I.cash + ' إرسال دفعة جديدة</button>' +
       '</div>' +

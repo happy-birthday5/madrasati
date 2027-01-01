@@ -1532,6 +1532,7 @@
     if (!s) return adminBack('تفاصيل الطالب') + '<div class="a-empty">' + I.users + '<b>الطالب مش موجود</b></div>';
     const active = stuFilterOf(s) === 'active';
     const paidNow = currentMonthPaid(s);
+    const stKey = monthStateOf(s, sid);
     const renewDay = Number((((state.settings || {}).subscription) || {}).renewDay || 1);
     const renew = fmtDay(nextRenewal(renewDay).getTime());
     /* الكود مش متخزن على سجل الطالب — هو كود العائلة كلها في families/<phone> */
@@ -1572,8 +1573,13 @@
           '<div class="a-sub-row">' +
             '<span class="a-check' + (paidNow ? ' on' : ' off') + '">' + (paidNow ? I.check : I.alert) + '</span>' +
             '<div class="grow">' +
-              '<div class="a-name">' + (paidNow ? 'الاشتراك مفعل' : 'الاشتراك متأخر') + '</div>' +
-              '<div class="a-sub-t">' + (paidNow ? 'مدفوع حتى ' + renew : 'محتاج دفع قبل ' + renew) + '</div>' +
+              '<div class="a-name">' + (stKey === 'paid' ? 'الاشتراك مفعل'
+                : stKey === 'pending' ? 'الاشتراك في انتظار المراجعة'
+                : stKey === 'late' ? 'الاشتراك متأخر'
+                : 'الاشتراك لم يُدفع') + '</div>' +
+              '<div class="a-sub-t">' + (stKey === 'paid' ? 'مدفوع حتى ' + renew
+                : stKey === 'pending' ? 'الدفعة وصلت ومستنية مراجعة — مش متأخر'
+                : 'محتاج دفع قبل ' + renew) + '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1956,6 +1962,15 @@
     if (currentMonthPaid(st)) return 'paid';
     if (pending) return 'pending';
     return new Date().getDate() > PAY_LAST_DAY ? 'late' : 'unpaid';
+  }
+
+  /* v106: the one answer to "what is this student's month state". Every screen renders this value,
+     so admin and parent read the same words for the same student in the same month. */
+  function monthStateOf(st, sid) {
+    const id = sid || (state.auth && state.auth.sid) || '';
+    const pend = (id && !!pendingReq(id)) ||
+      !!(id && reqList(state.myPayReq || {}).filter(r => r.status === 'pending' && r.sid === id && reqLive(r))[0]);
+    return subStateOf(st, pend);
   }
 
   function feeRow(sid, st) {
@@ -3081,6 +3096,9 @@
     const top = anns.slice(0, 3);
     const paidNow = currentMonthPaid(st);
     const cur = monthKey();
+    const stKey = monthStateOf(st);
+    const stLabel = SUB_STATES[stKey].label;
+    const stActive = st.active !== false;
     const pay = (st.payments && st.payments[cur]) || null;
     const amount = pay && pay.amount != null ? Number(pay.amount) : null;
     const meta = chatMeta(state.chatFam || famOf(st));
@@ -3122,7 +3140,7 @@
           svc('ptab', 'chat', LXI.chat, 'المحادثات', chatUnread ? chatUnread + ' رسالة جديدة' : 'كلّم الإدارة', chatUnread, 'chat') +
           svc('pview', 'kids', LXI.kids, 'أبنائي', arStudents(Object.keys(state.studentsMap || {}).length), 0, 'kids') +
           svc('ptab', 'group', LXI.mega, 'الإعلانات', lastAnnText, annUnread, 'ann') +
-          svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + (paidNow ? 'مدفوع' : 'غير مدفوع'), 0, 'sub') +
+          svc('pview', 'sub', LXI.card, 'الاشتراكات والمدفوعات', monthLabel(cur) + ' · ' + stLabel, 0, 'sub') +
         '</div>' +
       '</div>' +
       '<div class="lx-sec">' +
@@ -3131,12 +3149,12 @@
             '<span class="lx-sub-shield">' + LXI.shield + '</span>' +
             '<div class="grow">' +
               '<div class="lx-sub-name">حالة الاشتراك</div>' +
-              '<div class="lx-sub-meta"><span class="' + (paidNow ? 'lx-dot-ok' : 'lx-dot-warn') + '"></span>' + (paidNow ? 'نشط' : 'غير مدفوع') + ' · اشتراك ' + esc(monthLabel(cur)) + '</div>' +
+              '<div class="lx-sub-meta"><span class="' + (stKey === 'paid' ? 'lx-dot-ok' : 'lx-dot-warn') + '"></span>' + esc(stLabel) + ' · اشتراك ' + esc(monthLabel(cur)) + '</div>' +
               '<div class="lx-sub-exp">التجديد في ' + esc(fmtDay(renew.getTime())) + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="lx-sub-foot">' +
-            '<span class="lx-chip lx-chip--in ' + (paidNow ? 'lx-chip--ok' : 'lx-chip--no') + '">' + (paidNow ? 'مفعل' : 'غير مفعل') + '</span>' +
+            '<span class="lx-chip lx-chip--in ' + (stActive ? 'lx-chip--ok' : 'lx-chip--no') + '">' + (stActive ? 'نشط' : 'موقوف') + '</span>' +
             '<span class="lx-sub-clock">متبقي <b>' + daysToRenew(sub) + '</b> يومًا</span>' +
             '<div class="lx-sub-amt">' + esc(String(showAmount)) + ' <small>ج.م</small></div>' +
             '<button class="lx-sub-btn lx-sub-btn--sm" data-act="pview" data-id="sub" aria-label="تفاصيل الاشتراك والمدفوعات"><svg class="lx-svg" viewBox="0 0 24 24"><path fill="currentColor" d="M15.4 12 8.7 5.3l1.4-1.4 8.1 8.1-8.1 8.1-1.4-1.4z"/></svg></button>' +
@@ -3305,12 +3323,7 @@
     const cur = monthKey();
     const cards = ids.map(id => {
       const s = state.studentsMap[id] || {};
-      /* v103: the card speaks the same month state the office screen speaks — one source, same words.
-         A parent's client cannot read the office's payReq collection, so the pending request is read from
-         the parent's own myPayReq for this student. */
-      const pend = !!pendingReq(id) ||
-        !!(reqList(state.myPayReq || {}).filter(r => r.status === 'pending' && r.sid === id && reqLive(r))[0]);
-      const kState = subStateOf(s, pend);
+      const kState = monthStateOf(s, id);
       const active = s.active !== false;
       const on = id === (state.auth && state.auth.sid);
       const line = [s.grade, s.school].filter(Boolean).map(esc).join(' • ');
@@ -3346,7 +3359,7 @@
     const paidNow = currentMonthPaid(st);
     const myReqs = reqList(state.myPayReq || {}).filter(reqLive);
     const myPend = myPendingReq();
-    const stateKey = subStateOf(st, !!myPend);
+    const stateKey = monthStateOf(st);
     const stMeta = SUB_STATES[stateKey];
     const myLedger = reqList(state.myLedger || {}).filter(e => e && e.sid && Number(e.amount) > 0);
     const active = st.active !== false;
@@ -3380,14 +3393,20 @@
       '</div>' +
       '<div class="card">' +
         '<div class="row"><div class="grow"><div class="name">شهر ' + esc(monthLabel(cur)) + '</div>' +
-          '<div class="sub">' + (pay && pay.paid
-            ? 'اتسجل الدفع ' + esc(fmtWhen(pay.at)) + (pay.by ? ' · ' + esc(pay.by) : '')
-            : (paidNow ? 'مدفوع' + (st.paidAt ? ' · ' + esc(fmtWhen(st.paidAt)) : '') : 'لسه متسجلش')) + '</div></div>' +
+          '<div class="sub">' + (stateKey === 'paid'
+            ? (pay && pay.at
+                ? 'اتسجل الدفع ' + esc(fmtWhen(pay.at)) + (pay.by ? ' · ' + esc(pay.by) : '')
+                : 'مدفوع' + (st.paidAt ? ' · ' + esc(fmtWhen(st.paidAt)) : ''))
+            : stateKey === 'pending' ? 'دفعتك وصلت وفي انتظار مراجعة الإدارة'
+            : stateKey === 'late' ? 'فات ميعاد السداد — ابعت الدفعة'
+            : 'لسه متسجلش') + '</div></div>' +
           '<span class="chip ' + stMeta.cls + '">' + esc(stMeta.label) + '</span></div>' +
         '<div class="sub-line">قيمة الاشتراك: <b>' + esc(feeOf(st)) + ' ج.م</b></div>' +
-        '<div class="sub-line">السداد من يوم ١ إلى يوم ' + esc(PAY_LAST_DAY) + ' من الشهر</div>' +
+        (stateKey === 'pending' && myPend && myPend.amount != null
+          ? '<div class="sub-line">المبلغ في الطلب: <b>' + esc(String(myPend.amount)) + ' ج.م</b></div>' : '') +
+        (stateKey === 'unpaid' || stateKey === 'late'
+          ? '<div class="sub-line">السداد من يوم ١ إلى يوم ' + esc(PAY_LAST_DAY) + ' من الشهر</div>' : '') +
         '<div class="sub-line">التجديد: <b>' + esc(fmtDay(renew.getTime())) + '</b></div>' +
-        (stateKey === 'pending' ? '<p class="hint">دفعتك وصلت وفي انتظار مراجعة الإدارة.</p>' : '') +
         (stateKey === 'late' ? '<p class="hint">فات آخر ميعاد للسداد. ابعت الدفعة من الزرار تحت.</p>' : '') +
         '<button class="btn btn--primary btn--block" type="button" data-act="pay-new" style="margin-top:12px">' + I.cash + ' إرسال دفعة جديدة</button>' +
       '</div>' +
@@ -3989,7 +4008,7 @@
         '<div class="field"><label>حالة الدفع</label>' +
           '<div class="card card--flat row" style="border:1.5px solid var(--line);padding:10px 14px">' +
             '<div class="grow"><div class="name">تم دفع الاشتراك</div><div class="sub">بتقدر تغيّرها في أي وقت من تاب المدفوعات</div></div>' +
-            '<label class="switch"><input type="checkbox" name="paid"' + (editing && st.paid ? ' checked' : '') + '><span></span></label>' +
+            '<label class="switch"><input type="checkbox" name="paid"' + (editing && monthStateOf(st, sid) === 'paid' ? ' checked' : '') + '><span></span></label>' +
           '</div>' +
         '</div>' +
         '<div class="sheet-actions">' +
@@ -4020,9 +4039,12 @@
       parentName: form.parentName.value.trim(),
       parentPhone: form.parentPhone.value.trim(),
       grade: form.grade.value.trim(),
-      code: form.code.value.trim(),
-      paid: form.paid.checked
+      code: form.code.value.trim()
     };
+    /* v106: the switch is not a record field any more. It reflects the month state and, when it changes,
+       it writes through markPaid so the month record, paidAt and the parent's notification all happen. */
+    const wantPaid = !!(form.paid && form.paid.checked);
+    const wasPaid = sid ? currentMonthPaid((state.students || {})[sid] || {}) : false;
 
     try {
       if (!data.name) throw new Error('NAME_REQUIRED');
@@ -4030,9 +4052,17 @@
       if (data.code.length < 6) throw new Error('CODE_SHORT');
       if (sid) {
         await B.updateStudent(sid, data);
+        if (wantPaid !== wasPaid) {
+          if (state.isOwner) await B.markPaid(sid, wantPaid, adminName());
+          else await B.markPaidStaff(sid, wantPaid, adminName());
+        }
         toast('تم حفظ التعديلات');
       } else {
-        await B.createStudent(data);
+        const created = await B.createStudent(data);
+        if (wantPaid && created && created.sid) {
+          if (state.isOwner) await B.markPaid(created.sid, true, adminName());
+          else await B.markPaidStaff(created.sid, true, adminName());
+        }
         toast('تمت إضافة ' + data.name);
       }
       closeSheet();

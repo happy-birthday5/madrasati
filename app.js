@@ -1136,7 +1136,7 @@
           '<p class="lx-card-sub">مرحبًا، أدخل بياناتك للمتابعة بأمان</p>' +
           '<div class="lx-field"><label for="pUser">رقم الهاتف أو البريد الإلكتروني</label>' +
             '<div class="lx-in' + errIn + '"><span class="lx-in-i">' + I.phone + '</span>' +
-              '<input id="pUser" name="user" dir="ltr" autocomplete="username" placeholder="05xxxxxxxx أو example@example.com" enterkeyhint="next"></div></div>' +
+              '<input id="pUser" name="user" dir="ltr" autocomplete="username" placeholder="01xxxxxxxxx أو example@example.com" enterkeyhint="next"></div></div>' +
           '<div class="lx-field"><label for="pCode">كود الدخول</label>' +
             '<div class="lx-in' + errIn + '"><span class="lx-in-i">' + I.lock + '</span>' +
               '<input id="pCode" name="secret" type="password" autocomplete="current-password" maxlength="32" placeholder="••••••">' +
@@ -1149,7 +1149,7 @@
           (support ? '<a class="lx-help" href="tel:' + esc(support) + '">' + I.phone + '<span>تواصل مع الإدارة</span></a>' : '') +
         '</form>' +
         '<div id="installSlot">' + installCardHTML() + '</div>' +
-        '<div class="lx-foot">ملتزم بحماية بياناتك وخصوصية طفلك | دعم 24/7</div>' +
+        '<div class="lx-foot">ملتزم بحماية بياناتك وخصوصية طفلك</div>' +
       '</div>';
 
     const form = document.getElementById('loginForm');
@@ -3091,7 +3091,8 @@
     return '<div class="lx-nav-bg"></div><nav class="lx-nav">' + items.map(t => {
       const on = t.act === 'pview'
         ? (state.pview === t.id)
-        : (state.parentTab === t.id && !state.pview);
+        : ((state.parentTab === t.id && !state.pview) ||
+           (t.id === 'home' && (state.pview === 'sub' || state.pview === 'notif' || state.pview === 'schedule' || state.pview === 'anngroup')));
       return '<button class="lx-nav-b' + (on ? ' on' : '') + '" data-act="' + t.act + '" data-id="' + t.id + '">' +
         '<span class="lx-nav-i">' + t.icon + '</span>' +
         '<span class="lx-nav-l">' + t.label + '</span>' +
@@ -3380,7 +3381,7 @@
     }).join('');
     return '<div class="lx-kids">' +
       '<div class="lx-kids-hero">' +
-        '<div class="lx-kids-art" role="img" aria-label="أبنائي — Tharwat Car — Drive Your Child Safe"></div>' +
+        '<div class="lx-kids-art" role="img" aria-label="أبنائي — Tharwat Car — Your Child, Safely to School"></div>' +
         '<div class="lx-kids-leadline">ولي أمر • إدارة أبنائك واشتراكاتهم</div>' +
         '<div class="lx-kids-orn" role="presentation"></div>' +
       '</div>' +

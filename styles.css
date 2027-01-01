@@ -3677,3 +3677,37 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
   box-shadow:0 12px 26px -20px rgba(0,0,0,.55) !important;
   margin-block:4px 0 !important; padding:0 !important; }
 .lx-top{ border-radius:20px !important; border-width:1px !important; }
+
+
+/* v124: توحيد الفخامة وإصلاح عيوب المعاينة — أبنائي فاتحة كريمي بهيرو كحلي،
+   شريط سفلي أبيض كالأدمن، درع الاشتراك بلا تداخل، وشارة الإشعارات بلا قص. */
+.lx-kids{ background:linear-gradient(180deg,#F7F3EA 0%,#FBF7EE 55%,#F4F5F7 100%) !important; }
+.lx-kid{ background:linear-gradient(180deg,#FFFDF8,#FFFFFF) !important;
+  border:1px solid rgba(201,164,74,.45) !important;
+  box-shadow:0 16px 34px -22px rgba(11,31,58,.45) !important; }
+.lx-kid.on{ border-color:rgba(184,134,11,.85) !important;
+  box-shadow:0 18px 38px -22px rgba(184,134,11,.65) !important; }
+.lx-kid-n{ color:#0E2342 !important; }
+.lx-kid-g{ color:#6B7280 !important; }
+.lx-kid-foot{ border-top:1px solid rgba(201,164,74,.28) !important; }
+.lx-kid-amt{ color:#8A5F12 !important; }
+.lx-kid-btn{ border:1px solid rgba(184,134,11,.55) !important; color:#8A5F12 !important;
+  background:#FBF7EE !important; }
+.lx-kid-empty{ color:#6B7280 !important; }
+.lx-nav{ background:rgba(255,253,248,.97) !important;
+  border:1px solid rgba(201,164,74,.40) !important;
+  box-shadow:0 18px 40px -20px rgba(11,31,58,.45) !important; }
+.lx-nav-b{ color:#6B7280 !important; }
+.lx-nav-b.on{ color:#3a2a06 !important;
+  background:linear-gradient(180deg,#F7E7BE,#E6C25A) !important; }
+.lx-mcard{ padding-inline:20px !important; overflow:hidden !important; }
+.lx-mcard-badge{ width:68px !important; height:80px !important; top:10px !important; }
+.lx-mcard-badge .lx-svg{ width:68px !important; height:80px !important; }
+.lx-mcard-badge b{ font-size:9px !important; padding:8px 8px 0 !important; }
+.lx-mcard-foot{ gap:14px !important; }
+.lx-mcard-exp{ min-width:0 !important; flex:none !important; }
+.lx-mcard-exp b{ white-space:nowrap !important; }
+.admin .a-head{ overflow:visible !important; }
+.admin .a-head .a-dot{ top:2px !important; }
+.lx-top .lx-dot{ top:2px !important; }
+.hint{ white-space:normal !important; overflow:visible !important; text-overflow:clip !important; }

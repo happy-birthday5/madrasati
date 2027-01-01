@@ -3209,3 +3209,10 @@ body.is-admin, .admin{ background-color:#F7F3EA !important;
 .lx-sub{ height:62px !important; display:flex !important; align-items:center !important; }
 .lx-sub-meta{ white-space:normal !important; line-height:1.25 !important; font-size:8.5px !important; }
 .lx-sub-name{ font-size:10.5px !important; }
+/* الشريط السفلي ملتصق بالحافة فمافيش شريط يبان تحته */
+.lx-nav{ left:0 !important; right:0 !important; transform:none !important; bottom:0 !important; width:100% !important;
+  border-radius:22px 22px 0 0 !important; padding:0 6px calc(6px + env(safe-area-inset-bottom,0px)) !important; }
+.lx-nav-bg{ display:none !important; }
+/* شارة الحالة داخل سطر البيانات */
+.lx-chip--in{ display:inline-block; margin-inline-end:4px; padding:1px 5px !important; font-size:8px !important; vertical-align:1px; }
+.lx-sub-meta{ font-size:9px !important; }

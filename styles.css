@@ -2820,3 +2820,8 @@ html[data-theme="blue"] .admin{
   padding:8px 10px; color:#fff; }
 .lx-sub-page .subhead h2{ color:#F3D98B; font-size:16px; }
 .lx-sub-page .subhead .icon-btn{ color:#F3D98B; }
+.lx-sub-page{ padding-bottom:116px; }
+.lx-sub-page .card .row{ background:transparent; }
+.lx-sub-page .card .plain-list li{ background:transparent; }
+.lx-sub-page .sub-card, .lx-sub-page .sub-card .row{ color:#fff; }
+.lx-sub-page .card .chip{ border:0; }

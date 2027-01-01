@@ -3312,11 +3312,7 @@
     }).join('');
     return '<div class="lx-kids">' +
       '<div class="lx-kids-hero">' +
-        '<div class="lx-kids-badge"><img src="./logo-mark.png" alt=""></div>' +
-        '<div class="lx-kids-wm"><b>Tharwat Car</b><span>Drive Your Child Safe</span></div>' +
-        '<img class="lx-kids-t" src="./ref-kids-title.png" alt="أبنائي">' +
-        '<img class="lx-orn" src="./ref-orn.png" alt="">' +
-        '<div class="lx-kids-sub">ولي أمر • إدارة أبنائك واشتراكاتهم</div>' +
+        '<div class="lx-kids-art" role="img" aria-label="أبنائي — Tharwat Car — Drive Your Child Safe"></div>' +
       '</div>' +
       (ids.length ? '<div class="lx-kids-list">' + cards + '</div>'
         : '<div class="lx-kid"><p class="lx-kid-empty">مفيش طلاب مسجلين على حسابك.</p></div>') +

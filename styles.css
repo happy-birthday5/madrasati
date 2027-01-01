@@ -3630,3 +3630,26 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
   -webkit-text-fill-color:transparent !important; color:transparent !important;
   filter:drop-shadow(0 2px 6px rgba(0,0,0,.45)); }
 .lx-mcard-exp b{ color:#F6E3A8 !important; }
+
+/* v115: الدرع على الطرف اليمين (start في RTL)، وشدّة الخطوط أهدى */
+.lx-mcard-badge{ inset-inline-start:10px !important; inset-inline-end:auto !important; }
+.lx-mcard-badge .lx-svg{ width:86px !important; height:102px !important; }
+.lx-mcard{ background:
+    radial-gradient(34% 30% at 87% 14%, rgba(255,238,190,.26) 0%, rgba(255,214,120,.08) 48%, transparent 74%),
+    radial-gradient(62% 52% at 80% 4%, rgba(255,224,150,.20) 0%, rgba(255,214,120,.06) 44%, transparent 74%),
+    linear-gradient(114deg, transparent 0 45.9%, rgba(255,238,196,.10) 46.9%, rgba(255,248,224,.26) 47.3%, rgba(255,238,196,.08) 47.8%, transparent 48.9%),
+    linear-gradient(119deg, transparent 0 61.4%, rgba(255,235,185,.07) 62.4%, rgba(255,248,225,.20) 62.9%, rgba(255,235,185,.06) 63.5%, transparent 64.7%),
+    linear-gradient(160deg,#1E3F6B 0%,#12294B 44%,#08182E 100%) !important; }
+
+/* v115: الرئيسية بأصول مقصوصة من تصميم المستخدم نفسه (27594) — البانر وأيقونات الخدمات صور من عنده،
+   والنصوص الحية اللي بتتغير فضلت نص فوق الصفحة. */
+.lx-safe{ background:url("./ref-home-banner.png") center/100% 100% no-repeat !important;
+  aspect-ratio:889/372 !important; min-height:0 !important; border:0 !important;
+  border-radius:20px !important; box-shadow:0 18px 38px -26px rgba(11,31,58,.95) !important; }
+.lx-safe-in, .lx-safe-art, .lx-safe::after{ display:none !important; }
+.lx-svc--kids .lx-svc-i{ background:url("./ref-svc-kids.png") center/contain no-repeat !important; }
+.lx-svc--chat .lx-svc-i{ background:url("./ref-svc-chat.png") center/contain no-repeat !important; }
+.lx-svc--sub  .lx-svc-i{ background:url("./ref-svc-pay.png") center/contain no-repeat !important; }
+.lx-svc--ann  .lx-svc-i{ background:url("./ref-svc-ann.png") center/contain no-repeat !important; }
+.lx-svc-i{ background-color:transparent !important; box-shadow:none !important; border:0 !important;
+  width:72px !important; height:72px !important; padding:0 !important; }

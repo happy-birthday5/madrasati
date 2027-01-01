@@ -2920,8 +2920,8 @@ html[data-theme="blue"] .admin{
 
 /* كروت الخدمات: أبيض دافي + حاشية ذهبية + ميدالية ذهبية */
 .lx-grid{ gap:12px; }
-.lx-svc{ background:linear-gradient(180deg,#FFFDF8,#FBF8F0); border:1px solid rgba(201,164,74,.55);
-  border-radius:20px; box-shadow:0 14px 30px -22px rgba(120,90,30,.55), 0 0 18px -12px rgba(230,194,90,.5);
+.lx-svc{ background:linear-gradient(180deg,#FCFCFE 0%,#F0F0F4 100%); border:0;
+  border-radius:20px; box-shadow:0 10px 22px -14px rgba(60,70,95,.55), 0 2px 6px -3px rgba(60,70,95,.28);
   padding:16px 10px 14px; display:flex; flex-direction:column; align-items:center; gap:8px; }
 .lx-svc-i{ width:66px; height:66px; border-radius:50%; display:grid; place-items:center;
   background:

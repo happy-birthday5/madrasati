@@ -3,7 +3,7 @@
    ملاحظة مهمة: مش بنلمس أي طلب رايح لـ Firebase (قاعدة البيانات أو الدخول)
    عشان مانخزّنش بيانات حساسة ولا نكسر التحديث اللحظي. */
 
-const CACHE = 'madrasati-v40';
+const CACHE = 'madrasati-v41';
 
 const SHELL = [
   './',

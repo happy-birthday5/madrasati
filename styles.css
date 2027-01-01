@@ -4214,8 +4214,9 @@ body{ overscroll-behavior-x:none !important; }
 /* ===== v149 · المحادثات: opaque fade strip pinned at the top of the list ===== */
 .chat-wrap > .bubbles{ background-image:linear-gradient(180deg,#F9F4E9 0%,rgba(249,244,233,.96) 40%,rgba(249,244,233,0) 100%) !important;
   background-image:none !important;
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 36px) !important;
-  mask-image:linear-gradient(180deg,transparent 0,#000 36px) !important; }
+  -webkit-mask-image:none !important;
+  mask-image:none !important;
+  padding-top:10px !important; }
 /* v151 · chip rows that overflow scroll sideways: fade the right edge instead of a hard cut */
 .chat-wrap > .quick-chips:not(.kid-chips){ -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 16px),transparent 100%) !important;
   mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 16px),transparent 100%) !important; }

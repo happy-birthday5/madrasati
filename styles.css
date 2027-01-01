@@ -3442,3 +3442,8 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .lx-sub-clock{ font-size:12px !important; color:#5D5A54 !important; }
 .lx-sub-clock b{ color:#B8862A !important; font-size:13px !important; }
 .lx-sub-foot .lx-sub-amt{ margin-inline-start:auto !important; }
+/* E2) الكارت بقى بلوك: نلغي الارتفاع الثابت القديم */
+.lx-sub{ height:auto !important; min-height:0 !important; display:block !important; }
+.lx-sub .lx-chip{ font-size:11px !important; padding:4px 10px !important; }
+.lx-sub .lx-sub-name{ font-size:14px !important; }
+.lx-sub-shield{ mix-blend-mode:multiply; }

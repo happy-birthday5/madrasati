@@ -3406,6 +3406,15 @@
       .sort((a, b) => String(b.key).localeCompare(String(a.key)));
 
     const daysLeft = daysToRenew(sub);
+    /* الرقم الكبير على بطاقة الاشتراك: للشهر غير المدفوع يعرض المتبقي للسداد وميعاده،
+       وللمدفوع يرجع لعدد أيام الفترة. */
+    const owesNow = stateKey === 'unpaid' || stateKey === 'late';
+    const dl = payDeadline(cur);
+    const daysBlock = stateKey === 'late'
+      ? '<b>' + esc(fmtDay(dl.getTime())) + '</b><span>فات ميعاد السداد</span>'
+      : owesNow
+        ? '<b>' + daysUntil(dl) + '</b><span>أيام للسداد · ' + esc(fmtDay(dl.getTime())) + '</span>'
+        : '<b>' + daysLeft + '</b><span>يوماً متبقياً</span>';
     return '<div class="stack lx-sub-page">' +
       '<div class="lx-sub-head"><span class="lx-sub-gear">' + LXI.gear + '</span>' +
         '<h2>الاشتراكات والمدفوعات</h2></div>' +
@@ -3420,7 +3429,7 @@
         '<div class="lx-mcard-plan">اشتراك ' + esc(monthLabel(cur)) + '</div>' +
         '<div class="lx-mcard-line">توصيل آمن لأبنائك من وإلى المدرسة</div>' +
         '<div class="lx-mcard-foot">' +
-          '<div class="lx-mcard-days"><b>' + daysLeft + '</b><span>يوماً متبقياً</span></div>' +
+          '<div class="lx-mcard-days">' + daysBlock + '</div>' +
           '<div class="lx-mcard-exp"><span>تاريخ الانتهاء</span><b>' + esc(fmtDay(renew.getTime())) + '</b></div>' +
         '</div>' +
       '</div>' +
@@ -3437,7 +3446,7 @@
                 : 'مدفوع' + (st.paidAt ? ' · ' + esc(fmtWhen(st.paidAt)) : ''))
             : stateKey === 'pending' ? 'دفعتك وصلت وفي انتظار مراجعة الإدارة'
             : stateKey === 'late' ? 'فات ميعاد السداد — ابعت الدفعة'
-            : 'لسه متسجلش') + '</div></div>' +
+            : 'مفيش دفعة مسجلة للشهر ده') + '</div></div>' +
           '<span class="chip ' + stMeta.cls + '">' + esc(stMeta.label) + '</span></div>' +
         '<div class="sub-line">قيمة الاشتراك: <b>' + esc(feeOf(st)) + ' ج.م</b></div>' +
         (stateKey === 'pending' && myPend && myPend.amount != null

@@ -4231,7 +4231,7 @@ body{ overscroll-behavior-x:none !important; }
 }
 
 /* ===== v156 · أبنائي: the name card as his mockup 27596 draws it — dark glass, gold frame, glow ===== */
-.lx-kids-list{ width:71.4% !important; margin:0 auto !important; gap:20px !important; }
+.lx-kids-list{ gap:20px !important; }
 .lx-kid{
   background:linear-gradient(158deg, rgba(38,58,94,.94) 0%, rgba(14,28,52,.97) 100%) !important;
   border:1.5px solid rgba(244,214,138,.92) !important;
@@ -4259,3 +4259,8 @@ body{ overscroll-behavior-x:none !important; }
   box-shadow:0 6px 14px -8px rgba(0,0,0,.8) !important;
 }
 .lx-kid-amt{ color:#F5D98C !important; font-weight:900 !important; }
+
+.lx-kid-foot{ gap:10px !important; align-items:center !important; }
+.lx-kid-pill{ white-space:nowrap !important; padding:6px 14px !important; font-size:11.5px !important; }
+.lx-kid-amt{ white-space:nowrap !important; font-size:15px !important; }
+.lx-kid-n{ overflow-wrap:anywhere; }

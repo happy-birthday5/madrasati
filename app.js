@@ -3061,12 +3061,14 @@
   }
 
 
+  function renewAt(sub) {
+    let r = nextRenewal((sub && sub.renewalDay) || 1);
+    if (r.getTime() <= Date.now() + 3600000) { r = new Date(r.getTime()); r.setMonth(r.getMonth() + 1); }
+    return r;
+  }
   function daysToRenew(sub) {
-    try {
-      let r = nextRenewal((sub && sub.renewalDay) || 1);
-      if (r.getTime() <= Date.now() + 3600000) { r = new Date(r.getTime()); r.setMonth(r.getMonth() + 1); }
-      return Math.max(0, Math.ceil((r.getTime() - Date.now()) / 86400000));
-    } catch (e) { return 0; }
+    try { return Math.max(0, Math.ceil((renewAt(sub).getTime() - Date.now()) / 86400000)); }
+    catch (e) { return 0; }
   }
 
   function viewParentHome(st) {
@@ -3092,7 +3094,7 @@
     const subAmount = Number(subCfg.amount || 0);
     const showAmount = amount != null ? amount : subAmount;
     const sub = subCfg;
-    const renew = nextRenewal(subCfg.renewalDay || 1);
+    const renew = renewAt(subCfg);
     const lastAnnText = anns.length ? String(anns[0].text || '').replace(/\s+/g, ' ').slice(0, 42) : 'مفيش إعلانات لسه';
     const svc = (act, id, icon, title, sub, badge, cls) =>
       '<button class="lx-svc' + (cls ? ' lx-svc--' + cls : '') + '" data-act="' + act + '" data-id="' + esc(id) + '">' +
@@ -3124,12 +3126,12 @@
       '<div class="lx-sec">' +
         '<div class="lx-sub">' +
           '<div class="lx-sub-top">' +
+            '<span class="lx-sub-shield">' + LXI.shield + '</span>' +
             '<div class="grow">' +
               '<div class="lx-sub-name">حالة الاشتراك</div>' +
-              '<div class="lx-sub-meta"><span class="lx-dot-ok"></span>' + (paidNow ? 'نشط' : 'غير مدفوع') + ' · اشتراك ' + esc(monthLabel(cur)) + '</div>' +
-              '<div class="lx-sub-exp">ينتهي ' + esc(fmtDay(renew.getTime())) + '</div>' +
+              '<div class="lx-sub-meta"><span class="' + (paidNow ? 'lx-dot-ok' : 'lx-dot-warn') + '"></span>' + (paidNow ? 'نشط' : 'غير مدفوع') + ' · اشتراك ' + esc(monthLabel(cur)) + '</div>' +
+              '<div class="lx-sub-exp">التجديد في ' + esc(fmtDay(renew.getTime())) + '</div>' +
             '</div>' +
-            '<span class="lx-sub-shield">' + LXI.shield + '</span>' +
           '</div>' +
           '<div class="lx-sub-foot">' +
             '<span class="lx-chip lx-chip--in ' + (paidNow ? 'lx-chip--ok' : 'lx-chip--no') + '">' + (paidNow ? 'مفعل' : 'غير مفعل') + '</span>' +
@@ -3322,7 +3324,6 @@
       '<div class="lx-kids-hero">' +
         '<div class="lx-kids-art" role="img" aria-label="أبنائي — Tharwat Car — Drive Your Child Safe"></div>' +
       '</div>' +
-      '<div class="lx-kids-lead">ولي أمر • إدارة أبنائك واشتراكاتهم</div>' +
       (ids.length ? '<div class="lx-kids-list">' + cards + '</div>'
         : '<div class="lx-kid"><p class="lx-kid-empty">مفيش طلاب مسجلين على حسابك.</p></div>') +
     '</div>';

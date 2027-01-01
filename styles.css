@@ -3448,3 +3448,15 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
 .lx-sub .lx-sub-name{ font-size:14px !important; }
 .lx-sub-shield{ mix-blend-mode:multiply; }
 .lx-sub-shield{ mix-blend-mode:normal !important; background-color:transparent !important; }
+
+/* v87: dot colour follows the real state; shield sits at the card's RTL start (right) beside the title */
+.lx-dot-warn{ width:7px; height:7px; border-radius:50%; background:#C8892A; box-shadow:0 0 0 3px rgba(200,137,42,.16); display:inline-block; flex:none; }
+.lx-sub-top{ flex-direction:row !important; }
+.lx-sub-top .grow{ min-width:0 !important; }
+.lx-sub-shield{ order:0 !important; }
+.lx-sub-exp{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; }
+
+/* v88: the hero artwork already carries «ولي أمر • إدارة أبنائك واشتراكاتهم», so the extra line is gone;
+   and the art keeps its own 1056x345 ratio instead of being stretched into the 433 box. */
+.lx-kids-art{ aspect-ratio:1056/345 !important; }
+.lx-kids-hero{ border-radius:0 0 26px 26px !important; }

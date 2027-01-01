@@ -3220,3 +3220,9 @@ body.is-admin, .admin{ background-color:#F7F3EA !important;
 .lx-sub .grow{ padding-inline-end:6px !important; }
 .lx-sub-amt{ margin-inline-start:4px !important; }
 .lx-sub-name{ font-size:10px !important; }
+/* خلفية كريمي لكل حاوية ولي الأمر فلا يظهر شريط غامق */
+body:has(.lx-home) .shell{ background:#F6F1E6 !important; }
+body:has(.lx-home) .lx-home{ min-height:calc(100vh + 60px) !important; }
+/* ميدالية أبنائي: حرف حي في وسط إطار الغار */
+.lx-kid-med{ position:relative; }
+.lx-kid-med span{ font-size:17px !important; color:#F7E7A8 !important; position:relative; z-index:2; }

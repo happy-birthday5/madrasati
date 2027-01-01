@@ -3,7 +3,7 @@
    ملاحظة مهمة: مش بنلمس أي طلب رايح لـ Firebase (قاعدة البيانات أو الدخول)
    عشان مانخزّنش بيانات حساسة ولا نكسر التحديث اللحظي. */
 
-const CACHE = 'madrasati-v133';
+const CACHE = 'madrasati-v134';
 
 const SHELL = [
   './',
@@ -70,11 +70,16 @@ self.addEventListener('fetch', event => {
      بيحط max-age=600) — يعني كل ملف بيتأكد من السيرفر قبل الاستخدام،
      ولو ما اتغيرش بيرجع 304 من غير تحميل. */
   if (url.origin === self.location.origin && /\.(png|jpg|jpeg|webp|svg)$/i.test(url.pathname)) {
+    /* الصور: بنعرض اللي في الكاش فورًا وبنحدّثه في الخلفية (stale-while-revalidate)
+       عشان أي صورة بتتغيّر بنفس الاسم توصل من غير ما نبطّأ الفتح. */
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
-        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-        return res;
-      }))
+      caches.match(req, { ignoreSearch: true }).then(hit => {
+        const net = fetch(new Request(req, { cache: 'no-cache' })).then(res => {
+          if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+          return res;
+        }).catch(() => hit);
+        return hit || net;
+      })
     );
     return;
   }

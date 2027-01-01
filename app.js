@@ -1871,10 +1871,10 @@
           '<div class="a-hello-sub">' + (state.isSuper ? 'المالك الأعلى' : state.isOwner ? 'مدير المدرسة' : 'مشرف') + '</div></div>' +
       '</div>' +
       '<div class="a-tiles">' +
-        tile(I.users, students.length, 'إجمالي الطلاب', '', 'tab', 'students') +
         tile(I.cash, pm.count, 'مدفوعات هذا الشهر', 'gold', 'tab', 'payments') +
-        (state.isSuper ? '' : tile(I.chat, unread, 'رسائل جديدة', '', 'tab', 'chats')) +
+        tile(I.users, students.length, 'إجمالي الطلاب', '', 'tab', 'students') +
         tile(I.cash, students.filter(x => !currentMonthPaid(x)).length, 'متأخر هذا الشهر', '', 'tab', 'payments') +
+        (state.isSuper ? '' : tile(I.chat, unread, 'رسائل جديدة', '', 'tab', 'chats')) +
       '</div>' +
       '<div class="a-sec-t">أقسام سريعة</div>' +
       '<div class="a-quicks">' +

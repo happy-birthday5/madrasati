@@ -304,6 +304,16 @@
   const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
   function monthKey(ts) { return MH.monthKey(ts || Date.now()); }
+  /* اسم الشهر لوحده (من غير سنة) لسطر «آخر دفعة» في كارت تفاصيل الاشتراك */
+  function monthName(key) {
+    const parts = String(key || '').split('-');
+    const y = Number(parts[0]) || new Date().getFullYear();
+    const m = (Number(parts[1]) || 1) - 1;
+    try {
+      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long' }).format(new Date(y, m, 1));
+    } catch (e) { return String(key || ''); }
+  }
+
   function monthLabel(key) {
     const parts = String(key || '').split('-');
     const y = Number(parts[0]) || new Date().getFullYear();
@@ -3454,8 +3464,8 @@
           '<b class="lx-sdet-v">' + esc((sub && (sub.plan || sub.name)) || 'الاشتراك الشهري') + '</b></div>' +
         '<div class="lx-sdet-r"><span class="lx-sdet-k">عدد الأبناء:</span><span class="lx-sdet-ic">' + SIC.people + '</span>' +
           '<b class="lx-sdet-v">' + esc(kidTxt) + '</b></div>' +
-        '<div class="lx-sdet-r"><span class="lx-sdet-k">المبلغ المدفوع:</span><span class="lx-sdet-ic">' + SIC.money + '</span>' +
-          '<b class="lx-sdet-v">' + (lastPaid ? esc(String(lastPaid.amount || feeOf(st))) + ' ج.م' : 'لسه متسددش') + '</b>' +
+        '<div class="lx-sdet-r"><span class="lx-sdet-k">آخر دفعة:</span><span class="lx-sdet-ic">' + SIC.money + '</span>' +
+          '<b class="lx-sdet-v">' + (lastPaid ? esc(String(lastPaid.amount || feeOf(st))) + ' ج.م · ' + esc(monthName(lastPaid.key)) : 'لسه متسددش') + '</b>' +
           (lastPaid && (lastPaid.at || st.paidAt)
             ? '<span class="lx-sdet-sub">تم السداد في ' + esc(fmtDay(lastPaid.at || st.paidAt)) + '</span>' : '') + '</div>' +
         (lastPaid

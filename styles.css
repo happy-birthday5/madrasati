@@ -2796,3 +2796,27 @@ html[data-theme="blue"] .admin{
 .lx-sub-row{ align-items:flex-end; gap:10px; }
 .lx-sub-note{ flex:1; min-width:0; }
 .lx-sub-amt{ flex:none; }
+
+/* ============================================================
+   LUXE v3 — صفحة الاشتراك والمدفوعات
+   ============================================================ */
+.lx-sub-page .card{ background:#fff; border:1px solid #E4E7EC; border-radius:20px; color:var(--lx-ink);
+  box-shadow:0 12px 28px -22px rgba(11,31,58,.5); padding:14px 14px; }
+.lx-sub-page .card .name{ color:var(--lx-navy); font-weight:900; font-size:15.5px; }
+.lx-sub-page .card .sub{ color:var(--lx-muted); font-size:12px; }
+.lx-sub-page .card-title{ color:#B8860B; font-weight:900; font-size:14.5px; }
+.lx-sub-page .sub-card{ background:var(--lx-navy-grad); border:1px solid rgba(230,194,90,.5);
+  box-shadow:0 18px 36px -26px rgba(11,31,58,.9); }
+.lx-sub-page .sub-card .name{ color:#F3D98B; }
+.lx-sub-page .sub-card .sub{ color:rgba(255,255,255,.75); }
+.lx-sub-page .sub-line{ color:var(--lx-ink); font-size:12.5px; }
+.lx-sub-page .sub-line b{ color:#B8860B; }
+.lx-sub-page .chip--ok{ background:linear-gradient(135deg,#E6C25A,#F3D98B); color:#3a2a06; }
+.lx-sub-page .btn--primary{ background:var(--lx-navy-grad); color:#F3D98B; border:1px solid rgba(230,194,90,.7);
+  border-radius:16px; font-weight:900; box-shadow:0 14px 26px -18px rgba(11,31,58,.9); }
+.lx-sub-page .plain-list li{ border-color:#EDEFF3; }
+.lx-sub-page .hint{ color:var(--lx-muted); }
+.lx-sub-page .subhead{ background:var(--lx-navy-grad); border-radius:18px; border:1px solid rgba(230,194,90,.45);
+  padding:8px 10px; color:#fff; }
+.lx-sub-page .subhead h2{ color:#F3D98B; font-size:16px; }
+.lx-sub-page .subhead .icon-btn{ color:#F3D98B; }

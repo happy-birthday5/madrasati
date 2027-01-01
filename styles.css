@@ -3535,3 +3535,19 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
    the list keeps its padding and an explicit spacer ends the page below the bar */
 .a-fixed-gap{ height:96px; flex:none; }
 .admin .a-list{ padding-bottom:170px !important; }
+
+/* v101: أبنائي hero to the reference — the art runs full-bleed from the header's bottom edge to both sides,
+   no radius and no side margin; the lead line and the ornament divider are live elements on the navy field
+   under the art instead of being painted inside the artwork. */
+.lx-kids-hero{ margin:-14px -16px 14px !important; padding:0 !important; background:none !important;
+  border-radius:0 !important; overflow:visible !important; text-align:center !important; }
+.lx-kids-art{ display:block !important; width:100% !important; height:auto !important;
+  aspect-ratio:1056/456 !important; border-radius:0 !important;
+  background:url("./ref-kids-hero.png") center top/100% 100% no-repeat !important; }
+.lx-kids-leadline{ margin:8px 0 0 !important; padding:0 10px !important;
+  font-family:inherit !important; font-size:15px !important; font-weight:800 !important;
+  line-height:1.5 !important; color:#EAD3A2 !important; letter-spacing:.2px !important;
+  text-shadow:0 0 12px rgba(230,194,90,.30) !important; }
+.lx-kids-orn{ width:88% !important; max-width:440px !important; margin:0 auto 6px !important;
+  aspect-ratio:798/74 !important;
+  background:url("./ref-kids-orn.png") center/contain no-repeat !important; }

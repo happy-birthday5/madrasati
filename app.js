@@ -3325,6 +3325,8 @@
     return '<div class="lx-kids">' +
       '<div class="lx-kids-hero">' +
         '<div class="lx-kids-art" role="img" aria-label="أبنائي — Tharwat Car — Drive Your Child Safe"></div>' +
+        '<div class="lx-kids-leadline">ولي أمر • إدارة أبنائك واشتراكاتهم</div>' +
+        '<div class="lx-kids-orn" role="presentation"></div>' +
       '</div>' +
       (ids.length ? '<div class="lx-kids-list">' + cards + '</div>'
         : '<div class="lx-kid"><p class="lx-kid-empty">مفيش طلاب مسجلين على حسابك.</p></div>') +

@@ -1130,7 +1130,6 @@
           '<i class="lx-corner lx-c1"></i><i class="lx-corner lx-c2"></i><i class="lx-corner lx-c3"></i><i class="lx-corner lx-c4"></i>' +
           '<h2>تسجيل الدخول</h2>' +
           '<p class="lx-card-sub">مرحبًا، أدخل بياناتك للمتابعة بأمان</p>' +
-          (support ? '<a class="lx-help" href="tel:' + esc(support) + '">' + I.phone + '<span>تواصل مع الإدارة</span></a>' : '') +
           '<div class="lx-field"><label for="pUser">رقم الهاتف أو البريد الإلكتروني</label>' +
             '<div class="lx-in' + errIn + '"><span class="lx-in-i">' + I.user + '</span>' +
               '<input id="pUser" name="user" dir="ltr" autocomplete="username" placeholder="01012345678" enterkeyhint="next"></div></div>' +
@@ -1143,6 +1142,7 @@
           '<button class="lx-btn" type="submit" id="loginBtn">' +
             (state.loginBusy ? 'لحظة…' : 'تسجيل الدخول') +
           '</button>' +
+          (support ? '<a class="lx-help" href="tel:' + esc(support) + '">' + I.phone + '<span>تواصل مع الإدارة</span></a>' : '') +
         '</form>' +
         '<div id="installSlot">' + installCardHTML() + '</div>' +
         '<div class="lx-foot">' + esc(APP) + ' · نسخة ' + esc(CFG.version || '1.0') + '</div>' +

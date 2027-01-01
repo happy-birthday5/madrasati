@@ -4179,3 +4179,6 @@ body{ overscroll-behavior-x:none !important; }
 /* ===== v140 · الرئيسية: title fits his box at 360 too, never clipped ===== */
 .lx-svc-t{ white-space:normal !important; font-size:clamp(10.5px, 3.26vw, 14px) !important; }
 .lx-svc-s{ font-size:clamp(10px, 2.8vw, 12px) !important; }
+
+/* ===== v141 · الرئيسية: one-line titles like his, at both widths ===== */
+.lx-svc-t{ font-size:clamp(10.5px, 3.02vw, 13px) !important; white-space:nowrap !important; }

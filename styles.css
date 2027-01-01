@@ -3460,3 +3460,8 @@ body:has(.lx-sub-head) .lx-top{ display:none !important; }
    and the art keeps its own 1056x345 ratio instead of being stretched into the 433 box. */
 .lx-kids-art{ aspect-ratio:1056/345 !important; }
 .lx-kids-hero{ border-radius:0 0 26px 26px !important; }
+
+/* v89: shield box must show only the keyed PNG - no gradient plate, no border, square box so it never letterboxes */
+.lx-sub-shield{ background-image:url("./ref-shield-sm.png") !important; background-color:transparent !important;
+  background-repeat:no-repeat !important; background-position:center !important; background-size:contain !important;
+  border:0 !important; box-shadow:none !important; width:40px !important; height:40px !important; padding:0 !important; }

@@ -1822,6 +1822,7 @@
         (pendN ? stat(pendN, 'قيد المراجعة') : '') +
         stat(lateN, 'متأخر') +
       '</div>' +
+      '<button class="a-btn a-btn--gold" data-act="report-detail">' + I.chart + ' عرض التقرير التفصيلي</button>' +
     '</div>';
   }
 

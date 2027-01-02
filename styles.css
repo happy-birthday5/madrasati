@@ -4475,3 +4475,16 @@ body:has(.lx-sub-page), body:has(.lx-sub-page) .shell{
 /* v174 · الاشتراك: شريحة ولي الأمر بأيقونة شخص، والزرارين بعد كارت التفاصيل على طول */
 .lx-sub-chip-av svg{ width:15px !important; height:15px !important; display:block !important; }
 .lx-sub-acts{ margin:12px 0 14px !important; }
+
+/* v178 · مكوّن الأرقام (a-stats / a-mini-stat): الشيت بره .admin، فلازم نسخته الخاصة
+   بنفس تخطيط صفحة التقارير بالظبط — الرقم فوق العنوان ونفس المسافات */
+.sheet .a-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sheet .a-mini-stat {
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.sheet .a-mini-stat b { font-size: 16px; color: var(--gold2); }
+.sheet .a-mini-stat span { font-size: 11px; color: var(--muted); }
